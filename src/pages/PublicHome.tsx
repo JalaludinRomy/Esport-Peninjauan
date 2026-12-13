@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { GameSlug, PostCategory, Season } from '../types/database.ts';
 import { GAME_HERO_IMAGES, GAME_META } from '../lib/assets.ts';
+import { parseTimestampMillis } from '../lib/date.ts';
 import { aggregateStandings } from '../lib/scoring.ts';
 import { fetchCachedImageUrl } from '../lib/storage.ts';
 import {
@@ -366,8 +367,8 @@ export function PublicHome({
       const aMatch = a.game === activeGame || a.game === 'all';
       const bMatch = b.game === activeGame || b.game === 'all';
       if (aMatch !== bMatch) return aMatch ? -1 : 1;
-      const ta = a.createdAt?.toMillis() ?? 0;
-      const tb = b.createdAt?.toMillis() ?? 0;
+      const ta = parseTimestampMillis(a.createdAt);
+      const tb = parseTimestampMillis(b.createdAt);
       return tb - ta;
     });
   }, [posts, activeGame]);
@@ -897,7 +898,7 @@ export function PublicHome({
                         </span>
                         <span className="font-mono-tabular">
                           {post.createdAt
-                            ? post.createdAt.toDate().toLocaleDateString('id-ID', {
+                            ? new Date(post.createdAt).toLocaleDateString('id-ID', {
                                 day: '2-digit',
                                 month: 'short',
                                 year: 'numeric',

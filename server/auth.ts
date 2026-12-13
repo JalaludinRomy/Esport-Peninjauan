@@ -1,0 +1,111 @@
+import crypto from 'node:crypto';
+import type { CommitteeRole } from '../src/types/database.ts';
+
+const IN_MEMORY_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
+
+function getSigningSecret(): string {
+  const configured = process.env.SESSION_SECRET?.trim();
+  return configured && configured.length >= 16
+    ? configured
+    : IN_MEMORY_SESSION_SECRET;
+}
+
+export function hashPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `scrypt$${salt}$${derived}`;
+}
+
+export function verifyPassword(password: string, storedHash: string): boolean {
+  const parts = storedHash.split('$');
+  if (parts.length !== 3 || parts[0] !== 'scrypt') {
+    return false;
+  }
+  const [, salt, expectedHex] = parts;
+  if (!salt || !expectedHex) return false;
+  try {
+    const derived = crypto.scryptSync(password, salt, 64);
+    const expected = Buffer.from(expectedHex, 'hex');
+    if (derived.length !== expected.length) return false;
+    return crypto.timingSafeEqual(derived, expected);
+  } catch {
+    return false;
+  }
+}
+
+export function verifyPlaintextConstantTime(a: string, b: string): boolean {
+  const digestA = crypto.createHash('sha256').update(a, 'utf8').digest();
+  const digestB = crypto.createHash('sha256').update(b, 'utf8').digest();
+  return crypto.timingSafeEqual(digestA, digestB);
+}
+
+export interface SessionPayload {
+  sub: string;
+  username: string;
+  email: string;
+  displayName: string;
+  role: CommitteeRole;
+  exp: number;
+}
+
+function toBase64Url(input: string | Buffer): string {
+  return Buffer.from(input)
+    .toString('base64')
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replaceAll('=', '');
+}
+
+function fromBase64Url(input: string): string {
+  const padded = input
+    .replaceAll('-', '+')
+    .replaceAll('_', '/')
+    .padEnd(Math.ceil(input.length / 4) * 4, '=');
+  return Buffer.from(padded, 'base64').toString('utf8');
+}
+
+export function signSessionToken(
+  user: Omit<SessionPayload, 'exp'>,
+  ttlSeconds = 60 * 60 * 12,
+): string {
+  const header = toBase64Url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const payload: SessionPayload = {
+    ...user,
+    exp: Math.floor(Date.now() / 1000) + ttlSeconds,
+  };
+  const body = toBase64Url(JSON.stringify(payload));
+  const sig = toBase64Url(
+    crypto
+      .createHmac('sha256', getSigningSecret())
+      .update(`${header}.${body}`)
+      .digest(),
+  );
+  return `${header}.${body}.${sig}`;
+}
+
+export function verifySessionToken(token: string): SessionPayload | null {
+  const segments = token.split('.');
+  if (segments.length !== 3) return null;
+  const [header, body, sig] = segments;
+  if (!header || !body || !sig) return null;
+
+  const expectedSig = toBase64Url(
+    crypto
+      .createHmac('sha256', getSigningSecret())
+      .update(`${header}.${body}`)
+      .digest(),
+  );
+  const sigBuf = Buffer.from(sig, 'utf8');
+  const expBuf = Buffer.from(expectedSig, 'utf8');
+  if (sigBuf.length !== expBuf.length) return null;
+  if (!crypto.timingSafeEqual(sigBuf, expBuf)) return null;
+
+  try {
+    const parsed = JSON.parse(fromBase64Url(body)) as SessionPayload;
+    if (!parsed || typeof parsed.exp !== 'number') return null;
+    if (parsed.exp < Math.floor(Date.now() / 1000)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}

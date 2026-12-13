@@ -1,5 +1,3 @@
-import type { Timestamp } from 'firebase/firestore';
-
 export type GameSlug = 'pubgm' | 'ml' | 'ff';
 export type SeasonStatus = 'ACTIVE' | 'ARCHIVED';
 export type CommitteeRole = 'super_admin' | 'panitia_pubgm' | 'panitia_ml' | 'panitia_ff';
@@ -20,20 +18,21 @@ export interface Season {
   skFileName?: string | null;
   skMimeType?: 'image/jpeg' | 'application/pdf' | null;
   createdBy: string;
-  createdAt?: Timestamp;
-  updatedAt?: Timestamp;
+  createdAt?: string | null;
+  updatedAt?: string | null;
 }
 
 export interface CommitteeUser {
-  id: string; // normalized lowercase email
+  id: string;
+  username: string;
   email: string;
   displayName: string;
   role: CommitteeRole;
   skReference: string;
   active: boolean;
   assignedBy: string;
-  createdAt?: Timestamp;
-  updatedAt?: Timestamp;
+  createdAt?: string | null;
+  updatedAt?: string | null;
 }
 
 export interface Post {
@@ -48,8 +47,8 @@ export interface Post {
   pinned: boolean;
   authorName: string;
   createdBy: string;
-  createdAt?: Timestamp;
-  updatedAt?: Timestamp;
+  createdAt?: string | null;
+  updatedAt?: string | null;
 }
 
 export interface Team {
@@ -65,8 +64,8 @@ export interface Team {
   docFileName?: string | null;
   docMimeType?: 'image/jpeg' | 'application/pdf' | null;
   createdBy: string;
-  createdAt?: Timestamp;
-  updatedAt?: Timestamp;
+  createdAt?: string | null;
+  updatedAt?: string | null;
 }
 
 export interface Player {
@@ -83,8 +82,8 @@ export interface Player {
   totalKills: number;
   matchesPlayed: number;
   createdBy: string;
-  createdAt?: Timestamp;
-  updatedAt?: Timestamp;
+  createdAt?: string | null;
+  updatedAt?: string | null;
 }
 
 export interface MatchResult {
@@ -102,8 +101,8 @@ export interface MatchResult {
   isWinner: boolean;
   status: MatchStatus;
   recordedBy: string;
-  createdAt?: Timestamp;
-  updatedAt?: Timestamp;
+  createdAt?: string | null;
+  updatedAt?: string | null;
 }
 
 export interface MatchPlayerLog {
@@ -117,7 +116,7 @@ export interface MatchPlayerLog {
   nickname: string;
   kills: number;
   recordedBy: string;
-  createdAt?: Timestamp;
+  createdAt?: string | null;
 }
 
 export interface MlBracketMatch {
@@ -142,8 +141,8 @@ export interface MlBracketMatch {
   status: MatchStatus;
   mvpPlayerName?: string | null;
   updatedBy: string;
-  createdAt?: Timestamp;
-  updatedAt?: Timestamp;
+  createdAt?: string | null;
+  updatedAt?: string | null;
 }
 
 export interface ActivityFeedItem {
@@ -157,7 +156,7 @@ export interface ActivityFeedItem {
   status: MatchStatus;
   actorRoleLabel: string;
   createdBy: string;
-  createdAt?: Timestamp;
+  createdAt?: string | null;
 }
 
 export interface StoredDocumentMeta {
@@ -168,9 +167,9 @@ export interface StoredDocumentMeta {
   fileName: string;
   mimeType: 'image/jpeg' | 'application/pdf';
   fileSize: number;
-  chunkCount: number;
+  chunkCount?: number;
   uploadedBy: string;
-  createdAt?: Timestamp;
+  createdAt?: string | null;
 }
 
 export interface TeamStandingRow {

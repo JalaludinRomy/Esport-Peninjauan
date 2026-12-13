@@ -1,5 +1,6 @@
 import { FileText, Trophy } from 'lucide-react';
 import type { ActivityFeedItem, Season } from '../../types/database.ts';
+import { parseTimestampMillis } from '../../lib/date.ts';
 import { StatusBadge } from '../shared/StatusBadge.tsx';
 import { TeamAvatar } from '../shared/TeamAvatar.tsx';
 
@@ -13,7 +14,7 @@ interface RightActivitySidebarProps {
 }
 
 function formatRelativeTime(item: ActivityFeedItem): string {
-  const millis = item.createdAt?.toMillis();
+  const millis = parseTimestampMillis(item.createdAt);
   if (!millis) return 'Baru saja';
   const diffMin = Math.max(0, Math.floor((Date.now() - millis) / 60000));
   if (diffMin < 1) return 'Baru saja';

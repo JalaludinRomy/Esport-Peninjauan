@@ -1,13 +1,13 @@
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Camera, Loader2, Plus, Trash2, UserPlus, X } from 'lucide-react';
-import { doc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import type { GameSlug } from '../../types/database.ts';
+import { apiPost } from '../../lib/api.ts';
 import {
   GAME_META,
   PLAYER_PORTRAIT_PRESETS,
   TEAM_CREST_PRESETS,
 } from '../../lib/assets.ts';
-import { auth, db, handleFirestoreError, OperationType } from '../../lib/firebase.ts';
 import { uploadTournamentDocument } from '../../lib/storage.ts';
 import { FileUploader } from '../shared/FileUploader.tsx';
 import { PlayerAvatar } from '../shared/PlayerAvatar.tsx';
@@ -34,10 +34,10 @@ export function TeamRegistrationModal({
   open,
   seasonId,
   game,
-  actorRoleLabel,
   onClose,
   onPreviewDoc,
 }: TeamRegistrationModalProps) {
+  const queryClient = useQueryClient();
   const defaultRole = GAME_META[game].roles[0] ?? 'Player';
   const [name, setName] = useState('');
   const [shortTag, setShortTag] = useState('');
@@ -140,12 +140,6 @@ export function TeamRegistrationModal({
     e.preventDefault();
     setError(null);
 
-    const uid = auth.currentUser?.uid;
-    if (!uid) {
-      setError('Sesi login tidak ditemukan.');
-      return;
-    }
-
     const cleanName = name.trim();
     const cleanTag = shortTag.trim().toUpperCase().slice(0, 8);
     const validPlayers = roster.filter((p) => p.nickname.trim().length >= 2);
@@ -161,71 +155,30 @@ export function TeamRegistrationModal({
     }
 
     setSaving(true);
-    const teamId = `team_${game}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    const now = serverTimestamp();
-
     try {
-      const batch = writeBatch(db);
-      batch.set(doc(db, 'teams', teamId), {
+      await apiPost('/api/teams', {
         seasonId,
         game,
-        name: cleanName.slice(0, 80),
+        name: cleanName,
         shortTag: cleanTag,
         crestUrl,
         status,
-        playerNames: validPlayers.slice(0, 5).map((p) => p.nickname.trim().slice(0, 60)),
         docFileId: docMeta?.fileId ?? null,
         docFileName: docMeta?.fileName ?? null,
         docMimeType: docMeta?.mimeType ?? null,
-        createdBy: uid,
-        createdAt: now,
-        updatedAt: now,
+        roster: validPlayers.slice(0, 5),
       });
-
-      validPlayers.slice(0, 5).forEach((p, idx) => {
-        const playerId = `pl_${teamId}_${idx}`;
-        batch.set(doc(db, 'players', playerId), {
-          seasonId,
-          teamId,
-          teamName: cleanName.slice(0, 80),
-          game,
-          nickname: p.nickname.trim().slice(0, 60),
-          inGameId: (p.inGameId.trim() || `ID-${1000 + idx}`).slice(0, 40),
-          roleInTeam: p.roleInTeam.slice(0, 40),
-          photoUrl: p.photoFileId ? null : p.photoUrl,
-          photoFileId: p.photoFileId ?? null,
-          totalKills: 0,
-          matchesPlayed: 0,
-          createdBy: uid,
-          createdAt: now,
-          updatedAt: now,
-        });
-      });
-
-      batch.set(doc(db, 'activity_feed', `feed_reg_${Date.now()}`), {
-        seasonId,
-        game,
-        title: `Pendaftaran Tim Baru: ${cleanName}`,
-        subtitle: `${GAME_META[game].name} · ${validPlayers.length} Anggota Roster`,
-        teamName: cleanName.slice(0, 80),
-        crestUrl,
-        status: status === 'VERIFIED' ? 'DONE' : 'WAITING',
-        actorRoleLabel,
-        createdBy: uid,
-        createdAt: now,
-      });
-
-      await batch.commit();
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['teams'] }),
+        queryClient.invalidateQueries({ queryKey: ['players'] }),
+        queryClient.invalidateQueries({ queryKey: ['activity_feed'] }),
+      ]);
       setName('');
       setShortTag('');
       setDocMeta(null);
       onClose();
     } catch (err) {
-      try {
-        handleFirestoreError(err, OperationType.WRITE, `teams/${teamId}`);
-      } catch (wrapped) {
-        setError(wrapped instanceof Error ? wrapped.message : 'Gagal mendaftarkan tim.');
-      }
+      setError(err instanceof Error ? err.message : 'Gagal mendaftarkan tim.');
     } finally {
       setSaving(false);
     }

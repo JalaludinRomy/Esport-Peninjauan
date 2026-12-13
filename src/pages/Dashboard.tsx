@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Camera,
   CheckCircle2,
@@ -14,12 +15,6 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react';
-import {
-  doc,
-  serverTimestamp,
-  updateDoc,
-  writeBatch,
-} from 'firebase/firestore';
 import type {
   CommitteeRole,
   GameSlug,
@@ -29,18 +24,16 @@ import type {
   Season,
 } from '../types/database.ts';
 import {
+  apiDelete,
+  apiPatch,
+  apiPost,
+  clearAuthSession,
+} from '../lib/api.ts';
+import {
   GAME_HERO_IMAGES,
   GAME_META,
   OG_SHARE_BANNER_URL,
 } from '../lib/assets.ts';
-import {
-  auth,
-  createCommitteeAuthAccount,
-  db,
-  handleFirestoreError,
-  OperationType,
-  signOutCommittee,
-} from '../lib/firebase.ts';
 import { seedSampleSeason3 } from '../lib/seed.ts';
 import { uploadTournamentDocument } from '../lib/storage.ts';
 import {
@@ -83,6 +76,7 @@ const POST_CATEGORY_LABELS: Record<PostCategory, string> = {
 };
 
 export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
+  const queryClient = useQueryClient();
   const role = authSession.role ?? 'panitia_pubgm';
   const isAdmin = authSession.isAdmin;
 
@@ -161,6 +155,7 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
   } | null>(null);
 
   // Committee User form state (Admin)
+  const [commUsername, setCommUsername] = useState('');
   const [commEmail, setCommEmail] = useState('');
   const [commPassword, setCommPassword] = useState('');
   const [commName, setCommName] = useState('');
@@ -188,6 +183,7 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
     setErrorMsg(null);
     try {
       await seedSampleSeason3();
+      await queryClient.invalidateQueries();
       setStatusMsg('Data contoh Season 3 berhasil dimuat & aktif di Homepage!');
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat data contoh.');
@@ -198,26 +194,12 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
 
   const handleCreateSeason = async (e: React.FormEvent) => {
     e.preventDefault();
-    const uid = auth.currentUser?.uid;
-    if (!uid) return;
-    const id = `season_${seasonNumber}_${Date.now().toString(36)}`;
-    const now = serverTimestamp();
-
+    setStatusMsg(null);
+    setErrorMsg(null);
     try {
-      const batch = writeBatch(db);
-      for (const s of seasons) {
-        if (s.status === 'ACTIVE') {
-          batch.update(doc(db, 'seasons', s.id), {
-            status: 'ARCHIVED',
-            updatedAt: now,
-          });
-        }
-      }
-
-      batch.set(doc(db, 'seasons', id), {
+      await apiPost('/api/seasons', {
         name: seasonName.trim() || `Esport Peninjauan — Season ${seasonNumber}`,
         seasonNumber: Math.max(1, Math.floor(seasonNumber)),
-        status: 'ACTIVE',
         prizePool: prizePool.trim() || 'Rp 10.000.000',
         maxTeamsPerGame: Math.max(4, Math.min(64, maxTeams)),
         startDate,
@@ -225,42 +207,26 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
         skFileId: skMeta?.fileId ?? null,
         skFileName: skMeta?.fileName ?? null,
         skMimeType: skMeta?.mimeType ?? null,
-        createdBy: uid,
-        createdAt: now,
-        updatedAt: now,
       });
-
-      await batch.commit();
+      await queryClient.invalidateQueries({ queryKey: ['seasons'] });
       setSkMeta(null);
-      setErrorMsg(null);
       setStatusMsg(`Season ${seasonNumber} berhasil dibuat dan diaktifkan!`);
     } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, `seasons/${id}`);
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal membuat season.');
     }
   };
 
   const handleActivateSeason = async (target: Season) => {
-    const now = serverTimestamp();
+    setStatusMsg(null);
+    setErrorMsg(null);
     try {
-      const batch = writeBatch(db);
-      for (const s of seasons) {
-        if (s.id === target.id) {
-          batch.update(doc(db, 'seasons', s.id), {
-            status: 'ACTIVE',
-            updatedAt: now,
-          });
-        } else if (s.status === 'ACTIVE') {
-          batch.update(doc(db, 'seasons', s.id), {
-            status: 'ARCHIVED',
-            updatedAt: now,
-          });
-        }
-      }
-      await batch.commit();
-      setErrorMsg(null);
+      await apiPatch(`/api/seasons/${encodeURIComponent(target.id)}`, {
+        status: 'ACTIVE',
+      });
+      await queryClient.invalidateQueries({ queryKey: ['seasons'] });
       setStatusMsg(`${target.name} kini menjadi Season ACTIVE di Homepage.`);
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `seasons/${target.id}`);
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal mengaktifkan season.');
     }
   };
 
@@ -268,29 +234,27 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
     target: Season,
     meta: { fileId: string; fileName: string; mimeType: 'image/jpeg' | 'application/pdf' },
   ) => {
+    setStatusMsg(null);
+    setErrorMsg(null);
     try {
-      const batch = writeBatch(db);
-      batch.update(doc(db, 'seasons', target.id), {
+      await apiPatch(`/api/seasons/${encodeURIComponent(target.id)}`, {
         skFileId: meta.fileId,
         skFileName: meta.fileName,
         skMimeType: meta.mimeType,
-        updatedAt: serverTimestamp(),
       });
-      await batch.commit();
-      setErrorMsg(null);
+      await queryClient.invalidateQueries({ queryKey: ['seasons'] });
       setStatusMsg(`SK Kepanitiaan berhasil ditautkan ke ${target.name}.`);
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `seasons/${target.id}`);
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal menautkan SK.');
     }
   };
 
   const handleDeleteSeason = async (target: Season) => {
     try {
-      const batch = writeBatch(db);
-      batch.delete(doc(db, 'seasons', target.id));
-      await batch.commit();
+      await apiDelete(`/api/seasons/${encodeURIComponent(target.id)}`);
+      await queryClient.invalidateQueries({ queryKey: ['seasons'] });
     } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, `seasons/${target.id}`);
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal menghapus season.');
     }
   };
 
@@ -298,81 +262,51 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
     e.preventDefault();
     setStatusMsg(null);
     setErrorMsg(null);
-    const uid = auth.currentUser?.uid;
-    const cleanEmail = commEmail.trim().toLowerCase();
-    const cleanPass = commPassword.trim();
-    if (!uid || !cleanEmail.includes('@')) return;
 
-    if (cleanPass && cleanPass.length < 6) {
+    const cleanUsername = commUsername.trim().toLowerCase();
+    const cleanEmail = commEmail.trim().toLowerCase();
+    if (!cleanUsername && !cleanEmail) {
+      setErrorMsg('Isi username atau email panitia terlebih dahulu.');
+      return;
+    }
+    if (commPassword.length < 6) {
       setErrorMsg('Password awal panitia minimal 6 karakter.');
       return;
     }
 
     setCreatingComm(true);
-    let authNotice = '';
-
-    if (cleanPass) {
-      try {
-        const res = await createCommitteeAuthAccount(cleanEmail, cleanPass);
-        authNotice = res.verificationSent
-          ? ' Akun Email/Password dibuat & email verifikasi telah dikirim.'
-          : ' Akun Email/Password dibuat.';
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        if (msg.includes('auth/email-already-in-use')) {
-          authNotice = ' (Akun Auth sudah ada sebelumnya, role diperbarui).';
-        } else if (msg.includes('auth/operation-not-allowed')) {
-          setErrorMsg(
-            'Metode login Email/Password belum diaktifkan di Firebase Console. Role tetap disimpan untuk login Google, silakan aktifkan provider Email/Password di Firebase Authentication.',
-          );
-        } else {
-          setErrorMsg(`Gagal membuat akun password: ${msg}`);
-          setCreatingComm(false);
-          return;
-        }
-      }
-    }
-
-    const now = serverTimestamp();
     try {
-      const batch = writeBatch(db);
-      batch.set(doc(db, 'committee_users', cleanEmail), {
-        email: cleanEmail,
-        displayName: commName.trim() || cleanEmail.split('@')[0],
+      await apiPost('/api/committee', {
+        username: cleanUsername || cleanEmail,
+        email: cleanEmail || undefined,
+        password: commPassword,
+        displayName: commName.trim() || (cleanUsername || cleanEmail).split('@')[0],
         role: commRole,
         skReference: commSkRef.trim() || 'SK-EP-2026',
-        active: true,
-        assignedBy: uid,
-        createdAt: now,
-        updatedAt: now,
       });
-      await batch.commit();
+      await queryClient.invalidateQueries({ queryKey: ['committee_users'] });
+      setCommUsername('');
       setCommEmail('');
       setCommPassword('');
       setCommName('');
       setStatusMsg(
-        `Email panitia ${cleanEmail} (${ROLE_LABELS[commRole]}) berhasil didaftarkan.${authNotice}`,
+        `Akun panitia ${cleanUsername || cleanEmail} (${ROLE_LABELS[commRole]}) berhasil didaftarkan.`,
       );
     } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, `committee_users/${cleanEmail}`);
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal mendaftarkan panitia.');
     } finally {
       setCreatingComm(false);
     }
   };
 
-  const handleToggleCommitteeActive = async (emailKey: string, nextActive: boolean) => {
-    const uid = auth.currentUser?.uid;
-    if (!uid) return;
+  const handleToggleCommitteeActive = async (id: string, nextActive: boolean) => {
     try {
-      const batch = writeBatch(db);
-      batch.update(doc(db, 'committee_users', emailKey), {
+      await apiPatch(`/api/committee/${encodeURIComponent(id)}`, {
         active: nextActive,
-        assignedBy: uid,
-        updatedAt: serverTimestamp(),
       });
-      await batch.commit();
+      await queryClient.invalidateQueries({ queryKey: ['committee_users'] });
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `committee_users/${emailKey}`);
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal mengubah status akun.');
     }
   };
 
@@ -380,8 +314,7 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
     e.preventDefault();
     setStatusMsg(null);
     setErrorMsg(null);
-    const uid = auth.currentUser?.uid;
-    if (!uid || !targetSeason) return;
+    if (!targetSeason) return;
 
     const cleanTitle = postTitle.trim();
     const cleanContent = postContent.trim();
@@ -391,35 +324,24 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
     }
 
     setSavingPost(true);
-    const postId = `post_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    const now = serverTimestamp();
     try {
-      const batch = writeBatch(db);
-      batch.set(doc(db, 'posts', postId), {
+      await apiPost('/api/posts', {
         seasonId: targetSeason.id,
         game: postGame,
-        title: cleanTitle.slice(0, 140),
-        content: cleanContent.slice(0, 2500),
+        title: cleanTitle,
+        content: cleanContent,
         category: postCategory,
         coverImageUrl: postCoverMeta ? null : postPresetCover || null,
         coverFileId: postCoverMeta?.fileId ?? null,
         pinned: postPinned,
-        authorName: (
-          authSession.committeeProfile?.displayName ||
-          auth.currentUser?.displayName ||
-          'Super Admin Esport Peninjauan'
-        ).slice(0, 100),
-        createdBy: uid,
-        createdAt: now,
-        updatedAt: now,
       });
-      await batch.commit();
+      await queryClient.invalidateQueries({ queryKey: ['posts'] });
       setPostTitle('');
       setPostContent('');
       setPostCoverMeta(null);
       setStatusMsg(`Postingan "${cleanTitle}" berhasil dipublikasikan ke Halaman Utama!`);
     } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, `posts/${postId}`);
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal mempublikasikan postingan.');
     } finally {
       setSavingPost(false);
     }
@@ -427,23 +349,22 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
 
   const handleTogglePostPinned = async (post: Post) => {
     try {
-      await updateDoc(doc(db, 'posts', post.id), {
+      await apiPatch(`/api/posts/${encodeURIComponent(post.id)}`, {
         pinned: !post.pinned,
-        updatedAt: serverTimestamp(),
       });
+      await queryClient.invalidateQueries({ queryKey: ['posts'] });
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `posts/${post.id}`);
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal memperbarui postingan.');
     }
   };
 
   const handleDeletePost = async (postId: string) => {
     try {
-      const batch = writeBatch(db);
-      batch.delete(doc(db, 'posts', postId));
-      await batch.commit();
+      await apiDelete(`/api/posts/${encodeURIComponent(postId)}`);
+      await queryClient.invalidateQueries({ queryKey: ['posts'] });
       setStatusMsg('Postingan dihapus dari Halaman Utama.');
     } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, `posts/${postId}`);
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal menghapus postingan.');
     }
   };
 
@@ -459,11 +380,11 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
         seasonId: targetSeason.id,
         imageOnly: true,
       });
-      await updateDoc(doc(db, 'players', player.id), {
+      await apiPatch(`/api/players/${encodeURIComponent(player.id)}/photo`, {
         photoFileId: uploaded.fileId,
         photoUrl: null,
-        updatedAt: serverTimestamp(),
       });
+      await queryClient.invalidateQueries({ queryKey: ['players'] });
       setStatusMsg(`Foto player ${player.nickname} berhasil diperbarui!`);
     } catch (err) {
       setErrorMsg(
@@ -475,16 +396,14 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
   };
 
   const handleDeleteTeam = async (teamId: string) => {
-    const teamPlayers = players.filter((p) => p.teamId === teamId);
     try {
-      const batch = writeBatch(db);
-      batch.delete(doc(db, 'teams', teamId));
-      for (const p of teamPlayers) {
-        batch.delete(doc(db, 'players', p.id));
-      }
-      await batch.commit();
+      await apiDelete(`/api/teams/${encodeURIComponent(teamId)}`);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['teams'] }),
+        queryClient.invalidateQueries({ queryKey: ['players'] }),
+      ]);
     } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, `teams/${teamId}`);
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal menghapus tim.');
     }
   };
 
@@ -498,7 +417,9 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
           <div className="flex items-center gap-2 text-xs text-[#6F767E]">
             <span>{actorRoleLabel}</span>
             <span aria-hidden="true">·</span>
-            <span className="font-mono-tabular">{authSession.user?.email}</span>
+            <span className="font-mono-tabular">
+              {authSession.user?.username ?? authSession.user?.email}
+            </span>
           </div>
           <h1 className="text-2xl font-display font-extrabold text-[#1A1D1F]">
             Workspace Manajemen Turnamen
@@ -528,7 +449,7 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
 
           <button
             type="button"
-            onClick={() => void signOutCommittee()}
+            onClick={() => clearAuthSession()}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
@@ -1054,15 +975,26 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
                 Daftarkan Akun Panitia
               </h2>
               <p className="text-xs text-[#6F767E]">
-                Tetapkan email, password awal (opsional), dan divisi sesuai SK resmi
+                Buat username/email dan password panitia sesuai Surat Keputusan (SK) resmi
               </p>
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-semibold">Email Panitia</label>
+              <label className="text-xs font-semibold">Username Panitia</label>
+              <input
+                type="text"
+                required
+                value={commUsername}
+                onChange={(e) => setCommUsername(e.target.value)}
+                placeholder="panitia_pubgm"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] text-sm outline-none"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-semibold">Email Panitia (Opsional)</label>
               <input
                 type="email"
-                required
                 value={commEmail}
                 onChange={(e) => setCommEmail(e.target.value)}
                 placeholder="panitia@esportpeninjauan.id"
@@ -1072,19 +1004,17 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
 
             <div className="space-y-1">
               <label className="text-xs font-semibold">
-                Password Awal Akun (Min. 6 Karakter)
+                Password Awal (Min. 6 Karakter)
               </label>
               <input
                 type="password"
+                required
                 minLength={6}
                 value={commPassword}
                 onChange={(e) => setCommPassword(e.target.value)}
-                placeholder="Isi untuk membuat login Email + Password"
+                placeholder="Password login panitia"
                 className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] text-sm outline-none"
               />
-              <p className="text-[11px] text-[#6F767E]">
-                Kosongkan jika panitia hanya login via Google. Jika diisi, sistem mengirim email verifikasi ke akun tersebut.
-              </p>
             </div>
 
             <div className="space-y-1">
@@ -1138,10 +1068,10 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-base font-display font-bold text-[#1A1D1F]">
-                  Daftar Panitia Resmi ({committeeUsers.length})
+                  Daftar Akun Panitia & Admin ({committeeUsers.length})
                 </h2>
                 <p className="text-xs text-[#6F767E]">
-                  Isolasi akses diterapkan otomatis di level keamanan basis data
+                  Isolasi akses diterapkan otomatis di level API & basis data
                 </p>
               </div>
               <Shield className="w-5 h-5 text-[#385E72]" />
@@ -1150,7 +1080,7 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
             <div className="divide-y divide-[#F1F4F2]">
               {committeeUsers.length === 0 ? (
                 <p className="py-8 text-center text-xs text-[#6F767E]">
-                  Belum ada email panitia tambahan yang didaftarkan.
+                  Belum ada akun panitia tambahan yang didaftarkan.
                 </p>
               ) : (
                 committeeUsers.map((cu) => (
@@ -1166,7 +1096,7 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
                         </span>
                       </p>
                       <p className="text-[11px] text-[#6F767E] font-mono-tabular">
-                        {cu.email} · {cu.skReference}
+                        @{cu.username} · {cu.email} · {cu.skReference}
                       </p>
                     </div>
 

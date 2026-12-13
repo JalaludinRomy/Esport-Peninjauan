@@ -1,19 +1,14 @@
 import { useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Trash2 } from 'lucide-react';
-import {
-  doc,
-  increment,
-  serverTimestamp,
-  writeBatch,
-} from 'firebase/firestore';
 import type {
   MatchPlayerLog,
   MatchResult,
   Player,
   Team,
 } from '../../types/database.ts';
+import { apiDelete, apiPost } from '../../lib/api.ts';
 import { GAME_META } from '../../lib/assets.ts';
-import { auth, db, handleFirestoreError, OperationType } from '../../lib/firebase.ts';
 import { calculateMatchTotalPoints } from '../../lib/scoring.ts';
 
 interface BattleRoyaleScoreFormProps {
@@ -32,9 +27,8 @@ export function BattleRoyaleScoreForm({
   teams,
   players,
   results,
-  playerLogs,
-  actorRoleLabel,
 }: BattleRoyaleScoreFormProps) {
+  const queryClient = useQueryClient();
   const meta = GAME_META[game];
   const [matchNumber, setMatchNumber] = useState<number>(1);
   const [mapName, setMapName] = useState<string>(meta.maps[0]);
@@ -67,113 +61,59 @@ export function BattleRoyaleScoreForm({
     e.preventDefault();
     setFeedback(null);
 
-    const uid = auth.currentUser?.uid;
-    if (!uid || !selectedTeam) {
+    if (!selectedTeam) {
       setFeedback({ type: 'err', text: 'Pilih tim terlebih dahulu.' });
       return;
     }
 
     setSaving(true);
-    const resultId = `mr_${game}_m${matchNumber}_${selectedTeam.id}_${Date.now().toString(36)}`;
-    const now = serverTimestamp();
-
     try {
-      const batch = writeBatch(db);
-      batch.set(doc(db, 'match_results', resultId), {
+      await apiPost('/api/match-results', {
         seasonId,
         game,
         matchNumber: Math.max(1, Math.floor(matchNumber)),
         mapName,
         teamId: selectedTeam.id,
-        teamName: selectedTeam.name,
         placement: Math.max(1, Math.floor(placement)),
-        placementPoints: previewScore.placementPoints,
-        teamKills: previewScore.killPoints,
-        totalPoints: previewScore.totalPoints,
-        isWinner: previewScore.isWinner,
-        status: 'DONE',
-        recordedBy: uid,
-        createdAt: now,
-        updatedAt: now,
-      });
-
-      for (const p of teamPlayers) {
-        const kills = Math.max(0, Math.floor(Number(killInputs[p.id] ?? 0)));
-        const logId = `mpl_${resultId}_${p.id}`.slice(0, 120);
-        batch.set(doc(db, 'match_player_logs', logId), {
-          matchResultId: resultId,
-          seasonId,
-          game,
-          matchNumber: Math.max(1, Math.floor(matchNumber)),
-          teamId: selectedTeam.id,
+        playerKills: teamPlayers.map((p) => ({
           playerId: p.id,
-          nickname: p.nickname,
-          kills,
-          recordedBy: uid,
-          createdAt: now,
-        });
-
-        batch.update(doc(db, 'players', p.id), {
-          totalKills: increment(kills),
-          matchesPlayed: increment(1),
-          updatedAt: now,
-        });
-      }
-
-      batch.set(doc(db, 'activity_feed', `feed_${resultId}`.slice(0, 120)), {
-        seasonId,
-        game,
-        title: `${meta.unitLabel} ${matchNumber} ${mapName} — ${selectedTeam.name}`,
-        subtitle: `Rank #${placement} (${previewScore.placementPoints} pts) + ${previewScore.killPoints} Kills = ${previewScore.totalPoints} Pts`,
-        teamName: selectedTeam.name,
-        crestUrl: selectedTeam.crestUrl,
-        status: 'DONE',
-        actorRoleLabel,
-        createdBy: uid,
-        createdAt: now,
+          kills: Math.max(0, Math.floor(Number(killInputs[p.id] ?? 0))),
+        })),
       });
-
-      await batch.commit();
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['match_results'] }),
+        queryClient.invalidateQueries({ queryKey: ['match_player_logs'] }),
+        queryClient.invalidateQueries({ queryKey: ['players'] }),
+        queryClient.invalidateQueries({ queryKey: ['activity_feed'] }),
+      ]);
       setKillInputs({});
       setFeedback({
         type: 'ok',
         text: `Skor ${selectedTeam.name} (${previewScore.totalPoints} Pts) tersimpan & live di Homepage!`,
       });
     } catch (err) {
-      try {
-        handleFirestoreError(err, OperationType.WRITE, `match_results/${resultId}`);
-      } catch (wrapped) {
-        setFeedback({
-          type: 'err',
-          text: wrapped instanceof Error ? wrapped.message : 'Gagal menyimpan skor.',
-        });
-      }
+      setFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Gagal menyimpan skor.',
+      });
     } finally {
       setSaving(false);
     }
   };
 
   const handleDeleteResult = async (result: MatchResult) => {
-    const uid = auth.currentUser?.uid;
-    if (!uid) return;
-    const relatedLogs = playerLogs.filter((l) => l.matchResultId === result.id);
     try {
-      const batch = writeBatch(db);
-      batch.delete(doc(db, 'match_results', result.id));
-      for (const log of relatedLogs) {
-        batch.delete(doc(db, 'match_player_logs', log.id));
-        const playerExists = players.some((p) => p.id === log.playerId);
-        if (playerExists) {
-          batch.update(doc(db, 'players', log.playerId), {
-            totalKills: increment(-log.kills),
-            matchesPlayed: increment(-1),
-            updatedAt: serverTimestamp(),
-          });
-        }
-      }
-      await batch.commit();
+      await apiDelete(`/api/match-results/${encodeURIComponent(result.id)}`);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['match_results'] }),
+        queryClient.invalidateQueries({ queryKey: ['match_player_logs'] }),
+        queryClient.invalidateQueries({ queryKey: ['players'] }),
+      ]);
     } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, `match_results/${result.id}`);
+      setFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Gagal menghapus hasil.',
+      });
     }
   };
 

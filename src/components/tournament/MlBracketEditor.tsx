@@ -1,13 +1,13 @@
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { GitBranch, Plus, Save, Trash2 } from 'lucide-react';
-import { doc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import type {
   BracketStage,
   MatchStatus,
   MlBracketMatch,
   Team,
 } from '../../types/database.ts';
-import { auth, db, handleFirestoreError, OperationType } from '../../lib/firebase.ts';
+import { apiDelete, apiPatch, apiPost } from '../../lib/api.ts';
 import { StatusBadge } from '../shared/StatusBadge.tsx';
 
 interface MlBracketEditorProps {
@@ -21,8 +21,8 @@ export function MlBracketEditor({
   seasonId,
   matches,
   teams,
-  actorRoleLabel,
 }: MlBracketEditorProps) {
+  const queryClient = useQueryClient();
   const [creating, setCreating] = useState(false);
   const [matchLabel, setMatchLabel] = useState('Quarter Final 1');
   const [stage, setStage] = useState<BracketStage>('QUARTERFINAL');
@@ -42,97 +42,18 @@ export function MlBracketEditor({
   const [editTeamBId, setEditTeamBId] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const refreshBrackets = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['ml_brackets'] }),
+      queryClient.invalidateQueries({ queryKey: ['activity_feed'] }),
+    ]);
+  };
+
   const handleGenerateTemplate = async () => {
-    const uid = auth.currentUser?.uid;
-    if (!uid) return;
     setSaving(true);
-    const now = serverTimestamp();
-    const t = teams;
-    const prefix = `ml_${Date.now().toString(36)}`;
-    const sf1Id = `${prefix}_sf1`;
-    const sf2Id = `${prefix}_sf2`;
-    const gfId = `${prefix}_gf`;
-
     try {
-      const batch = writeBatch(db);
-      batch.set(doc(db, 'ml_brackets', sf1Id), {
-        seasonId,
-        stage: 'SEMIFINAL',
-        roundOrder: 1,
-        slotIndex: 0,
-        matchLabel: 'Semi Final 1',
-        bestOf: 3,
-        scheduleTime: 'Hari Ini 19:00 WIB',
-        teamAId: t[0]?.id ?? null,
-        teamAName: t[0]?.name ?? 'TBD Slot 1',
-        teamBId: t[1]?.id ?? null,
-        teamBName: t[1]?.name ?? 'TBD Slot 2',
-        scoreA: 0,
-        scoreB: 0,
-        winnerId: null,
-        winnerName: null,
-        nextMatchId: gfId,
-        nextSlot: 'A',
-        status: 'WAITING',
-        mvpPlayerName: null,
-        updatedBy: uid,
-        createdAt: now,
-        updatedAt: now,
-      });
-
-      batch.set(doc(db, 'ml_brackets', sf2Id), {
-        seasonId,
-        stage: 'SEMIFINAL',
-        roundOrder: 1,
-        slotIndex: 1,
-        matchLabel: 'Semi Final 2',
-        bestOf: 3,
-        scheduleTime: 'Hari Ini 20:30 WIB',
-        teamAId: t[2]?.id ?? null,
-        teamAName: t[2]?.name ?? 'TBD Slot 3',
-        teamBId: t[3]?.id ?? null,
-        teamBName: t[3]?.name ?? 'TBD Slot 4',
-        scoreA: 0,
-        scoreB: 0,
-        winnerId: null,
-        winnerName: null,
-        nextMatchId: gfId,
-        nextSlot: 'B',
-        status: 'WAITING',
-        mvpPlayerName: null,
-        updatedBy: uid,
-        createdAt: now,
-        updatedAt: now,
-      });
-
-      batch.set(doc(db, 'ml_brackets', gfId), {
-        seasonId,
-        stage: 'FINAL',
-        roundOrder: 2,
-        slotIndex: 0,
-        matchLabel: 'Grand Final',
-        bestOf: 5,
-        scheduleTime: 'Besok 19:30 WIB',
-        teamAId: null,
-        teamAName: 'Pemenang SF 1',
-        teamBId: null,
-        teamBName: 'Pemenang SF 2',
-        scoreA: 0,
-        scoreB: 0,
-        winnerId: null,
-        winnerName: null,
-        nextMatchId: null,
-        nextSlot: null,
-        status: 'WAITING',
-        mvpPlayerName: null,
-        updatedBy: uid,
-        createdAt: now,
-        updatedAt: now,
-      });
-
-      await batch.commit();
-    } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, 'ml_brackets');
+      await apiPost('/api/ml-brackets/template', { seasonId });
+      await refreshBrackets();
     } finally {
       setSaving(false);
     }
@@ -140,17 +61,9 @@ export function MlBracketEditor({
 
   const handleCreateMatch = async (e: React.FormEvent) => {
     e.preventDefault();
-    const uid = auth.currentUser?.uid;
-    if (!uid) return;
     setSaving(true);
-    const id = `ml_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    const teamA = teams.find((t) => t.id === teamAId);
-    const teamB = teams.find((t) => t.id === teamBId);
-    const now = serverTimestamp();
-
     try {
-      const batch = writeBatch(db);
-      batch.set(doc(db, 'ml_brackets', id), {
+      await apiPost('/api/ml-brackets', {
         seasonId,
         stage,
         roundOrder,
@@ -158,26 +71,13 @@ export function MlBracketEditor({
         matchLabel: matchLabel.trim() || 'Match MLBB',
         bestOf,
         scheduleTime: scheduleTime.trim() || 'Segera',
-        teamAId: teamA?.id ?? null,
-        teamAName: teamA?.name ?? 'TBD Tim A',
-        teamBId: teamB?.id ?? null,
-        teamBName: teamB?.name ?? 'TBD Tim B',
-        scoreA: 0,
-        scoreB: 0,
-        winnerId: null,
-        winnerName: null,
+        teamAId: teamAId || null,
+        teamBId: teamBId || null,
         nextMatchId: nextMatchId || null,
         nextSlot: nextMatchId ? nextSlot : null,
-        status: 'WAITING',
-        mvpPlayerName: null,
-        updatedBy: uid,
-        createdAt: now,
-        updatedAt: now,
       });
-      await batch.commit();
+      await refreshBrackets();
       setCreating(false);
-    } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, `ml_brackets/${id}`);
     } finally {
       setSaving(false);
     }
@@ -194,103 +94,26 @@ export function MlBracketEditor({
   };
 
   const saveEdit = async (m: MlBracketMatch) => {
-    const uid = auth.currentUser?.uid;
-    if (!uid) return;
     setSaving(true);
-
-    const teamA = teams.find((t) => t.id === editTeamAId);
-    const teamB = teams.find((t) => t.id === editTeamBId);
-    const resolvedAName = teamA?.name ?? m.teamAName;
-    const resolvedBName = teamB?.name ?? m.teamBName;
-    const resolvedAId = teamA?.id ?? m.teamAId ?? null;
-    const resolvedBId = teamB?.id ?? m.teamBId ?? null;
-
-    let winnerId: string | null = null;
-    let winnerName: string | null = null;
-    if (editStatus === 'DONE' && editScoreA !== editScoreB) {
-      if (editScoreA > editScoreB) {
-        winnerId = resolvedAId;
-        winnerName = resolvedAName;
-      } else {
-        winnerId = resolvedBId;
-        winnerName = resolvedBName;
-      }
-    }
-
-    const now = serverTimestamp();
-
     try {
-      const batch = writeBatch(db);
-      batch.update(doc(db, 'ml_brackets', m.id), {
-        teamAId: resolvedAId,
-        teamAName: resolvedAName,
-        teamBId: resolvedBId,
-        teamBName: resolvedBName,
+      await apiPatch(`/api/ml-brackets/${encodeURIComponent(m.id)}`, {
+        teamAId: editTeamAId || null,
+        teamBId: editTeamBId || null,
         scoreA: Math.max(0, editScoreA),
         scoreB: Math.max(0, editScoreB),
-        winnerId,
-        winnerName,
         status: editStatus,
         mvpPlayerName: editMvp.trim() || null,
-        updatedBy: uid,
-        updatedAt: now,
       });
-
-      // Auto-advance winner to next bracket node!
-      if (winnerName && m.nextMatchId && m.nextSlot) {
-        const nextExists = matches.some((nm) => nm.id === m.nextMatchId);
-        if (nextExists) {
-          batch.update(
-            doc(db, 'ml_brackets', m.nextMatchId),
-            m.nextSlot === 'A'
-              ? {
-                  teamAId: winnerId,
-                  teamAName: winnerName,
-                  updatedBy: uid,
-                  updatedAt: now,
-                }
-              : {
-                  teamBId: winnerId,
-                  teamBName: winnerName,
-                  updatedBy: uid,
-                  updatedAt: now,
-                },
-          );
-        }
-      }
-
-      batch.set(doc(db, 'activity_feed', `feed_ml_${Date.now()}`), {
-        seasonId,
-        game: 'ml',
-        title: `${m.matchLabel}: ${resolvedAName} (${editScoreA}) vs (${editScoreB}) ${resolvedBName}`,
-        subtitle: winnerName
-          ? `Pemenang lolos: ${winnerName}`
-          : `Status: ${editStatus} · BO${m.bestOf}`,
-        teamName: winnerName ?? resolvedAName,
-        crestUrl: teamA?.crestUrl ?? teamB?.crestUrl ?? 'svg:sage',
-        status: editStatus,
-        actorRoleLabel,
-        createdBy: uid,
-        createdAt: now,
-      });
-
-      await batch.commit();
+      await refreshBrackets();
       setEditingId(null);
-    } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `ml_brackets/${m.id}`);
     } finally {
       setSaving(false);
     }
   };
 
   const handleDeleteMatch = async (matchId: string) => {
-    try {
-      const batch = writeBatch(db);
-      batch.delete(doc(db, 'ml_brackets', matchId));
-      await batch.commit();
-    } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, `ml_brackets/${matchId}`);
-    }
+    await apiDelete(`/api/ml-brackets/${encodeURIComponent(matchId)}`);
+    await refreshBrackets();
   };
 
   return (
