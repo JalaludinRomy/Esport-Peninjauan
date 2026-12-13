@@ -1,0 +1,240 @@
+{
+  "entities": {
+    "Season": {
+      "title": "Season",
+      "description": "Tournament season configuration with active/archived status and SK document metadata.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "seasonNumber": { "type": "number" },
+        "status": { "type": "string", "enum": ["ACTIVE", "ARCHIVED"] },
+        "prizePool": { "type": "string", "maxLength": 60 },
+        "maxTeamsPerGame": { "type": "number" },
+        "startDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "endDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "skFileId": { "type": "string", "maxLength": 128 },
+        "skFileName": { "type": "string", "maxLength": 200 },
+        "skMimeType": { "type": "string", "enum": ["image/jpeg", "application/pdf"] },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "seasonNumber", "status", "prizePool", "maxTeamsPerGame", "startDate", "endDate", "createdBy", "createdAt", "updatedAt"]
+    },
+    "CommitteeUser": {
+      "title": "CommitteeUser",
+      "description": "Pre-registered committee member email and assigned tournament division role.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["super_admin", "panitia_pubgm", "panitia_ml", "panitia_ff"] },
+        "skReference": { "type": "string", "maxLength": 120 },
+        "active": { "type": "boolean" },
+        "assignedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "displayName", "role", "skReference", "active", "assignedBy", "createdAt", "updatedAt"]
+    },
+    "Team": {
+      "title": "Team",
+      "description": "Registered esports squad participating in a specific game division and season.",
+      "type": "object",
+      "properties": {
+        "seasonId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "game": { "type": "string", "enum": ["pubgm", "ml", "ff"] },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "shortTag": { "type": "string", "minLength": 2, "maxLength": 8 },
+        "crestUrl": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["VERIFIED", "PENDING"] },
+        "playerNames": { "type": "array" },
+        "docFileId": { "type": "string", "maxLength": 128 },
+        "docFileName": { "type": "string", "maxLength": 200 },
+        "docMimeType": { "type": "string", "enum": ["image/jpeg", "application/pdf"] },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seasonId", "game", "name", "shortTag", "crestUrl", "status", "playerNames", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Player": {
+      "title": "Player",
+      "description": "Individual roster player belonging to a team and tracked for MVP kill leaderboards.",
+      "type": "object",
+      "properties": {
+        "seasonId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "teamId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "teamName": { "type": "string", "maxLength": 80 },
+        "game": { "type": "string", "enum": ["pubgm", "ml", "ff"] },
+        "nickname": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "inGameId": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "roleInTeam": { "type": "string", "maxLength": 40 },
+        "totalKills": { "type": "number" },
+        "matchesPlayed": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seasonId", "teamId", "teamName", "game", "nickname", "inGameId", "roleInTeam", "totalKills", "matchesPlayed", "createdBy", "createdAt", "updatedAt"]
+    },
+    "MatchResult": {
+      "title": "MatchResult",
+      "description": "Per-match team placement and kill tally for PUBG Mobile and Free Fire.",
+      "type": "object",
+      "properties": {
+        "seasonId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "game": { "type": "string", "enum": ["pubgm", "ff"] },
+        "matchNumber": { "type": "number" },
+        "mapName": { "type": "string", "maxLength": 40 },
+        "teamId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "teamName": { "type": "string", "maxLength": 80 },
+        "placement": { "type": "number" },
+        "placementPoints": { "type": "number" },
+        "teamKills": { "type": "number" },
+        "totalPoints": { "type": "number" },
+        "isWinner": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["DONE", "LIVE", "WAITING"] },
+        "recordedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seasonId", "game", "matchNumber", "mapName", "teamId", "teamName", "placement", "placementPoints", "teamKills", "totalPoints", "isWinner", "status", "recordedBy", "createdAt", "updatedAt"]
+    },
+    "MatchPlayerLog": {
+      "title": "MatchPlayerLog",
+      "description": "Per-match individual player kill log linked to a MatchResult.",
+      "type": "object",
+      "properties": {
+        "matchResultId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "seasonId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "game": { "type": "string", "enum": ["pubgm", "ff"] },
+        "matchNumber": { "type": "number" },
+        "teamId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "playerId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "nickname": { "type": "string", "maxLength": 60 },
+        "kills": { "type": "number" },
+        "recordedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["matchResultId", "seasonId", "game", "matchNumber", "teamId", "playerId", "nickname", "kills", "recordedBy", "createdAt"]
+    },
+    "MlBracketMatch": {
+      "title": "MlBracketMatch",
+      "description": "Mobile Legends tournament bracket node with live score and winner progression.",
+      "type": "object",
+      "properties": {
+        "seasonId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "stage": { "type": "string", "enum": ["GROUP", "QUARTERFINAL", "SEMIFINAL", "FINAL", "THIRD_PLACE"] },
+        "roundOrder": { "type": "number" },
+        "slotIndex": { "type": "number" },
+        "matchLabel": { "type": "string", "maxLength": 80 },
+        "bestOf": { "type": "number" },
+        "scheduleTime": { "type": "string", "maxLength": 60 },
+        "teamAId": { "type": "string", "maxLength": 128 },
+        "teamAName": { "type": "string", "maxLength": 80 },
+        "teamBId": { "type": "string", "maxLength": 128 },
+        "teamBName": { "type": "string", "maxLength": 80 },
+        "scoreA": { "type": "number" },
+        "scoreB": { "type": "number" },
+        "winnerId": { "type": "string", "maxLength": 128 },
+        "winnerName": { "type": "string", "maxLength": 80 },
+        "nextMatchId": { "type": "string", "maxLength": 128 },
+        "nextSlot": { "type": "string", "enum": ["A", "B"] },
+        "status": { "type": "string", "enum": ["WAITING", "LIVE", "DONE"] },
+        "mvpPlayerName": { "type": "string", "maxLength": 60 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seasonId", "stage", "roundOrder", "slotIndex", "matchLabel", "bestOf", "scheduleTime", "teamAName", "teamBName", "scoreA", "scoreB", "status", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "ActivityFeedItem": {
+      "title": "ActivityFeedItem",
+      "description": "Live activity entry displayed in the right sidebar feed.",
+      "type": "object",
+      "properties": {
+        "seasonId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "game": { "type": "string", "enum": ["pubgm", "ml", "ff", "all"] },
+        "title": { "type": "string", "maxLength": 120 },
+        "subtitle": { "type": "string", "maxLength": 140 },
+        "teamName": { "type": "string", "maxLength": 80 },
+        "crestUrl": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["DONE", "WAITING", "LIVE"] },
+        "actorRoleLabel": { "type": "string", "maxLength": 50 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seasonId", "game", "title", "subtitle", "teamName", "crestUrl", "status", "actorRoleLabel", "createdBy", "createdAt"]
+    },
+    "StoredDocument": {
+      "title": "StoredDocument",
+      "description": "Metadata for uploaded JPG or PDF files (SK Kepanitiaan or team verification documents).",
+      "type": "object",
+      "properties": {
+        "category": { "type": "string", "enum": ["sk", "team_doc"] },
+        "game": { "type": "string", "enum": ["pubgm", "ml", "ff", "all"] },
+        "seasonId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "fileName": { "type": "string", "maxLength": 200 },
+        "mimeType": { "type": "string", "enum": ["image/jpeg", "application/pdf"] },
+        "fileSize": { "type": "number" },
+        "chunkCount": { "type": "number" },
+        "uploadedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["category", "game", "seasonId", "fileName", "mimeType", "fileSize", "chunkCount", "uploadedBy", "createdAt"]
+    },
+    "StoredDocumentChunk": {
+      "title": "StoredDocumentChunk",
+      "description": "Base64 chunk of an uploaded JPG or PDF document.",
+      "type": "object",
+      "properties": {
+        "index": { "type": "number" },
+        "data": { "type": "string", "maxLength": 650000 }
+      },
+      "required": ["index", "data"]
+    }
+  },
+  "firestore": {
+    "/seasons/{seasonId}": {
+      "schema": { "$ref": "#/entities/Season" },
+      "description": "Tournament seasons (one ACTIVE, others ARCHIVED)."
+    },
+    "/committee_users/{emailKey}": {
+      "schema": { "$ref": "#/entities/CommitteeUser" },
+      "description": "Registered committee emails and roles (PII restricted to admin and self)."
+    },
+    "/teams/{teamId}": {
+      "schema": { "$ref": "#/entities/Team" },
+      "description": "Registered esports teams per season and game."
+    },
+    "/players/{playerId}": {
+      "schema": { "$ref": "#/entities/Player" },
+      "description": "Roster members and cumulative kill counters."
+    },
+    "/match_results/{resultId}": {
+      "schema": { "$ref": "#/entities/MatchResult" },
+      "description": "PUBGM & Free Fire per-match team placement and kill totals."
+    },
+    "/match_player_logs/{logId}": {
+      "schema": { "$ref": "#/entities/MatchPlayerLog" },
+      "description": "Individual player kill records per match."
+    },
+    "/ml_brackets/{matchId}": {
+      "schema": { "$ref": "#/entities/MlBracketMatch" },
+      "description": "Mobile Legends interactive bracket nodes."
+    },
+    "/activity_feed/{feedId}": {
+      "schema": { "$ref": "#/entities/ActivityFeedItem" },
+      "description": "Live update stream for the public and committee sidebars."
+    },
+    "/documents/{docId}": {
+      "schema": { "$ref": "#/entities/StoredDocument" },
+      "description": "Metadata for uploaded JPG/PDF documents."
+    },
+    "/documents/{docId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/StoredDocumentChunk" },
+      "description": "Chunked payload bytes for uploaded documents."
+    }
+  }
+}

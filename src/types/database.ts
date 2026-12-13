@@ -1,0 +1,169 @@
+import type { Timestamp } from 'firebase/firestore';
+
+export type GameSlug = 'pubgm' | 'ml' | 'ff';
+export type SeasonStatus = 'ACTIVE' | 'ARCHIVED';
+export type CommitteeRole = 'super_admin' | 'panitia_pubgm' | 'panitia_ml' | 'panitia_ff';
+export type MatchStatus = 'DONE' | 'LIVE' | 'WAITING';
+export type BracketStage = 'GROUP' | 'QUARTERFINAL' | 'SEMIFINAL' | 'FINAL' | 'THIRD_PLACE';
+
+export interface Season {
+  id: string;
+  name: string;
+  seasonNumber: number;
+  status: SeasonStatus;
+  prizePool: string;
+  maxTeamsPerGame: number;
+  startDate: string;
+  endDate: string;
+  skFileId?: string | null;
+  skFileName?: string | null;
+  skMimeType?: 'image/jpeg' | 'application/pdf' | null;
+  createdBy: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface CommitteeUser {
+  id: string; // normalized lowercase email
+  email: string;
+  displayName: string;
+  role: CommitteeRole;
+  skReference: string;
+  active: boolean;
+  assignedBy: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface Team {
+  id: string;
+  seasonId: string;
+  game: GameSlug;
+  name: string;
+  shortTag: string;
+  crestUrl: string;
+  status: 'VERIFIED' | 'PENDING';
+  playerNames: string[];
+  docFileId?: string | null;
+  docFileName?: string | null;
+  docMimeType?: 'image/jpeg' | 'application/pdf' | null;
+  createdBy: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface Player {
+  id: string;
+  seasonId: string;
+  teamId: string;
+  teamName: string;
+  game: GameSlug;
+  nickname: string;
+  inGameId: string;
+  roleInTeam: string;
+  totalKills: number;
+  matchesPlayed: number;
+  createdBy: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface MatchResult {
+  id: string;
+  seasonId: string;
+  game: 'pubgm' | 'ff';
+  matchNumber: number;
+  mapName: string;
+  teamId: string;
+  teamName: string;
+  placement: number;
+  placementPoints: number;
+  teamKills: number;
+  totalPoints: number;
+  isWinner: boolean;
+  status: MatchStatus;
+  recordedBy: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface MatchPlayerLog {
+  id: string;
+  matchResultId: string;
+  seasonId: string;
+  game: 'pubgm' | 'ff';
+  matchNumber: number;
+  teamId: string;
+  playerId: string;
+  nickname: string;
+  kills: number;
+  recordedBy: string;
+  createdAt?: Timestamp;
+}
+
+export interface MlBracketMatch {
+  id: string;
+  seasonId: string;
+  stage: BracketStage;
+  roundOrder: number;
+  slotIndex: number;
+  matchLabel: string;
+  bestOf: 1 | 3 | 5 | 7;
+  scheduleTime: string;
+  teamAId?: string | null;
+  teamAName: string;
+  teamBId?: string | null;
+  teamBName: string;
+  scoreA: number;
+  scoreB: number;
+  winnerId?: string | null;
+  winnerName?: string | null;
+  nextMatchId?: string | null;
+  nextSlot?: 'A' | 'B' | null;
+  status: MatchStatus;
+  mvpPlayerName?: string | null;
+  updatedBy: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface ActivityFeedItem {
+  id: string;
+  seasonId: string;
+  game: GameSlug | 'all';
+  title: string;
+  subtitle: string;
+  teamName: string;
+  crestUrl: string;
+  status: MatchStatus;
+  actorRoleLabel: string;
+  createdBy: string;
+  createdAt?: Timestamp;
+}
+
+export interface StoredDocumentMeta {
+  id: string;
+  category: 'sk' | 'team_doc';
+  game: GameSlug | 'all';
+  seasonId: string;
+  fileName: string;
+  mimeType: 'image/jpeg' | 'application/pdf';
+  fileSize: number;
+  chunkCount: number;
+  uploadedBy: string;
+  createdAt?: Timestamp;
+}
+
+export interface TeamStandingRow {
+  rank: number;
+  teamId: string;
+  teamName: string;
+  shortTag: string;
+  crestUrl: string;
+  matchesPlayed: number;
+  winsCount: number; // WWCD or Booyah
+  placementPoints: number;
+  killPoints: number;
+  totalPoints: number;
+  avgPoints: number;
+}

@@ -1,0 +1,147 @@
+import { FileText, Trophy } from 'lucide-react';
+import type { ActivityFeedItem, Season } from '../../types/database.ts';
+import { StatusBadge } from '../shared/StatusBadge.tsx';
+import { TeamAvatar } from '../shared/TeamAvatar.tsx';
+
+interface RightActivitySidebarProps {
+  season: Season | null;
+  feedItems: ActivityFeedItem[];
+  totalTeams: number;
+  leaderName: string;
+  leaderPointsLabel: string;
+  onPreviewSk: (fileId: string) => void;
+}
+
+function formatRelativeTime(item: ActivityFeedItem): string {
+  const millis = item.createdAt?.toMillis();
+  if (!millis) return 'Baru saja';
+  const diffMin = Math.max(0, Math.floor((Date.now() - millis) / 60000));
+  if (diffMin < 1) return 'Baru saja';
+  if (diffMin < 60) return `${diffMin} mnt lalu`;
+  const diffHour = Math.floor(diffMin / 60);
+  if (diffHour < 24) return `${diffHour} jam lalu`;
+  return new Date(millis).toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+  });
+}
+
+export function RightActivitySidebar({
+  season,
+  feedItems,
+  totalTeams,
+  leaderName,
+  leaderPointsLabel,
+  onPreviewSk,
+}: RightActivitySidebarProps) {
+  return (
+    <aside className="flex flex-col gap-5">
+      {/* Live Match Feed */}
+      <div className="bg-white rounded-3xl p-6 border border-[#E6EBE8] flex flex-col gap-4">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-display font-bold text-[#1A1D1F]">
+              Live Match Feed
+            </h2>
+            <p className="text-xs text-[#6F767E]">
+              Riwayat pembaruan skor panitia
+            </p>
+          </div>
+          <span className="text-xs font-mono-tabular font-semibold text-[#6F767E]">
+            {feedItems.length} entri
+          </span>
+        </div>
+
+        <div className="divide-y divide-[#F1F4F2]">
+          {feedItems.length === 0 ? (
+            <div className="py-8 text-center text-xs text-[#6F767E]">
+              Belum ada aktivitas pertandingan untuk Season ini.
+            </div>
+          ) : (
+            feedItems.slice(0, 5).map((item) => (
+              <div
+                key={item.id}
+                className="py-3.5 first:pt-1 last:pb-1 flex items-start justify-between gap-3"
+              >
+                <div className="flex items-start gap-3 min-w-0">
+                  <TeamAvatar
+                    name={item.teamName}
+                    crestUrl={item.crestUrl}
+                    size="sm"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[#1A1D1F] leading-snug line-clamp-2">
+                      {item.title}
+                    </p>
+                    <p className="text-[11px] text-[#6F767E] mt-0.5 truncate">
+                      {item.subtitle}
+                    </p>
+                    <div className="flex items-center gap-1.5 text-[11px] text-[#6F767E] mt-1">
+                      <span>{item.actorRoleLabel}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono-tabular">
+                        {formatRelativeTime(item)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <StatusBadge status={item.status} />
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      {/* Dark Slate Blue Summary Card */}
+      <div className="bg-[#385E72] text-white rounded-3xl p-6 space-y-5">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-medium text-white/75 tracking-wide">
+              Total Hadiah Turnamen
+            </p>
+            <p className="text-2xl font-display font-extrabold font-mono-tabular mt-1">
+              {season?.prizePool ?? 'Rp 0'}
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-2xl bg-white/10 flex items-center justify-center text-[#82D193] shrink-0">
+            <Trophy className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 pt-1 border-t border-white/15">
+          <div>
+            <p className="text-[11px] text-white/70">Total Tim</p>
+            <p className="text-lg font-display font-bold font-mono-tabular mt-0.5">
+              {totalTeams} Tim
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] text-white/70">Pemimpin Klasemen</p>
+            <p className="text-sm font-bold truncate mt-1">{leaderName}</p>
+            <p className="text-[11px] font-mono-tabular text-[#82D193]">
+              {leaderPointsLabel}
+            </p>
+          </div>
+        </div>
+
+        {season?.skFileId ? (
+          <button
+            type="button"
+            onClick={() => onPreviewSk(season.skFileId!)}
+            className="w-full py-2.5 px-4 rounded-full bg-[#74C686] hover:bg-[#65B877] text-[#112217] text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          >
+            <FileText className="w-3.5 h-3.5" />
+            Lihat SK Kepanitiaan Resmi
+          </button>
+        ) : (
+          <div className="w-full py-2.5 px-4 rounded-full bg-white/10 text-white/85 text-xs font-medium text-center">
+            {season
+              ? `Periode ${season.startDate} s/d ${season.endDate}`
+              : 'Menunggu Season Aktif'}
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+}

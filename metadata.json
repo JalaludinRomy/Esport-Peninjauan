@@ -1,0 +1,6 @@
+{
+  "name": "Esport Peninjauan",
+  "description": "Platform manajemen turnamen dan publikasi klasemen real-time untuk PUBG Mobile, Mobile Legends, dan Free Fire berbasis Season.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
