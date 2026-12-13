@@ -75,7 +75,9 @@ async function requestJson<T>(
       'error' in parsed &&
       typeof (parsed as { error?: unknown }).error === 'string'
         ? (parsed as { error: string }).error
-        : `Permintaan gagal (${res.status}).`;
+        : res.status === 404 && url.startsWith('/api/')
+          ? 'Layanan API (/api) tidak ditemukan (404). Pastikan fungsi serverless api/ dan vercel.json sudah ter-deploy di hosting Anda.'
+          : `Permintaan gagal (${res.status}).`;
     throw new Error(errMsg);
   }
 

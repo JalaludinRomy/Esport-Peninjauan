@@ -117,6 +117,22 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
           </p>
         </div>
 
+        {authSession.authStatusError && (
+          <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-800 leading-relaxed">
+            <p className="font-bold">Koneksi Server API Belum Tersedia</p>
+            <p className="mt-0.5">{authSession.authStatusError}</p>
+          </div>
+        )}
+
+        {authSession.ephemeralStorageWarning && (
+          <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-800 leading-relaxed">
+            <p className="font-bold">Database Supabase Belum Terhubung</p>
+            <p className="mt-0.5">
+              Tambahkan <span className="font-mono-tabular font-semibold">SUPABASE_URL</span> dan <span className="font-mono-tabular font-semibold">SUPABASE_SERVICE_ROLE_KEY</span> di Vercel Environment Variables serta jalankan <span className="font-mono-tabular font-semibold">supabase/schema.sql</span> agar akun login tersimpan permanen.
+            </p>
+          </div>
+        )}
+
         {authSession.user ? (
           <div className="space-y-4">
             <div className="p-4 rounded-2xl bg-[#EAF6ED] border border-[#CBE7D2] flex items-start gap-3">

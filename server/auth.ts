@@ -5,9 +5,17 @@ const IN_MEMORY_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
 
 function getSigningSecret(): string {
   const configured = process.env.SESSION_SECRET?.trim();
-  return configured && configured.length >= 16
-    ? configured
-    : IN_MEMORY_SESSION_SECRET;
+  if (configured && configured.length >= 16) {
+    return configured;
+  }
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (serviceKey) {
+    return crypto
+      .createHmac('sha256', serviceKey)
+      .update('esport-peninjauan-session-signing-v1')
+      .digest('hex');
+  }
+  return IN_MEMORY_SESSION_SECRET;
 }
 
 export function hashPassword(password: string): string {

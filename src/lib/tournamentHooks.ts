@@ -29,17 +29,25 @@ export interface AuthSessionState {
   isAdmin: boolean;
   needsAdminSetup: boolean;
   supabaseConfigured: boolean;
+  ephemeralStorageWarning: boolean;
+  authStatusError: string | null;
 }
 
 export function useAuthSession(): AuthSessionState {
   const [user, setUser] = useState<AuthUserProfile | null>(() => getAuthUser());
-  const { data: statusData, isSuccess } = useQuery<{
+  const {
+    data: statusData,
+    isSuccess,
+    error: statusError,
+  } = useQuery<{
     needsAdminSetup: boolean;
     supabaseConfigured: boolean;
+    ephemeralStorageWarning?: boolean;
   }>({
     queryKey: ['auth_status'],
     queryFn: () => apiGet('/api/auth/status'),
     staleTime: 15_000,
+    retry: 1,
   });
 
   useEffect(() => {
@@ -58,6 +66,9 @@ export function useAuthSession(): AuthSessionState {
     isAdmin: activeRole === 'super_admin',
     needsAdminSetup: Boolean(statusData?.needsAdminSetup),
     supabaseConfigured: Boolean(statusData?.supabaseConfigured),
+    ephemeralStorageWarning: Boolean(statusData?.ephemeralStorageWarning),
+    authStatusError:
+      statusError instanceof Error ? statusError.message : null,
   };
 }
 
