@@ -112,6 +112,23 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidPost(data) {
+      return data.keys().hasAll(['seasonId', 'game', 'title', 'content', 'category', 'pinned', 'authorName', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['seasonId', 'game', 'title', 'content', 'category', 'coverImageUrl', 'coverFileId', 'pinned', 'authorName', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.seasonId)
+        && data.game in ['all', 'pubgm', 'ml', 'ff']
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.content is string && data.content.size() >= 5 && data.content.size() <= 2500
+        && data.category in ['PENGUMUMAN', 'JADWAL', 'HASIL', 'ATURAN']
+        && (!('coverImageUrl' in data) || data.coverImageUrl == null || (data.coverImageUrl is string && data.coverImageUrl.size() <= 300))
+        && (!('coverFileId' in data) || data.coverFileId == null || isValidId(data.coverFileId))
+        && data.pinned is bool
+        && data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 100
+        && data.createdBy is string && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isValidPlayerNamesList(names) {
       return names is list
         && names.size() >= 1 && names.size() <= 5
@@ -142,7 +159,7 @@ service cloud.firestore {
 
     function isValidPlayer(data) {
       return data.keys().hasAll(['seasonId', 'teamId', 'teamName', 'game', 'nickname', 'inGameId', 'roleInTeam', 'totalKills', 'matchesPlayed', 'createdBy', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['seasonId', 'teamId', 'teamName', 'game', 'nickname', 'inGameId', 'roleInTeam', 'totalKills', 'matchesPlayed', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['seasonId', 'teamId', 'teamName', 'game', 'nickname', 'inGameId', 'roleInTeam', 'photoUrl', 'photoFileId', 'totalKills', 'matchesPlayed', 'createdBy', 'createdAt', 'updatedAt'])
         && isValidId(data.seasonId)
         && isValidId(data.teamId)
         && data.teamName is string && data.teamName.size() >= 2 && data.teamName.size() <= 80
@@ -150,6 +167,8 @@ service cloud.firestore {
         && data.nickname is string && data.nickname.size() >= 2 && data.nickname.size() <= 60
         && data.inGameId is string && data.inGameId.size() >= 1 && data.inGameId.size() <= 40
         && data.roleInTeam is string && data.roleInTeam.size() >= 1 && data.roleInTeam.size() <= 40
+        && (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 300))
+        && (!('photoFileId' in data) || data.photoFileId == null || isValidId(data.photoFileId))
         && data.totalKills is int && data.totalKills >= 0 && data.totalKills <= 5000
         && data.matchesPlayed is int && data.matchesPlayed >= 0 && data.matchesPlayed <= 500
         && data.createdBy is string && data.createdBy.size() <= 128
@@ -237,7 +256,7 @@ service cloud.firestore {
     function isValidDocumentMeta(data) {
       return data.keys().hasAll(['category', 'game', 'seasonId', 'fileName', 'mimeType', 'fileSize', 'chunkCount', 'uploadedBy', 'createdAt'])
         && data.keys().hasOnly(['category', 'game', 'seasonId', 'fileName', 'mimeType', 'fileSize', 'chunkCount', 'uploadedBy', 'createdAt'])
-        && data.category in ['sk', 'team_doc']
+        && data.category in ['sk', 'team_doc', 'post_image', 'player_photo']
         && data.game in ['pubgm', 'ml', 'ff', 'all']
         && isValidId(data.seasonId)
         && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200
@@ -294,6 +313,26 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidEmailKey(emailKey);
     }
 
+    match /posts/{postId} {
+      allow get, list: if true;
+      allow create: if isAdmin()
+        && isValidId(postId)
+        && isValidPost(incoming())
+        && existsAfter(/databases/$(database)/documents/seasons/$(incoming().seasonId))
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(postId)
+        && isValidPost(incoming())
+        && incoming().seasonId == existing().seasonId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['game', 'title', 'content', 'category', 'coverImageUrl', 'coverFileId', 'pinned', 'authorName', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(postId);
+    }
+
     match /teams/{teamId} {
       allow get, list: if true;
       allow create: if isValidId(teamId)
@@ -339,7 +378,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && (
           isAdmin() ||
-          incoming().diff(existing()).affectedKeys().hasOnly(['teamName', 'nickname', 'inGameId', 'roleInTeam', 'totalKills', 'matchesPlayed', 'updatedAt'])
+          incoming().diff(existing()).affectedKeys().hasOnly(['teamName', 'nickname', 'inGameId', 'roleInTeam', 'photoUrl', 'photoFileId', 'totalKills', 'matchesPlayed', 'updatedAt'])
         );
       allow delete: if isValidId(playerId) && isGamePanitia(existing().game);
     }
@@ -414,22 +453,30 @@ service cloud.firestore {
 
     match /documents/{docId} {
       allow get: if isValidId(docId) && (
-        existing().category == 'sk' ||
+        existing().category in ['sk', 'post_image', 'player_photo'] ||
         isAdmin() ||
         isGamePanitia(existing().game)
       );
-      allow list: if isAdmin() || (resource.data.category == 'team_doc' && isGamePanitia(resource.data.game)) || resource.data.category == 'sk';
+      allow list: if isAdmin()
+        || (resource.data.category == 'team_doc' && isGamePanitia(resource.data.game))
+        || resource.data.category in ['sk', 'post_image', 'player_photo'];
       allow create: if isValidId(docId)
         && isValidDocumentMeta(incoming())
-        && ((incoming().category == 'sk' && isAdmin()) || (incoming().category == 'team_doc' && isGamePanitia(incoming().game)))
+        && (
+          (incoming().category in ['sk', 'post_image'] && isAdmin()) ||
+          (incoming().category in ['team_doc', 'player_photo'] && isGamePanitia(incoming().game))
+        )
         && incoming().uploadedBy == request.auth.uid
         && incoming().createdAt == request.time;
       allow delete: if isValidId(docId)
-        && ((existing().category == 'sk' && isAdmin()) || (existing().category == 'team_doc' && isGamePanitia(existing().game)));
+        && (
+          (existing().category in ['sk', 'post_image'] && isAdmin()) ||
+          (existing().category in ['team_doc', 'player_photo'] && isGamePanitia(existing().game))
+        );
 
       match /chunks/{chunkId} {
         allow get, list: if isValidId(docId) && (
-          get(/databases/$(database)/documents/documents/$(docId)).data.category == 'sk' ||
+          get(/databases/$(database)/documents/documents/$(docId)).data.category in ['sk', 'post_image', 'player_photo'] ||
           isAdmin() ||
           isGamePanitia(get(/databases/$(database)/documents/documents/$(docId)).data.game)
         );
@@ -437,8 +484,8 @@ service cloud.firestore {
           && isValidId(chunkId)
           && isValidDocumentChunk(incoming())
           && (
-            (getAfter(/databases/$(database)/documents/documents/$(docId)).data.category == 'sk' && isAdmin()) ||
-            (getAfter(/databases/$(database)/documents/documents/$(docId)).data.category == 'team_doc' && isGamePanitia(getAfter(/databases/$(database)/documents/documents/$(docId)).data.game))
+            (getAfter(/databases/$(database)/documents/documents/$(docId)).data.category in ['sk', 'post_image'] && isAdmin()) ||
+            (getAfter(/databases/$(database)/documents/documents/$(docId)).data.category in ['team_doc', 'player_photo'] && isGamePanitia(getAfter(/databases/$(database)/documents/documents/$(docId)).data.game))
           );
         allow delete: if isValidId(docId) && isAdmin();
       }

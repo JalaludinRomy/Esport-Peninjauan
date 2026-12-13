@@ -12,9 +12,14 @@ import type { GameSlug, StoredDocumentMeta } from '../types/database.ts';
 import { auth, db, handleFirestoreError, OperationType } from './firebase.ts';
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
-const CHUNK_CHAR_SIZE = 450_000; // Safe margin below 650KB rule limit & 1MB doc limit
+const CHUNK_CHAR_SIZE = 450_000;
 
-export function validateDocumentFile(file: File): {
+const previewCache = new Map<string, string>();
+
+export function validateDocumentFile(
+  file: File,
+  imageOnly = false,
+): {
   valid: boolean;
   mimeType?: 'image/jpeg' | 'application/pdf';
   error?: string;
@@ -25,6 +30,13 @@ export function validateDocumentFile(file: File): {
     lower.endsWith('.jpg') ||
     lower.endsWith('.jpeg');
   const isPdf = file.type === 'application/pdf' || lower.endsWith('.pdf');
+
+  if (imageOnly && !isJpg) {
+    return {
+      valid: false,
+      error: 'Format foto tidak didukung. Gunakan file .jpg atau .jpeg.',
+    };
+  }
 
   if (!isJpg && !isPdf) {
     return {
@@ -69,9 +81,10 @@ function base64ToBlob(base64: string, mimeType: string): Blob {
 
 export async function uploadTournamentDocument(params: {
   file: File;
-  category: 'sk' | 'team_doc';
+  category: 'sk' | 'team_doc' | 'post_image' | 'player_photo';
   game: GameSlug | 'all';
   seasonId: string;
+  imageOnly?: boolean;
 }): Promise<{
   fileId: string;
   fileName: string;
@@ -83,7 +96,7 @@ export async function uploadTournamentDocument(params: {
     throw new Error('Autentikasi diperlukan untuk mengunggah dokumen.');
   }
 
-  const validation = validateDocumentFile(params.file);
+  const validation = validateDocumentFile(params.file, params.imageOnly);
   if (!validation.valid || !validation.mimeType) {
     throw new Error(validation.error ?? 'File tidak valid.');
   }
@@ -169,4 +182,12 @@ export async function fetchDocumentPreviewBlob(fileId: string): Promise<{
     }
     handleFirestoreError(error, OperationType.GET, metaPath);
   }
+}
+
+export async function fetchCachedImageUrl(fileId: string): Promise<string> {
+  const existing = previewCache.get(fileId);
+  if (existing) return existing;
+  const { objectUrl } = await fetchDocumentPreviewBlob(fileId);
+  previewCache.set(fileId, objectUrl);
+  return objectUrl;
 }

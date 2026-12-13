@@ -19,6 +19,7 @@ import type {
   MatchResult,
   MlBracketMatch,
   Player,
+  Post,
   Season,
   Team,
 } from '../types/database.ts';
@@ -34,6 +35,7 @@ export interface AuthSessionState {
   authReady: boolean;
   user: User | null;
   emailLower: string | null;
+  emailVerified: boolean;
   role: CommitteeRole | null;
   committeeProfile: CommitteeUser | null;
   isAuthorized: boolean;
@@ -60,10 +62,17 @@ export function useAuthSession(): AuthSessionState {
   }, []);
 
   const emailLower = user?.email ? user.email.trim().toLowerCase() : null;
+  const emailVerified = Boolean(user?.emailVerified);
 
   useEffect(() => {
     if (!authReady) return;
     if (!user || !emailLower) {
+      setCommitteeProfile(null);
+      setCheckingRole(false);
+      return;
+    }
+
+    if (!emailVerified) {
       setCommitteeProfile(null);
       setCheckingRole(false);
       return;
@@ -83,7 +92,6 @@ export function useAuthSession(): AuthSessionState {
         setCheckingRole(false);
       },
       (err) => {
-        // Bootstrap admin may not have a committee_users doc yet
         if (emailLower === BOOTSTRAP_ADMIN_EMAIL) {
           setCommitteeProfile(null);
           setCheckingRole(false);
@@ -94,14 +102,14 @@ export function useAuthSession(): AuthSessionState {
     );
 
     return unsub;
-  }, [authReady, user, emailLower]);
+  }, [authReady, user, emailLower, emailVerified]);
 
   const isBootstrap = Boolean(
-    user?.emailVerified && emailLower === BOOTSTRAP_ADMIN_EMAIL,
+    emailVerified && emailLower === BOOTSTRAP_ADMIN_EMAIL,
   );
   const activeRole: CommitteeRole | null = isBootstrap
     ? 'super_admin'
-    : committeeProfile && committeeProfile.active
+    : emailVerified && committeeProfile && committeeProfile.active
       ? committeeProfile.role
       : null;
 
@@ -109,9 +117,10 @@ export function useAuthSession(): AuthSessionState {
     authReady,
     user,
     emailLower,
+    emailVerified,
     role: activeRole,
     committeeProfile,
-    isAuthorized: Boolean(user && user.emailVerified && activeRole !== null),
+    isAuthorized: Boolean(user && emailVerified && activeRole !== null),
     isAdmin: activeRole === 'super_admin',
     checkingRole,
   };
@@ -143,6 +152,45 @@ export function useSeasonsRealtime() {
   return useQuery<Season[]>({
     queryKey: ['seasons'],
     queryFn: () => queryClient.getQueryData<Season[]>(['seasons']) ?? [],
+    staleTime: Infinity,
+  });
+}
+
+export function usePostsRealtime(seasonId: string | null) {
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (!seasonId) return;
+    const q = query(
+      collection(db, 'posts'),
+      where('seasonId', '==', seasonId),
+      limit(30),
+    );
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const list: Post[] = snap.docs
+          .map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<Post, 'id'>),
+          }))
+          .sort((a, b) => {
+            if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+            const ta = a.createdAt?.toMillis() ?? 0;
+            const tb = b.createdAt?.toMillis() ?? 0;
+            return tb - ta;
+          });
+        queryClient.setQueryData(['posts', seasonId], list);
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, 'posts'),
+    );
+    return unsub;
+  }, [queryClient, seasonId]);
+
+  return useQuery<Post[]>({
+    queryKey: ['posts', seasonId],
+    queryFn: () => queryClient.getQueryData<Post[]>(['posts', seasonId]) ?? [],
+    enabled: Boolean(seasonId),
     staleTime: Infinity,
   });
 }

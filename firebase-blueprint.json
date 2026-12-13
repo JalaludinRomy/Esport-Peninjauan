@@ -37,6 +37,26 @@
       },
       "required": ["email", "displayName", "role", "skReference", "active", "assignedBy", "createdAt", "updatedAt"]
     },
+    "Post": {
+      "title": "Post",
+      "description": "Official tournament news, schedule updates, and announcements published by Admin to Homepage.",
+      "type": "object",
+      "properties": {
+        "seasonId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "game": { "type": "string", "enum": ["all", "pubgm", "ml", "ff"] },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "content": { "type": "string", "minLength": 5, "maxLength": 2500 },
+        "category": { "type": "string", "enum": ["PENGUMUMAN", "JADWAL", "HASIL", "ATURAN"] },
+        "coverImageUrl": { "type": "string", "maxLength": 300 },
+        "coverFileId": { "type": "string", "maxLength": 128 },
+        "pinned": { "type": "boolean" },
+        "authorName": { "type": "string", "maxLength": 100 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seasonId", "game", "title", "content", "category", "pinned", "authorName", "createdBy", "createdAt", "updatedAt"]
+    },
     "Team": {
       "title": "Team",
       "description": "Registered esports squad participating in a specific game division and season.",
@@ -60,7 +80,7 @@
     },
     "Player": {
       "title": "Player",
-      "description": "Individual roster player belonging to a team and tracked for MVP kill leaderboards.",
+      "description": "Individual roster player belonging to a team and tracked for MVP kill leaderboards with portrait photo.",
       "type": "object",
       "properties": {
         "seasonId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
@@ -70,6 +90,8 @@
         "nickname": { "type": "string", "minLength": 2, "maxLength": 60 },
         "inGameId": { "type": "string", "minLength": 2, "maxLength": 40 },
         "roleInTeam": { "type": "string", "maxLength": 40 },
+        "photoUrl": { "type": "string", "maxLength": 300 },
+        "photoFileId": { "type": "string", "maxLength": 128 },
         "totalKills": { "type": "number" },
         "matchesPlayed": { "type": "number" },
         "createdBy": { "type": "string", "maxLength": 128 },
@@ -169,10 +191,10 @@
     },
     "StoredDocument": {
       "title": "StoredDocument",
-      "description": "Metadata for uploaded JPG or PDF files (SK Kepanitiaan or team verification documents).",
+      "description": "Metadata for uploaded JPG or PDF files (SK, team verification docs, post covers, or player photos).",
       "type": "object",
       "properties": {
-        "category": { "type": "string", "enum": ["sk", "team_doc"] },
+        "category": { "type": "string", "enum": ["sk", "team_doc", "post_image", "player_photo"] },
         "game": { "type": "string", "enum": ["pubgm", "ml", "ff", "all"] },
         "seasonId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
         "fileName": { "type": "string", "maxLength": 200 },
@@ -204,13 +226,17 @@
       "schema": { "$ref": "#/entities/CommitteeUser" },
       "description": "Registered committee emails and roles (PII restricted to admin and self)."
     },
+    "/posts/{postId}": {
+      "schema": { "$ref": "#/entities/Post" },
+      "description": "Official tournament posts and announcements authored by Admin."
+    },
     "/teams/{teamId}": {
       "schema": { "$ref": "#/entities/Team" },
       "description": "Registered esports teams per season and game."
     },
     "/players/{playerId}": {
       "schema": { "$ref": "#/entities/Player" },
-      "description": "Roster members and cumulative kill counters."
+      "description": "Roster members and cumulative kill counters with portrait photos."
     },
     "/match_results/{resultId}": {
       "schema": { "$ref": "#/entities/MatchResult" },

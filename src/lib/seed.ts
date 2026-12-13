@@ -1,5 +1,9 @@
 import { doc, serverTimestamp, writeBatch } from 'firebase/firestore';
-import { TEAM_CREST_PRESETS } from './assets.ts';
+import {
+  OG_SHARE_BANNER_URL,
+  PLAYER_PORTRAIT_PRESETS,
+  TEAM_CREST_PRESETS,
+} from './assets.ts';
 import { auth, db, handleFirestoreError, OperationType } from './firebase.ts';
 import { calculateMatchTotalPoints } from './scoring.ts';
 
@@ -15,7 +19,6 @@ export async function seedSampleSeason3(): Promise<void> {
   const season3Id = 'season_3_2026';
   const season2Id = 'season_2_2025';
 
-  // Archived Season 2 for Season Archive switcher
   batch.set(doc(db, 'seasons', season2Id), {
     name: 'Esport Peninjauan — Season 2',
     seasonNumber: 2,
@@ -32,7 +35,6 @@ export async function seedSampleSeason3(): Promise<void> {
     updatedAt: now,
   });
 
-  // Active Season 3
   batch.set(doc(db, 'seasons', season3Id), {
     name: 'Esport Peninjauan — Season 3',
     seasonNumber: 3,
@@ -56,8 +58,41 @@ export async function seedSampleSeason3(): Promise<void> {
     TEAM_CREST_PRESETS[3].url,
     TEAM_CREST_PRESETS[4].url,
   ];
+  const portraits = PLAYER_PORTRAIT_PRESETS.map((p) => p.url);
 
-  // PUBG Mobile Teams + Players + 3 Matches
+  // Sample Admin Posts for Homepage
+  batch.set(doc(db, 'posts', 'post_s3_1'), {
+    seasonId: season3Id,
+    game: 'all',
+    title: 'Grand Final Pekan Penentu Esport Peninjauan Season 3 Resmi Dibuka!',
+    content:
+      'Seluruh tim yang lolos dari babak penyisihan wajib melakukan check-in 30 menit sebelum jadwal dimulai melalui panitia cabang masing-masing. Klasemen PUBG Mobile, Free Fire, dan Sket Mobile Legends diperbarui otomatis setiap selesai pertandingan.',
+    category: 'PENGUMUMAN',
+    coverImageUrl: OG_SHARE_BANNER_URL,
+    coverFileId: null,
+    pinned: true,
+    authorName: 'Panitia Pusat & Super Admin',
+    createdBy: uid,
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  batch.set(doc(db, 'posts', 'post_s3_2'), {
+    seasonId: season3Id,
+    game: 'ml',
+    title: 'Jadwal Grand Final Mobile Legends: Alpha Esport vs Viper Legends (BO5)',
+    content:
+      'Pertandingan puncak Best of 5 antara Alpha Esport dan Viper Legends digelar pukul 19.30 WIB. Tim pemenang berhak atas piala bergilir Season 3 dan porsi utama prize pool Rp 25.000.000.',
+    category: 'JADWAL',
+    coverImageUrl: null,
+    coverFileId: null,
+    pinned: false,
+    authorName: 'Super Admin',
+    createdBy: uid,
+    createdAt: now,
+    updatedAt: now,
+  });
+
   const pubgmTeams = [
     {
       id: 'team_pubgm_alpha',
@@ -65,10 +100,10 @@ export async function seedSampleSeason3(): Promise<void> {
       shortTag: 'ALPH',
       crestUrl: crests[0],
       players: [
-        { id: 'pl_pubgm_a1', nickname: 'KaelVortex', igId: '51904421', role: 'Fragger', kills: 14 },
-        { id: 'pl_pubgm_a2', nickname: 'RakaIGL', igId: '51904422', role: 'IGL', kills: 7 },
-        { id: 'pl_pubgm_a3', nickname: 'ZennScope', igId: '51904423', role: 'Sniper', kills: 11 },
-        { id: 'pl_pubgm_a4', nickname: 'DivoSupport', igId: '51904424', role: 'Support', kills: 6 },
+        { id: 'pl_pubgm_a1', nickname: 'KaelVortex', igId: '51904421', role: 'Fragger', kills: 14, photo: portraits[0] },
+        { id: 'pl_pubgm_a2', nickname: 'RakaIGL', igId: '51904422', role: 'IGL', kills: 7, photo: portraits[1] },
+        { id: 'pl_pubgm_a3', nickname: 'ZennScope', igId: '51904423', role: 'Sniper', kills: 11, photo: portraits[3] },
+        { id: 'pl_pubgm_a4', nickname: 'DivoSupport', igId: '51904424', role: 'Support', kills: 6, photo: portraits[2] },
       ],
     },
     {
@@ -77,10 +112,10 @@ export async function seedSampleSeason3(): Promise<void> {
       shortTag: 'VIPR',
       crestUrl: crests[1],
       players: [
-        { id: 'pl_pubgm_v1', nickname: 'NoxStrike', igId: '52904411', role: 'Fragger', kills: 12 },
-        { id: 'pl_pubgm_v2', nickname: 'BimaRush', igId: '52904412', role: 'Scout', kills: 8 },
-        { id: 'pl_pubgm_v3', nickname: 'ReyMarks', igId: '52904413', role: 'Sniper', kills: 9 },
-        { id: 'pl_pubgm_v4', nickname: 'TamaGuard', igId: '52904414', role: 'Support', kills: 4 },
+        { id: 'pl_pubgm_v1', nickname: 'NoxStrike', igId: '52904411', role: 'Fragger', kills: 12, photo: portraits[1] },
+        { id: 'pl_pubgm_v2', nickname: 'BimaRush', igId: '52904412', role: 'Scout', kills: 8, photo: portraits[0] },
+        { id: 'pl_pubgm_v3', nickname: 'ReyMarks', igId: '52904413', role: 'Sniper', kills: 9, photo: portraits[3] },
+        { id: 'pl_pubgm_v4', nickname: 'TamaGuard', igId: '52904414', role: 'Support', kills: 4, photo: portraits[2] },
       ],
     },
     {
@@ -89,10 +124,10 @@ export async function seedSampleSeason3(): Promise<void> {
       shortTag: 'PHNX',
       crestUrl: crests[2],
       players: [
-        { id: 'pl_pubgm_p1', nickname: 'ArkaZero', igId: '53904401', role: 'Fragger', kills: 10 },
-        { id: 'pl_pubgm_p2', nickname: 'FajarLead', igId: '53904402', role: 'IGL', kills: 5 },
-        { id: 'pl_pubgm_p3', nickname: 'YudaSniper', igId: '53904403', role: 'Sniper', kills: 8 },
-        { id: 'pl_pubgm_p4', nickname: 'GibranSup', igId: '53904404', role: 'Support', kills: 5 },
+        { id: 'pl_pubgm_p1', nickname: 'ArkaZero', igId: '53904401', role: 'Fragger', kills: 10, photo: portraits[3] },
+        { id: 'pl_pubgm_p2', nickname: 'FajarLead', igId: '53904402', role: 'IGL', kills: 5, photo: portraits[0] },
+        { id: 'pl_pubgm_p3', nickname: 'YudaSniper', igId: '53904403', role: 'Sniper', kills: 8, photo: portraits[1] },
+        { id: 'pl_pubgm_p4', nickname: 'GibranSup', igId: '53904404', role: 'Support', kills: 5, photo: portraits[2] },
       ],
     },
     {
@@ -101,10 +136,10 @@ export async function seedSampleSeason3(): Promise<void> {
       shortTag: 'PNJN',
       crestUrl: crests[3],
       players: [
-        { id: 'pl_pubgm_s1', nickname: 'HendraClutch', igId: '54904401', role: 'Fragger', kills: 9 },
-        { id: 'pl_pubgm_s2', nickname: 'BagasNav', igId: '54904402', role: 'IGL', kills: 4 },
-        { id: 'pl_pubgm_s3', nickname: 'KikiShot', igId: '54904403', role: 'Sniper', kills: 6 },
-        { id: 'pl_pubgm_s4', nickname: 'IlhamMed', igId: '54904404', role: 'Support', kills: 3 },
+        { id: 'pl_pubgm_s1', nickname: 'HendraClutch', igId: '54904401', role: 'Fragger', kills: 9, photo: portraits[2] },
+        { id: 'pl_pubgm_s2', nickname: 'BagasNav', igId: '54904402', role: 'IGL', kills: 4, photo: portraits[1] },
+        { id: 'pl_pubgm_s3', nickname: 'KikiShot', igId: '54904403', role: 'Sniper', kills: 6, photo: portraits[0] },
+        { id: 'pl_pubgm_s4', nickname: 'IlhamMed', igId: '54904404', role: 'Support', kills: 3, photo: portraits[3] },
       ],
     },
   ];
@@ -135,6 +170,8 @@ export async function seedSampleSeason3(): Promise<void> {
         nickname: p.nickname,
         inGameId: p.igId,
         roleInTeam: p.role,
+        photoUrl: p.photo,
+        photoFileId: null,
         totalKills: p.kills,
         matchesPlayed: 3,
         createdBy: uid,
@@ -180,12 +217,11 @@ export async function seedSampleSeason3(): Promise<void> {
     });
   }
 
-  // Mobile Legends Teams + Bracket (Quarterfinal -> Semifinal -> Grand Final)
   const mlTeams = [
-    { id: 'team_ml_alpha', name: 'Alpha Esport', shortTag: 'ALPH', crestUrl: crests[0], mvp: 'SanzKing' },
-    { id: 'team_ml_viper', name: 'Viper Legends', shortTag: 'VIPR', crestUrl: crests[1], mvp: 'KairiShadow' },
-    { id: 'team_ml_phoenix', name: 'Phoenix Nine', shortTag: 'PHNX', crestUrl: crests[2], mvp: 'CikuBlade' },
-    { id: 'team_ml_garuda', name: 'Garuda Force', shortTag: 'GRDA', crestUrl: crests[4], mvp: 'VynnRoam' },
+    { id: 'team_ml_alpha', name: 'Alpha Esport', shortTag: 'ALPH', crestUrl: crests[0], mvp: 'SanzKing', photo: portraits[1] },
+    { id: 'team_ml_viper', name: 'Viper Legends', shortTag: 'VIPR', crestUrl: crests[1], mvp: 'KairiShadow', photo: portraits[0] },
+    { id: 'team_ml_phoenix', name: 'Phoenix Nine', shortTag: 'PHNX', crestUrl: crests[2], mvp: 'CikuBlade', photo: portraits[3] },
+    { id: 'team_ml_garuda', name: 'Garuda Force', shortTag: 'GRDA', crestUrl: crests[4], mvp: 'VynnRoam', photo: portraits[2] },
   ];
 
   for (const t of mlTeams) {
@@ -200,6 +236,23 @@ export async function seedSampleSeason3(): Promise<void> {
       docFileId: null,
       docFileName: null,
       docMimeType: null,
+      createdBy: uid,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    batch.set(doc(db, 'players', `pl_${t.id}_mvp`), {
+      seasonId: season3Id,
+      teamId: t.id,
+      teamName: t.name,
+      game: 'ml',
+      nickname: t.mvp,
+      inGameId: `ML-${t.shortTag}01`,
+      roleInTeam: 'Mid Laner',
+      photoUrl: t.photo,
+      photoFileId: null,
+      totalKills: t.mvp === 'SanzKing' ? 24 : 18,
+      matchesPlayed: 3,
       createdBy: uid,
       createdAt: now,
       updatedAt: now,
@@ -281,7 +334,6 @@ export async function seedSampleSeason3(): Promise<void> {
     updatedAt: now,
   });
 
-  // Free Fire Teams + Players + 2 Rounds
   const ffTeams = [
     {
       id: 'team_ff_phoenix',
@@ -289,10 +341,10 @@ export async function seedSampleSeason3(): Promise<void> {
       shortTag: 'PHBX',
       crestUrl: crests[2],
       players: [
-        { id: 'pl_ff_p1', nickname: 'RasyahOne', igId: '77012201', role: 'Rusher', kills: 15 },
-        { id: 'pl_ff_p2', nickname: 'KenzShot', igId: '77012202', role: 'Sniper', kills: 9 },
-        { id: 'pl_ff_p3', nickname: 'DikaFlank', igId: '77012203', role: 'Flanker', kills: 7 },
-        { id: 'pl_ff_p4', nickname: 'AditSup', igId: '77012204', role: 'Support', kills: 5 },
+        { id: 'pl_ff_p1', nickname: 'RasyahOne', igId: '77012201', role: 'Rusher', kills: 15, photo: portraits[3] },
+        { id: 'pl_ff_p2', nickname: 'KenzShot', igId: '77012202', role: 'Sniper', kills: 9, photo: portraits[0] },
+        { id: 'pl_ff_p3', nickname: 'DikaFlank', igId: '77012203', role: 'Flanker', kills: 7, photo: portraits[1] },
+        { id: 'pl_ff_p4', nickname: 'AditSup', igId: '77012204', role: 'Support', kills: 5, photo: portraits[2] },
       ],
     },
     {
@@ -301,10 +353,10 @@ export async function seedSampleSeason3(): Promise<void> {
       shortTag: 'ALPB',
       crestUrl: crests[0],
       players: [
-        { id: 'pl_ff_a1', nickname: 'MikoRush', igId: '78012201', role: 'Rusher', kills: 11 },
-        { id: 'pl_ff_a2', nickname: 'RizkyAWM', igId: '78012202', role: 'Sniper', kills: 8 },
-        { id: 'pl_ff_a3', nickname: 'AldoLead', igId: '78012203', role: 'Shotcaller', kills: 6 },
-        { id: 'pl_ff_a4', nickname: 'NikoSup', igId: '78012204', role: 'Support', kills: 4 },
+        { id: 'pl_ff_a1', nickname: 'MikoRush', igId: '78012201', role: 'Rusher', kills: 11, photo: portraits[0] },
+        { id: 'pl_ff_a2', nickname: 'RizkyAWM', igId: '78012202', role: 'Sniper', kills: 8, photo: portraits[3] },
+        { id: 'pl_ff_a3', nickname: 'AldoLead', igId: '78012203', role: 'Shotcaller', kills: 6, photo: portraits[1] },
+        { id: 'pl_ff_a4', nickname: 'NikoSup', igId: '78012204', role: 'Support', kills: 4, photo: portraits[2] },
       ],
     },
     {
@@ -313,10 +365,10 @@ export async function seedSampleSeason3(): Promise<void> {
       shortTag: 'VPFL',
       crestUrl: crests[1],
       players: [
-        { id: 'pl_ff_v1', nickname: 'ZakiFire', igId: '79012201', role: 'Rusher', kills: 9 },
-        { id: 'pl_ff_v2', nickname: 'FikriSnipe', igId: '79012202', role: 'Sniper', kills: 6 },
-        { id: 'pl_ff_v3', nickname: 'GilangFlank', igId: '79012203', role: 'Flanker', kills: 5 },
-        { id: 'pl_ff_v4', nickname: 'RioMed', igId: '79012204', role: 'Support', kills: 3 },
+        { id: 'pl_ff_v1', nickname: 'ZakiFire', igId: '79012201', role: 'Rusher', kills: 9, photo: portraits[1] },
+        { id: 'pl_ff_v2', nickname: 'FikriSnipe', igId: '79012202', role: 'Sniper', kills: 6, photo: portraits[3] },
+        { id: 'pl_ff_v3', nickname: 'GilangFlank', igId: '79012203', role: 'Flanker', kills: 5, photo: portraits[0] },
+        { id: 'pl_ff_v4', nickname: 'RioMed', igId: '79012204', role: 'Support', kills: 3, photo: portraits[2] },
       ],
     },
   ];
@@ -347,6 +399,8 @@ export async function seedSampleSeason3(): Promise<void> {
         nickname: p.nickname,
         inGameId: p.igId,
         roleInTeam: p.role,
+        photoUrl: p.photo,
+        photoFileId: null,
         totalKills: p.kills,
         matchesPlayed: 2,
         createdBy: uid,
@@ -386,7 +440,6 @@ export async function seedSampleSeason3(): Promise<void> {
     });
   }
 
-  // Activity Feed items
   const feeds = [
     {
       id: 'feed_s3_1',
@@ -445,7 +498,6 @@ export async function seedSampleSeason3(): Promise<void> {
     });
   }
 
-  // Also add an archived Season 2 sample team so Season Archive dropdown displays historical champion
   batch.set(doc(db, 'teams', 'team_s2_champ_pubgm'), {
     seasonId: season2Id,
     game: 'pubgm',

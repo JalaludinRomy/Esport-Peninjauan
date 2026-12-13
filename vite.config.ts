@@ -4,11 +4,22 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
+const DEFAULT_PUBLIC_URL =
+  'https://ais-pre-uomzgyepogssfa7xq2nxem-66565666705.asia-east1.run.app';
+
 export default defineConfig(() => {
+  const ogBaseUrl = (process.env.APP_URL || DEFAULT_PUBLIC_URL).replace(/\/$/, '');
+
   return {
     plugins: [
       react(),
       tailwindcss(),
+      {
+        name: 'inject-og-base-url',
+        transformIndexHtml(html: string): string {
+          return html.replace(/__OG_BASE_URL__/g, ogBaseUrl);
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.

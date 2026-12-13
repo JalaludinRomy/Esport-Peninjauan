@@ -1,16 +1,24 @@
 import { useState } from 'react';
-import { Plus, Trash2, UserPlus, X } from 'lucide-react';
+import { Camera, Loader2, Plus, Trash2, UserPlus, X } from 'lucide-react';
 import { doc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import type { GameSlug } from '../../types/database.ts';
-import { GAME_META, TEAM_CREST_PRESETS } from '../../lib/assets.ts';
+import {
+  GAME_META,
+  PLAYER_PORTRAIT_PRESETS,
+  TEAM_CREST_PRESETS,
+} from '../../lib/assets.ts';
 import { auth, db, handleFirestoreError, OperationType } from '../../lib/firebase.ts';
+import { uploadTournamentDocument } from '../../lib/storage.ts';
 import { FileUploader } from '../shared/FileUploader.tsx';
+import { PlayerAvatar } from '../shared/PlayerAvatar.tsx';
 import { TeamAvatar } from '../shared/TeamAvatar.tsx';
 
 interface RosterDraft {
   nickname: string;
   inGameId: string;
   roleInTeam: string;
+  photoUrl: string | null;
+  photoFileId: string | null;
 }
 
 interface TeamRegistrationModalProps {
@@ -41,11 +49,36 @@ export function TeamRegistrationModal({
     mimeType: 'image/jpeg' | 'application/pdf';
   } | null>(null);
   const [roster, setRoster] = useState<RosterDraft[]>([
-    { nickname: '', inGameId: '', roleInTeam: defaultRole },
-    { nickname: '', inGameId: '', roleInTeam: GAME_META[game].roles[1] ?? defaultRole },
-    { nickname: '', inGameId: '', roleInTeam: GAME_META[game].roles[2] ?? defaultRole },
-    { nickname: '', inGameId: '', roleInTeam: GAME_META[game].roles[3] ?? defaultRole },
+    {
+      nickname: '',
+      inGameId: '',
+      roleInTeam: defaultRole,
+      photoUrl: PLAYER_PORTRAIT_PRESETS[0].url,
+      photoFileId: null,
+    },
+    {
+      nickname: '',
+      inGameId: '',
+      roleInTeam: GAME_META[game].roles[1] ?? defaultRole,
+      photoUrl: PLAYER_PORTRAIT_PRESETS[1].url,
+      photoFileId: null,
+    },
+    {
+      nickname: '',
+      inGameId: '',
+      roleInTeam: GAME_META[game].roles[2] ?? defaultRole,
+      photoUrl: PLAYER_PORTRAIT_PRESETS[2].url,
+      photoFileId: null,
+    },
+    {
+      nickname: '',
+      inGameId: '',
+      roleInTeam: GAME_META[game].roles[3] ?? defaultRole,
+      photoUrl: PLAYER_PORTRAIT_PRESETS[3].url,
+      photoFileId: null,
+    },
   ]);
+  const [uploadingPhotoIdx, setUploadingPhotoIdx] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,7 +86,17 @@ export function TeamRegistrationModal({
 
   const addPlayerRow = () => {
     if (roster.length >= 5) return;
-    setRoster([...roster, { nickname: '', inGameId: '', roleInTeam: defaultRole }]);
+    const preset = PLAYER_PORTRAIT_PRESETS[roster.length % PLAYER_PORTRAIT_PRESETS.length];
+    setRoster([
+      ...roster,
+      {
+        nickname: '',
+        inGameId: '',
+        roleInTeam: defaultRole,
+        photoUrl: preset.url,
+        photoFileId: null,
+      },
+    ]);
   };
 
   const removePlayerRow = (idx: number) => {
@@ -61,8 +104,36 @@ export function TeamRegistrationModal({
     setRoster(roster.filter((_, i) => i !== idx));
   };
 
-  const updatePlayer = (idx: number, field: keyof RosterDraft, val: string) => {
-    setRoster(roster.map((p, i) => (i === idx ? { ...p, [field]: val } : p)));
+  const updatePlayer = (
+    idx: number,
+    patch: Partial<RosterDraft>,
+  ) => {
+    setRoster(roster.map((p, i) => (i === idx ? { ...p, ...patch } : p)));
+  };
+
+  const handleUploadPlayerPhoto = async (idx: number, file: File | undefined) => {
+    if (!file) return;
+    setError(null);
+    setUploadingPhotoIdx(idx);
+    try {
+      const res = await uploadTournamentDocument({
+        file,
+        category: 'player_photo',
+        game,
+        seasonId,
+        imageOnly: true,
+      });
+      updatePlayer(idx, {
+        photoFileId: res.fileId,
+        photoUrl: null,
+      });
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Gagal mengunggah foto pemain.',
+      );
+    } finally {
+      setUploadingPhotoIdx(null);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -121,6 +192,8 @@ export function TeamRegistrationModal({
           nickname: p.nickname.trim().slice(0, 60),
           inGameId: (p.inGameId.trim() || `ID-${1000 + idx}`).slice(0, 40),
           roleInTeam: p.roleInTeam.slice(0, 40),
+          photoUrl: p.photoFileId ? null : p.photoUrl,
+          photoFileId: p.photoFileId ?? null,
           totalKills: 0,
           matchesPlayed: 0,
           createdBy: uid,
@@ -171,7 +244,7 @@ export function TeamRegistrationModal({
               Daftar Tim & Roster — {GAME_META[game].name}
             </h3>
             <p className="text-xs text-[#6F767E]">
-              Maksimal 5 pemain per tim lengkap dengan dokumen verifikasi
+              Maksimal 5 pemain per tim lengkap dengan foto player & dokumen verifikasi
             </p>
           </div>
           <button
@@ -267,7 +340,7 @@ export function TeamRegistrationModal({
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold text-[#1A1D1F]">
-                Anggota Roster ({roster.length}/5 Pemain)
+                Anggota Roster & Foto Player ({roster.length}/5 Pemain)
               </label>
               {roster.length < 5 && (
                 <button
@@ -281,45 +354,118 @@ export function TeamRegistrationModal({
               )}
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {roster.map((player, idx) => (
                 <div
                   key={idx}
-                  className="grid grid-cols-12 gap-2 items-center bg-[#F8FAF9] p-2 rounded-2xl border border-[#EAEFED]"
+                  className="bg-[#F8FAF9] p-3 rounded-2xl border border-[#EAEFED] space-y-2"
                 >
-                  <input
-                    type="text"
-                    placeholder={`Nickname #${idx + 1}`}
-                    value={player.nickname}
-                    onChange={(e) => updatePlayer(idx, 'nickname', e.target.value)}
-                    className="col-span-5 px-3 py-2 rounded-xl bg-white border border-[#E6EBE8] text-xs outline-none"
-                  />
-                  <input
-                    type="text"
-                    placeholder="ID Game"
-                    value={player.inGameId}
-                    onChange={(e) => updatePlayer(idx, 'inGameId', e.target.value)}
-                    className="col-span-3 px-3 py-2 rounded-xl bg-white border border-[#E6EBE8] text-xs font-mono-tabular outline-none"
-                  />
-                  <select
-                    value={player.roleInTeam}
-                    onChange={(e) => updatePlayer(idx, 'roleInTeam', e.target.value)}
-                    className="col-span-3 px-2.5 py-2 rounded-xl bg-white border border-[#E6EBE8] text-xs outline-none"
-                  >
-                    {GAME_META[game].roles.map((r) => (
-                      <option key={r} value={r}>
-                        {r}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    disabled={roster.length <= 1}
-                    onClick={() => removePlayerRow(idx)}
-                    className="col-span-1 flex items-center justify-center p-1.5 text-[#6F767E] hover:text-red-600 disabled:opacity-30 cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="grid grid-cols-12 gap-2 items-center">
+                    <div className="col-span-12 sm:col-span-5 flex items-center gap-2">
+                      <PlayerAvatar
+                        nickname={player.nickname || `P${idx + 1}`}
+                        photoUrl={player.photoUrl}
+                        photoFileId={player.photoFileId}
+                        size="sm"
+                      />
+                      <input
+                        type="text"
+                        placeholder={`Nickname #${idx + 1}`}
+                        value={player.nickname}
+                        onChange={(e) =>
+                          updatePlayer(idx, { nickname: e.target.value })
+                        }
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-[#E6EBE8] text-xs outline-none"
+                      />
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="ID Game"
+                      value={player.inGameId}
+                      onChange={(e) =>
+                        updatePlayer(idx, { inGameId: e.target.value })
+                      }
+                      className="col-span-5 sm:col-span-3 px-3 py-2 rounded-xl bg-white border border-[#E6EBE8] text-xs font-mono-tabular outline-none"
+                    />
+                    <select
+                      value={player.roleInTeam}
+                      onChange={(e) =>
+                        updatePlayer(idx, { roleInTeam: e.target.value })
+                      }
+                      className="col-span-5 sm:col-span-3 px-2.5 py-2 rounded-xl bg-white border border-[#E6EBE8] text-xs outline-none"
+                    >
+                      {GAME_META[game].roles.map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      disabled={roster.length <= 1}
+                      onClick={() => removePlayerRow(idx)}
+                      className="col-span-2 sm:col-span-1 flex items-center justify-center p-1.5 text-[#6F767E] hover:text-red-600 disabled:opacity-30 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  {/* Player Photo Picker / Upload */}
+                  <div className="flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-[#ECEFED]">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[11px] font-medium text-[#6F767E] mr-1">
+                        Foto Player:
+                      </span>
+                      {PLAYER_PORTRAIT_PRESETS.map((preset) => (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() =>
+                            updatePlayer(idx, {
+                              photoUrl: preset.url,
+                              photoFileId: null,
+                            })
+                          }
+                          className={`rounded-lg overflow-hidden border-2 cursor-pointer ${
+                            !player.photoFileId && player.photoUrl === preset.url
+                              ? 'border-[#74C686]'
+                              : 'border-transparent opacity-70 hover:opacity-100'
+                          }`}
+                          title={preset.label}
+                        >
+                          <img
+                            src={preset.url}
+                            alt={preset.label}
+                            referrerPolicy="no-referrer"
+                            className="w-6 h-6 object-cover"
+                          />
+                        </button>
+                      ))}
+                    </div>
+
+                    <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-[#DCE3DF] hover:border-[#74C686] text-[11px] font-semibold text-[#1A1D1F] cursor-pointer">
+                      {uploadingPhotoIdx === idx ? (
+                        <Loader2 className="w-3 h-3 animate-spin text-[#74C686]" />
+                      ) : (
+                        <Camera className="w-3 h-3 text-[#385E72]" />
+                      )}
+                      <span>
+                        {uploadingPhotoIdx === idx
+                          ? 'Mengunggah...'
+                          : player.photoFileId
+                            ? 'Foto Terunggah (Ganti)'
+                            : 'Upload .JPG'}
+                      </span>
+                      <input
+                        type="file"
+                        accept=".jpg,.jpeg,image/jpeg"
+                        className="hidden"
+                        onChange={(e) =>
+                          void handleUploadPlayerPhoto(idx, e.target.files?.[0])
+                        }
+                      />
+                    </label>
+                  </div>
                 </div>
               ))}
             </div>
@@ -341,7 +487,7 @@ export function TeamRegistrationModal({
             </button>
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || uploadingPhotoIdx !== null}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#74C686] hover:bg-[#63B675] text-white text-xs font-bold disabled:opacity-60 cursor-pointer"
             >
               <UserPlus className="w-4 h-4" />

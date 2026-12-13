@@ -1,13 +1,29 @@
-import { useMemo, useState } from 'react';
-import { Calendar, ChevronDown, FileText, Plus, ShieldAlert } from 'lucide-react';
-import type { GameSlug, Season } from '../types/database.ts';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Award,
+  Calendar,
+  Check,
+  ChevronDown,
+  Crosshair,
+  FileText,
+  Megaphone,
+  Pin,
+  Plus,
+  Share2,
+  ShieldAlert,
+  Trophy,
+  Users,
+} from 'lucide-react';
+import type { GameSlug, PostCategory, Season } from '../types/database.ts';
 import { GAME_HERO_IMAGES, GAME_META } from '../lib/assets.ts';
 import { aggregateStandings } from '../lib/scoring.ts';
+import { fetchCachedImageUrl } from '../lib/storage.ts';
 import {
   useActivityFeedRealtime,
   useMatchResultsRealtime,
   useMlBracketsRealtime,
   usePlayersRealtime,
+  usePostsRealtime,
   useTeamsRealtime,
 } from '../lib/tournamentHooks.ts';
 import { DotMatrixChart, type DotMatrixPoint } from '../components/charts/DotMatrixChart.tsx';
@@ -16,6 +32,7 @@ import { SemiCircleGauge } from '../components/charts/SemiCircleGauge.tsx';
 import { VerticalBarStat } from '../components/charts/VerticalBarStat.tsx';
 import { RightActivitySidebar } from '../components/layout/RightActivitySidebar.tsx';
 import { FilePreviewModal } from '../components/shared/FilePreviewModal.tsx';
+import { PlayerAvatar } from '../components/shared/PlayerAvatar.tsx';
 import { LeaderboardTable } from '../components/tournament/LeaderboardTable.tsx';
 import { MlBracketView } from '../components/tournament/MlBracketView.tsx';
 
@@ -25,6 +42,63 @@ interface PublicHomeProps {
   isAuthorized: boolean;
   onSelectGame: (game: GameSlug) => void;
   onOpenInputAction: () => void;
+}
+
+const POST_CATEGORY_STYLE: Record<PostCategory, { label: string; badge: string }> = {
+  PENGUMUMAN: { label: 'Pengumuman', badge: 'bg-[#EAF6ED] text-[#2D7A42]' },
+  JADWAL: { label: 'Jadwal Match', badge: 'bg-[#E9F1F5] text-[#385E72]' },
+  HASIL: { label: 'Rekap Hasil', badge: 'bg-amber-50 text-amber-800' },
+  ATURAN: { label: 'Regulasi', badge: 'bg-[#F4F6F5] text-[#1A1D1F]' },
+};
+
+function PostCoverImage({
+  title,
+  coverImageUrl,
+  coverFileId,
+}: {
+  title: string;
+  coverImageUrl?: string | null;
+  coverFileId?: string | null;
+}) {
+  const [resolvedUrl, setResolvedUrl] = useState<string | null>(coverImageUrl ?? null);
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+    if (coverImageUrl) {
+      setResolvedUrl(coverImageUrl);
+      return;
+    }
+    if (!coverFileId) {
+      setResolvedUrl(null);
+      return;
+    }
+    let active = true;
+    fetchCachedImageUrl(coverFileId)
+      .then((url) => {
+        if (active) setResolvedUrl(url);
+      })
+      .catch(() => {
+        if (active) setResolvedUrl(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [coverImageUrl, coverFileId]);
+
+  if (!resolvedUrl || imgError) return null;
+
+  return (
+    <div className="rounded-2xl overflow-hidden aspect-[16/9] bg-[#F4F6F5] border border-[#E6EBE8]">
+      <img
+        src={resolvedUrl}
+        alt={title}
+        referrerPolicy="no-referrer"
+        onError={() => setImgError(true)}
+        className="w-full h-full object-cover"
+      />
+    </div>
+  );
 }
 
 export function PublicHome({
@@ -41,6 +115,7 @@ export function PublicHome({
   const [selectedSeasonId, setSelectedSeasonId] = useState<string | null>(null);
   const [previewFileId, setPreviewFileId] = useState<string | null>(null);
   const [heroImgError, setHeroImgError] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
 
   const currentSeason = useMemo(() => {
     if (selectedSeasonId) {
@@ -54,6 +129,7 @@ export function PublicHome({
   const { data: teams = [] } = useTeamsRealtime(seasonId, activeGame);
   const { data: allSeasonTeams = [] } = useTeamsRealtime(seasonId);
   const { data: players = [] } = usePlayersRealtime(seasonId, activeGame);
+  const { data: posts = [] } = usePostsRealtime(seasonId);
   const { data: pubgmResults = [] } = useMatchResultsRealtime(
     activeGame === 'pubgm' ? seasonId : null,
     'pubgm',
@@ -75,10 +151,12 @@ export function PublicHome({
     return aggregateStandings(teams, brResults);
   }, [activeGame, teams, brResults]);
 
-  const topMvpPlayer = useMemo(() => {
-    const sorted = [...players].sort((a, b) => b.totalKills - a.totalKills);
-    return sorted[0] ?? null;
-  }, [players]);
+  const topMvpPlayers = useMemo(
+    () => [...players].sort((a, b) => b.totalKills - a.totalKills),
+    [players],
+  );
+
+  const topMvpPlayer = topMvpPlayers[0] ?? null;
 
   const mlLiveOrDoneWinner = useMemo(() => {
     const finalDone = mlMatches.find(
@@ -87,6 +165,51 @@ export function PublicHome({
     if (finalDone) return finalDone;
     return mlMatches.find((m) => m.mvpPlayerName) ?? mlMatches[0] ?? null;
   }, [mlMatches]);
+
+  const mlMvpPlayerRecord = useMemo(() => {
+    if (activeGame !== 'ml') return null;
+    const mvpName = mlLiveOrDoneWinner?.mvpPlayerName?.trim().toLowerCase();
+    if (mvpName) {
+      const matched = players.find(
+        (p) => p.nickname.trim().toLowerCase() === mvpName,
+      );
+      if (matched) return matched;
+    }
+    return players[0] ?? null;
+  }, [activeGame, mlLiveOrDoneWinner, players]);
+
+  const featuredMvp = activeGame === 'ml' ? mlMvpPlayerRecord : topMvpPlayer;
+
+  const handleSharePage = async () => {
+    const shareTitle = currentSeason
+      ? `${currentSeason.name} — Esport Peninjauan`
+      : 'Esport Peninjauan — Klasemen Turnamen Live';
+    const shareText = currentSeason
+      ? `Pantau klasemen real-time, bracket, dan MVP ${currentSeason.name} (${gameMeta.name}) di Esport Peninjauan.`
+      : 'Platform klasemen turnamen Esports PUBG Mobile, Mobile Legends, dan Free Fire.';
+    const shareUrl = window.location.href;
+
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: shareTitle,
+          text: shareText,
+          url: shareUrl,
+        });
+        return;
+      } catch {
+        // Fallback to clipboard copy if user cancels or share fails
+      }
+    }
+
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setShareCopied(true);
+      setTimeout(() => setShareCopied(false), 2500);
+    } catch {
+      setShareCopied(false);
+    }
+  };
 
   // Compute DotMatrixChart data
   const dotMatrixData: DotMatrixPoint[] = useMemo(() => {
@@ -237,6 +360,18 @@ export function PublicHome({
     [feedItems, activeGame],
   );
 
+  const visiblePosts = useMemo(() => {
+    return [...posts].sort((a, b) => {
+      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+      const aMatch = a.game === activeGame || a.game === 'all';
+      const bMatch = b.game === activeGame || b.game === 'all';
+      if (aMatch !== bMatch) return aMatch ? -1 : 1;
+      const ta = a.createdAt?.toMillis() ?? 0;
+      const tb = b.createdAt?.toMillis() ?? 0;
+      return tb - ta;
+    });
+  }, [posts, activeGame]);
+
   const leaderName =
     activeGame === 'ml'
       ? mlLiveOrDoneWinner?.winnerName ?? mlLiveOrDoneWinner?.teamAName ?? 'Belum Ada'
@@ -330,6 +465,19 @@ export function PublicHome({
 
           <button
             type="button"
+            onClick={() => void handleSharePage()}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white hover:bg-[#F8FAF9] border border-[#E6EBE8] text-xs font-semibold text-[#1A1D1F] whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {shareCopied ? (
+              <Check className="w-3.5 h-3.5 text-[#2D7A42]" />
+            ) : (
+              <Share2 className="w-3.5 h-3.5 text-[#385E72]" />
+            )}
+            <span>{shareCopied ? 'Link Tersalin' : 'Bagikan Link'}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={onOpenInputAction}
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#74C686] hover:bg-[#63B675] text-white text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
@@ -363,11 +511,74 @@ export function PublicHome({
         </div>
       ) : (
         <>
+          {/* Informasi Turnamen Summary Strip */}
+          {currentSeason && (
+            <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="bg-white rounded-3xl p-5 border border-[#E6EBE8] flex items-center gap-3.5">
+                <div className="w-10 h-10 rounded-2xl bg-[#EAF6ED] text-[#2D7A42] flex items-center justify-center shrink-0">
+                  <Trophy className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium text-[#6F767E]">
+                    Total Prize Pool
+                  </p>
+                  <p className="text-sm font-display font-bold font-mono-tabular text-[#1A1D1F] truncate">
+                    {currentSeason.prizePool}
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-3xl p-5 border border-[#E6EBE8] flex items-center gap-3.5">
+                <div className="w-10 h-10 rounded-2xl bg-[#E9F1F5] text-[#385E72] flex items-center justify-center shrink-0">
+                  <Calendar className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium text-[#6F767E]">
+                    Periode Turnamen
+                  </p>
+                  <p className="text-sm font-display font-bold font-mono-tabular text-[#1A1D1F] truncate">
+                    {currentSeason.startDate} — {currentSeason.endDate}
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-3xl p-5 border border-[#E6EBE8] flex items-center gap-3.5">
+                <div className="w-10 h-10 rounded-2xl bg-[#EAF6ED] text-[#2D7A42] flex items-center justify-center shrink-0">
+                  <Users className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium text-[#6F767E]">
+                    Tim {gameMeta.shortName}
+                  </p>
+                  <p className="text-sm font-display font-bold font-mono-tabular text-[#1A1D1F] truncate">
+                    {teams.length} / {currentSeason.maxTeamsPerGame} Slot Terisi
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-3xl p-5 border border-[#E6EBE8] flex items-center gap-3.5">
+                <div className="w-10 h-10 rounded-2xl bg-[#E9F1F5] text-[#385E72] flex items-center justify-center shrink-0">
+                  <Award className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium text-[#6F767E]">
+                    Format {gameMeta.shortName}
+                  </p>
+                  <p className="text-sm font-display font-bold text-[#1A1D1F] truncate">
+                    {activeGame === 'ml'
+                      ? 'Eliminasi Bracket (BO3/BO5)'
+                      : `Klasemen Poin (${gameMeta.winLabel})`}
+                  </p>
+                </div>
+              </div>
+            </section>
+          )}
+
           {/* Main 3-Column Bento Grid */}
           <section className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
             {/* Left Highlight Column */}
             <div className="xl:col-span-3 flex flex-col gap-5">
-              {/* Vertical Portrait Card */}
+              {/* Vertical Portrait Card with MVP Player Photo */}
               <div className="relative rounded-3xl overflow-hidden bg-[#2C4757] aspect-[3/4] xl:aspect-auto xl:flex-1 min-h-[300px] border border-[#E6EBE8]">
                 {!heroImgError ? (
                   <img
@@ -385,24 +596,36 @@ export function PublicHome({
                 <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
 
                 <div className="absolute bottom-4 left-4 right-4">
-                  <div className="rounded-2xl bg-black/55 backdrop-blur-md border border-white/15 p-3.5 text-white space-y-1">
-                    <p className="text-[11px] font-semibold text-[#82D193]">
-                      Sorotan MVP · {gameMeta.shortName}
-                    </p>
-                    <p className="text-base font-display font-bold truncate">
-                      {activeGame === 'ml'
-                        ? mlLiveOrDoneWinner?.mvpPlayerName ?? 'Menunggu MVP'
-                        : topMvpPlayer?.nickname ?? 'Menunggu MVP'}
-                    </p>
-                    <p className="text-xs text-white/80 font-mono-tabular truncate">
-                      {activeGame === 'ml'
-                        ? mlLiveOrDoneWinner?.winnerName ??
-                          mlLiveOrDoneWinner?.matchLabel ??
-                          'Bracket MLBB'
-                        : topMvpPlayer
-                          ? `${topMvpPlayer.teamName} · ${topMvpPlayer.totalKills} Kills`
-                          : 'Belum ada eliminasi'}
-                    </p>
+                  <div className="rounded-2xl bg-black/60 backdrop-blur-md border border-white/15 p-3.5 text-white flex items-center gap-3">
+                    {featuredMvp && (
+                      <PlayerAvatar
+                        nickname={featuredMvp.nickname}
+                        photoUrl={featuredMvp.photoUrl}
+                        photoFileId={featuredMvp.photoFileId}
+                        size="lg"
+                      />
+                    )}
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="text-[11px] font-semibold text-[#82D193]">
+                        Sorotan MVP · {gameMeta.shortName}
+                      </p>
+                      <p className="text-base font-display font-bold truncate">
+                        {activeGame === 'ml'
+                          ? mlLiveOrDoneWinner?.mvpPlayerName ??
+                            featuredMvp?.nickname ??
+                            'Menunggu MVP'
+                          : topMvpPlayer?.nickname ?? 'Menunggu MVP'}
+                      </p>
+                      <p className="text-xs text-white/80 font-mono-tabular truncate">
+                        {activeGame === 'ml'
+                          ? mlLiveOrDoneWinner?.winnerName ??
+                            featuredMvp?.teamName ??
+                            'Bracket MLBB'
+                          : topMvpPlayer
+                            ? `${topMvpPlayer.teamName} · ${topMvpPlayer.totalKills} Kills`
+                            : 'Belum ada eliminasi'}
+                      </p>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -516,6 +739,80 @@ export function PublicHome({
             </div>
           </section>
 
+          {/* Sorotan MVP & Foto Player Grid */}
+          {topMvpPlayers.length > 0 && (
+            <section className="bg-white rounded-3xl p-6 border border-[#E6EBE8] space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-display font-bold text-[#1A1D1F]">
+                    Kandidat MVP & Foto Roster — {gameMeta.name}
+                  </h2>
+                  <p className="text-xs text-[#6F767E]">
+                    {activeGame === 'ml'
+                      ? 'Pemain kunci dan MVP pertandingan pada Bracket Mobile Legends'
+                      : 'Top pemain berdasarkan akumulasi eliminasi real-time Season ini'}
+                  </p>
+                </div>
+                <Award className="w-5 h-5 text-[#74C686]" />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {topMvpPlayers.slice(0, 4).map((player, idx) => {
+                  const isMlMatchMvp =
+                    activeGame === 'ml' &&
+                    mlLiveOrDoneWinner?.mvpPlayerName &&
+                    player.nickname.toLowerCase() ===
+                      mlLiveOrDoneWinner.mvpPlayerName.toLowerCase();
+                  return (
+                    <div
+                      key={player.id}
+                      className={`p-4 rounded-2xl border flex items-center gap-3.5 ${
+                        idx === 0 || isMlMatchMvp
+                          ? 'bg-[#F4FAF5] border-[#CBE7D2]'
+                          : 'bg-[#F9FBFA] border-[#E8ECEA]'
+                      }`}
+                    >
+                      <PlayerAvatar
+                        nickname={player.nickname}
+                        photoUrl={player.photoUrl}
+                        photoFileId={player.photoFileId}
+                        size="lg"
+                      />
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold font-mono-tabular ${
+                              idx === 0 || isMlMatchMvp
+                                ? 'bg-[#74C686] text-white'
+                                : 'bg-[#E9ECEA] text-[#6F767E]'
+                            }`}
+                          >
+                            {isMlMatchMvp ? 'MVP' : `#${idx + 1}`}
+                          </span>
+                          <p className="text-sm font-bold text-[#1A1D1F] truncate">
+                            {player.nickname}
+                          </p>
+                        </div>
+                        <p className="text-xs text-[#6F767E] truncate">
+                          {player.teamName}
+                        </p>
+                        <div className="flex items-center justify-between text-[11px] font-medium pt-0.5">
+                          <span className="text-[#385E72]">{player.roleInTeam}</span>
+                          {activeGame !== 'ml' && (
+                            <span className="inline-flex items-center gap-1 font-mono-tabular font-bold text-[#2D7A42]">
+                              <Crosshair className="w-3 h-3" />
+                              {player.totalKills} Kills
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
           {/* Below-Analytics Full-Width Live Standings or Interactive Bracket */}
           <section>
             {activeGame === 'ml' ? (
@@ -527,6 +824,91 @@ export function PublicHome({
                 players={players}
                 winLabel={gameMeta.winLabel}
               />
+            )}
+          </section>
+
+          {/* Postingan & Informasi Resmi Admin */}
+          <section className="bg-white rounded-3xl p-6 border border-[#E6EBE8] space-y-5">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-display font-bold text-[#1A1D1F]">
+                  Postingan & Informasi Turnamen Resmi
+                </h2>
+                <p className="text-xs text-[#6F767E]">
+                  Pengumuman jadwal pertandingan, aturan room, dan berita terbaru dari Admin
+                </p>
+              </div>
+              <div className="w-9 h-9 rounded-xl bg-[#EAF6ED] text-[#2D7A42] flex items-center justify-center shrink-0">
+                <Megaphone className="w-4 h-4" />
+              </div>
+            </div>
+
+            {visiblePosts.length === 0 ? (
+              <div className="py-10 text-center text-xs text-[#6F767E] bg-[#F8FAF9] rounded-2xl">
+                Belum ada postingan pengumuman untuk Season ini.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                {visiblePosts.map((post) => {
+                  const catStyle = POST_CATEGORY_STYLE[post.category];
+                  return (
+                    <article
+                      key={post.id}
+                      className="rounded-2xl border border-[#E5EAE7] bg-[#F9FBFA] p-4 flex flex-col justify-between gap-3.5"
+                    >
+                      <div className="space-y-3">
+                        <PostCoverImage
+                          title={post.title}
+                          coverImageUrl={post.coverImageUrl}
+                          coverFileId={post.coverFileId}
+                        />
+
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${catStyle.badge}`}
+                          >
+                            {catStyle.label}
+                          </span>
+                          <span className="text-[11px] font-semibold text-[#385E72]">
+                            {post.game === 'all'
+                              ? 'Semua Divisi'
+                              : GAME_META[post.game].shortName}
+                          </span>
+                          {post.pinned && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-bold">
+                              <Pin className="w-2.5 h-2.5" />
+                              Penting
+                            </span>
+                          )}
+                        </div>
+
+                        <h3 className="text-sm font-display font-bold text-[#1A1D1F] leading-snug">
+                          {post.title}
+                        </h3>
+
+                        <p className="text-xs text-[#6F767E] leading-relaxed whitespace-pre-line">
+                          {post.content}
+                        </p>
+                      </div>
+
+                      <div className="pt-3 border-t border-[#EAEFED] flex items-center justify-between text-[11px] text-[#6F767E]">
+                        <span className="font-semibold text-[#1A1D1F]">
+                          {post.authorName}
+                        </span>
+                        <span className="font-mono-tabular">
+                          {post.createdAt
+                            ? post.createdAt.toDate().toLocaleDateString('id-ID', {
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric',
+                              })
+                            : 'Terbaru'}
+                        </span>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
             )}
           </section>
         </>

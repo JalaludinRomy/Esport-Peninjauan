@@ -6,9 +6,10 @@ import { uploadTournamentDocument, validateDocumentFile } from '../../lib/storag
 interface FileUploaderProps {
   label: string;
   helperText?: string;
-  category: 'sk' | 'team_doc';
+  category: 'sk' | 'team_doc' | 'post_image' | 'player_photo';
   game: GameSlug | 'all';
   seasonId: string;
+  imageOnly?: boolean;
   currentFileId?: string | null;
   currentFileName?: string | null;
   currentMimeType?: 'image/jpeg' | 'application/pdf' | null;
@@ -23,10 +24,11 @@ interface FileUploaderProps {
 
 export function FileUploader({
   label,
-  helperText = 'Format .jpg, .jpeg, atau .pdf (Maks. 5 MB)',
+  helperText,
   category,
   game,
   seasonId,
+  imageOnly = false,
   currentFileId,
   currentFileName,
   currentMimeType,
@@ -38,11 +40,17 @@ export function FileUploader({
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const resolvedHelper =
+    helperText ??
+    (imageOnly
+      ? 'Format .jpg atau .jpeg (Maks. 5 MB)'
+      : 'Format .jpg, .jpeg, atau .pdf (Maks. 5 MB)');
+
   const handleFileChange = async (file: File | undefined) => {
     if (!file) return;
     setError(null);
 
-    const check = validateDocumentFile(file);
+    const check = validateDocumentFile(file, imageOnly);
     if (!check.valid) {
       setError(check.error ?? 'File tidak valid.');
       return;
@@ -55,6 +63,7 @@ export function FileUploader({
         category,
         game,
         seasonId,
+        imageOnly,
       });
       onUploaded({
         fileId: result.fileId,
@@ -139,9 +148,13 @@ export function FileUploader({
             </div>
             <div className="min-w-0">
               <p className="text-xs font-semibold text-[#1A1D1F]">
-                {uploading ? 'Mengunggah dokumen...' : 'Pilih atau unggah berkas (.jpg / .pdf)'}
+                {uploading
+                  ? 'Mengunggah...'
+                  : imageOnly
+                    ? 'Pilih foto (.jpg / .jpeg)'
+                    : 'Pilih atau unggah berkas (.jpg / .pdf)'}
               </p>
-              <p className="text-[11px] text-[#6F767E] truncate">{helperText}</p>
+              <p className="text-[11px] text-[#6F767E] truncate">{resolvedHelper}</p>
             </div>
           </div>
 
@@ -154,7 +167,11 @@ export function FileUploader({
       <input
         ref={inputRef}
         type="file"
-        accept=".jpg,.jpeg,.pdf,image/jpeg,application/pdf"
+        accept={
+          imageOnly
+            ? '.jpg,.jpeg,image/jpeg'
+            : '.jpg,.jpeg,.pdf,image/jpeg,application/pdf'
+        }
         className="hidden"
         onChange={(e) => void handleFileChange(e.target.files?.[0])}
       />

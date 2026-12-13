@@ -6,6 +6,32 @@ export const GAME_HERO_IMAGES: Record<GameSlug, string> = {
   ff: '/src/assets/images/hero_ff_mvp_1797170231619.jpg',
 };
 
+export const OG_SHARE_BANNER_URL =
+  '/src/assets/images/og_share_banner_1797172726639.jpg';
+
+export const PLAYER_PORTRAIT_PRESETS = [
+  {
+    id: 'p1',
+    label: 'Pro Player 1',
+    url: '/src/assets/images/player_portrait_1_1797172722987.jpg',
+  },
+  {
+    id: 'p2',
+    label: 'Pro Player 2',
+    url: '/src/assets/images/player_portrait_2_1797172722403.jpg',
+  },
+  {
+    id: 'p3',
+    label: 'Pro Player 3',
+    url: '/src/assets/images/player_portrait_3_1797172724676.jpg',
+  },
+  {
+    id: 'p4',
+    label: 'Pro Player 4',
+    url: '/src/assets/images/player_portrait_4_1797172723765.jpg',
+  },
+];
+
 export const TEAM_CREST_PRESETS = [
   {
     id: 'alpha',

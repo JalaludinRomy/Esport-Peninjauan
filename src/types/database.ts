@@ -5,6 +5,7 @@ export type SeasonStatus = 'ACTIVE' | 'ARCHIVED';
 export type CommitteeRole = 'super_admin' | 'panitia_pubgm' | 'panitia_ml' | 'panitia_ff';
 export type MatchStatus = 'DONE' | 'LIVE' | 'WAITING';
 export type BracketStage = 'GROUP' | 'QUARTERFINAL' | 'SEMIFINAL' | 'FINAL' | 'THIRD_PLACE';
+export type PostCategory = 'PENGUMUMAN' | 'JADWAL' | 'HASIL' | 'ATURAN';
 
 export interface Season {
   id: string;
@@ -35,6 +36,22 @@ export interface CommitteeUser {
   updatedAt?: Timestamp;
 }
 
+export interface Post {
+  id: string;
+  seasonId: string;
+  game: GameSlug | 'all';
+  title: string;
+  content: string;
+  category: PostCategory;
+  coverImageUrl?: string | null;
+  coverFileId?: string | null;
+  pinned: boolean;
+  authorName: string;
+  createdBy: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
 export interface Team {
   id: string;
   seasonId: string;
@@ -61,6 +78,8 @@ export interface Player {
   nickname: string;
   inGameId: string;
   roleInTeam: string;
+  photoUrl?: string | null;
+  photoFileId?: string | null;
   totalKills: number;
   matchesPlayed: number;
   createdBy: string;
@@ -143,7 +162,7 @@ export interface ActivityFeedItem {
 
 export interface StoredDocumentMeta {
   id: string;
-  category: 'sk' | 'team_doc';
+  category: 'sk' | 'team_doc' | 'post_image' | 'player_photo';
   game: GameSlug | 'all';
   seasonId: string;
   fileName: string;

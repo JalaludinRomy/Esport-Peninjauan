@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Award, Crosshair, Search } from 'lucide-react';
 import type { Player, TeamStandingRow } from '../../types/database.ts';
+import { PlayerAvatar } from '../shared/PlayerAvatar.tsx';
 import { TeamAvatar } from '../shared/TeamAvatar.tsx';
 
 interface LeaderboardTableProps {
@@ -168,7 +169,7 @@ export function LeaderboardTable({
                 key={player.id}
                 className="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3"
               >
-                <div className="flex items-center gap-3 min-w-0">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <span
                     className={`w-6 h-6 rounded-lg font-mono-tabular text-[11px] font-bold flex items-center justify-center shrink-0 ${
                       index === 0
@@ -178,6 +179,12 @@ export function LeaderboardTable({
                   >
                     {index + 1}
                   </span>
+                  <PlayerAvatar
+                    nickname={player.nickname}
+                    photoUrl={player.photoUrl}
+                    photoFileId={player.photoFileId}
+                    size="sm"
+                  />
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-[#1A1D1F] truncate">
                       {player.nickname}

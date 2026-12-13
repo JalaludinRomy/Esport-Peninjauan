@@ -1,7 +1,11 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
+  createUserWithEmailAndPassword,
   getAuth,
   GoogleAuthProvider,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
 } from 'firebase/auth';
@@ -22,6 +26,49 @@ export const BOOTSTRAP_ADMIN_EMAIL = 'jrlimoweb@gmail.com';
 
 export async function signInCommitteeWithGoogle() {
   return signInWithPopup(auth, googleProvider);
+}
+
+export async function signInCommitteeWithEmailPassword(
+  email: string,
+  password: string,
+) {
+  return signInWithEmailAndPassword(auth, email.trim(), password);
+}
+
+export async function createCommitteeAuthAccount(
+  email: string,
+  password: string,
+): Promise<{ verificationSent: boolean }> {
+  const secondaryName = 'committee-provisioning';
+  const existingSecondary = getApps().find((a) => a.name === secondaryName);
+  const secondaryApp = existingSecondary ?? initializeApp(firebaseConfig, secondaryName);
+  const secondaryAuth = getAuth(secondaryApp);
+
+  const cred = await createUserWithEmailAndPassword(
+    secondaryAuth,
+    email.trim(),
+    password,
+  );
+  let verificationSent = false;
+  try {
+    await sendEmailVerification(cred.user);
+    verificationSent = true;
+  } catch {
+    verificationSent = false;
+  }
+  await signOut(secondaryAuth);
+  return { verificationSent };
+}
+
+export async function resendCommitteeVerification() {
+  if (!auth.currentUser) {
+    throw new Error('Tidak ada sesi pengguna aktif.');
+  }
+  return sendEmailVerification(auth.currentUser);
+}
+
+export async function resetCommitteePassword(email: string) {
+  return sendPasswordResetEmail(auth, email.trim());
 }
 
 export async function signOutCommittee() {
