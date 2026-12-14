@@ -24,6 +24,7 @@ import {
   useGoogleDriveAuth,
 } from '../../lib/googleDrive.ts';
 import { useTheme } from '../../lib/theme.tsx';
+import { useToast } from '../../lib/toast.tsx';
 import type { NotificationItem } from '../../lib/tournamentHooks.ts';
 import { GameLogo, WebBrandLogo } from '../shared/GameLogo.tsx';
 import { UserAvatar } from '../shared/UserAvatar.tsx';
@@ -111,6 +112,7 @@ export function NavbarPill({
   onLogout,
 }: NavbarPillProps) {
   const { isDark, toggleTheme } = useTheme();
+  const toast = useToast();
   const driveAuth = useGoogleDriveAuth();
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -450,7 +452,11 @@ export function NavbarPill({
                     {driveAuth.connected ? (
                       <button
                         type="button"
-                        onClick={() => void signOutGoogleDrive()}
+                        onClick={() => {
+                          void signOutGoogleDrive().then(() => {
+                            toast.info('Google Drive diputuskan');
+                          });
+                        }}
                         className="px-2.5 py-1 rounded-full bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-300 text-[10px] font-bold cursor-pointer"
                       >
                         Putuskan
@@ -458,7 +464,18 @@ export function NavbarPill({
                     ) : (
                       <button
                         type="button"
-                        onClick={() => void signInWithGoogleDrive().catch(() => {})}
+                        onClick={() => {
+                          void signInWithGoogleDrive()
+                            .then(() => {
+                              toast.success('Google Drive terhubung');
+                            })
+                            .catch((err) => {
+                              toast.error(
+                                'Gagal menghubungkan Google Drive',
+                                err instanceof Error ? err.message : undefined,
+                              );
+                            });
+                        }}
                         className="px-2.5 py-1 rounded-full bg-[#EFF6FF] dark:bg-[#1D4ED8]/20 text-[#1D4ED8] dark:text-[#60A5FA] text-[10px] font-bold cursor-pointer"
                       >
                         Hubungkan

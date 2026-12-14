@@ -5,6 +5,7 @@ export const SUPABASE_SCHEMA_SQL = `-- =========================================
 
 CREATE TABLE IF NOT EXISTS public.seasons (
   id TEXT PRIMARY KEY,
+  game TEXT NOT NULL DEFAULT 'pubgm' CHECK (game IN ('pubgm', 'ml', 'ff')),
   name TEXT NOT NULL,
   season_number INTEGER NOT NULL,
   status TEXT NOT NULL CHECK (status IN ('ACTIVE', 'ARCHIVED')),
@@ -19,6 +20,14 @@ CREATE TABLE IF NOT EXISTS public.seasons (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+DO $$
+BEGIN
+  ALTER TABLE public.seasons ADD COLUMN IF NOT EXISTS game TEXT NOT NULL DEFAULT 'pubgm';
+  ALTER TABLE public.seasons DROP CONSTRAINT IF EXISTS seasons_game_check;
+  ALTER TABLE public.seasons ADD CONSTRAINT seasons_game_check CHECK (game IN ('pubgm', 'ml', 'ff'));
+EXCEPTION WHEN OTHERS THEN NULL;
+END $$;
 
 CREATE TABLE IF NOT EXISTS public.committee_accounts (
   id TEXT PRIMARY KEY,
@@ -210,6 +219,7 @@ INSERT INTO public.site_settings (id, site_name, updated_by)
 VALUES ('default', 'Esport Peninjauan', 'system')
 ON CONFLICT (id) DO NOTHING;
 
+CREATE INDEX IF NOT EXISTS idx_seasons_game_status ON public.seasons(game, status);
 CREATE INDEX IF NOT EXISTS idx_posts_season ON public.posts(season_id);
 CREATE INDEX IF NOT EXISTS idx_teams_season_game ON public.teams(season_id, game);
 CREATE INDEX IF NOT EXISTS idx_players_season_game ON public.players(season_id, game);

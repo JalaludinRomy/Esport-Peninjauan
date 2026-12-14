@@ -9,6 +9,7 @@ import {
   TEAM_CREST_PRESETS,
 } from '../../lib/assets.ts';
 import { uploadTournamentDocument } from '../../lib/storage.ts';
+import { useToast } from '../../lib/toast.tsx';
 import { FileUploader } from '../shared/FileUploader.tsx';
 import { PlayerAvatar } from '../shared/PlayerAvatar.tsx';
 import { TeamAvatar } from '../shared/TeamAvatar.tsx';
@@ -38,6 +39,7 @@ export function TeamRegistrationModal({
   onPreviewDoc,
 }: TeamRegistrationModalProps) {
   const queryClient = useQueryClient();
+  const toast = useToast();
   const defaultRole = GAME_META[game].roles[0] ?? 'Player';
   const [name, setName] = useState('');
   const [shortTag, setShortTag] = useState('');
@@ -128,10 +130,11 @@ export function TeamRegistrationModal({
         photoFileId: res.fileId,
         photoUrl: null,
       });
+      toast.success('Foto pemain diunggah');
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Gagal mengunggah foto pemain.',
-      );
+      const msg = err instanceof Error ? err.message : 'Gagal mengunggah foto pemain.';
+      setError(msg);
+      toast.error('Upload foto gagal', msg);
     } finally {
       setUploadingPhotoIdx(null);
     }
@@ -177,9 +180,12 @@ export function TeamRegistrationModal({
       setName('');
       setShortTag('');
       setDocMeta(null);
+      toast.success('Tim berhasil didaftarkan', `${cleanName} (${cleanTag}) masuk ke ${GAME_META[game].name}.`);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal mendaftarkan tim.');
+      const msg = err instanceof Error ? err.message : 'Gagal mendaftarkan tim.';
+      setError(msg);
+      toast.error('Pendaftaran tim gagal', msg);
     } finally {
       setSaving(false);
     }

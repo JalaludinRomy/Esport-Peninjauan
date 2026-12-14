@@ -76,13 +76,17 @@ export function useAuthSession(): AuthSessionState {
   };
 }
 
+const POLL_INTERVAL_SLOW = supabaseBrowserClient ? 45_000 : 22_000;
+const POLL_INTERVAL_SETTINGS = supabaseBrowserClient ? 60_000 : 35_000;
+
 export function useSiteSettingsRealtime() {
   useSupabaseTableSync('site_settings', ['site_settings']);
   return useQuery<SiteSettings>({
     queryKey: ['site_settings'],
     queryFn: () => apiGet<SiteSettings>('/api/settings'),
-    staleTime: 20_000,
-    refetchInterval: 15_000,
+    staleTime: 30_000,
+    refetchInterval: POLL_INTERVAL_SETTINGS,
+    refetchIntervalInBackground: false,
   });
 }
 
@@ -127,7 +131,6 @@ export function useSupabaseTableSync(tableName: string, queryKey: unknown[]) {
         entry = { channel, refCount: 1, listeners };
         sharedRealtimeRegistry.set(registryKey, entry);
       } catch {
-        // Fallback silently to TanStack Query refetchInterval if realtime fails
         return;
       }
     } else {
@@ -156,22 +159,30 @@ export function useSeasonsRealtime() {
   return useQuery<Season[]>({
     queryKey: ['seasons'],
     queryFn: () => apiGet<Season[]>('/api/seasons'),
-    refetchInterval: 8_000,
+    staleTime: 25_000,
+    refetchInterval: POLL_INTERVAL_SLOW,
+    refetchIntervalInBackground: false,
   });
 }
 
-export function usePostsRealtime(seasonId: string | null) {
+export function usePostsRealtime(seasonId: string | null, enabled = true) {
   useSupabaseTableSync('posts', ['posts', seasonId]);
   return useQuery<Post[]>({
     queryKey: ['posts', seasonId],
     queryFn: () =>
       apiGet<Post[]>(`/api/posts?seasonId=${encodeURIComponent(seasonId ?? '')}`),
-    enabled: Boolean(seasonId),
-    refetchInterval: 8_000,
+    enabled: Boolean(seasonId) && enabled,
+    staleTime: 20_000,
+    refetchInterval: POLL_INTERVAL_SLOW,
+    refetchIntervalInBackground: false,
   });
 }
 
-export function useTeamsRealtime(seasonId: string | null, game?: GameSlug) {
+export function useTeamsRealtime(
+  seasonId: string | null,
+  game?: GameSlug,
+  enabled = true,
+) {
   useSupabaseTableSync('teams', ['teams', seasonId, game ?? 'all']);
   return useQuery<Team[]>({
     queryKey: ['teams', seasonId, game ?? 'all'],
@@ -180,12 +191,18 @@ export function useTeamsRealtime(seasonId: string | null, game?: GameSlug) {
       if (game) qs.set('game', game);
       return apiGet<Team[]>(`/api/teams?${qs.toString()}`);
     },
-    enabled: Boolean(seasonId),
-    refetchInterval: 8_000,
+    enabled: Boolean(seasonId) && enabled,
+    staleTime: 20_000,
+    refetchInterval: POLL_INTERVAL_SLOW,
+    refetchIntervalInBackground: false,
   });
 }
 
-export function usePlayersRealtime(seasonId: string | null, game?: GameSlug) {
+export function usePlayersRealtime(
+  seasonId: string | null,
+  game?: GameSlug,
+  enabled = true,
+) {
   useSupabaseTableSync('players', ['players', seasonId, game ?? 'all']);
   return useQuery<Player[]>({
     queryKey: ['players', seasonId, game ?? 'all'],
@@ -194,14 +211,17 @@ export function usePlayersRealtime(seasonId: string | null, game?: GameSlug) {
       if (game) qs.set('game', game);
       return apiGet<Player[]>(`/api/players?${qs.toString()}`);
     },
-    enabled: Boolean(seasonId),
-    refetchInterval: 8_000,
+    enabled: Boolean(seasonId) && enabled,
+    staleTime: 20_000,
+    refetchInterval: POLL_INTERVAL_SLOW,
+    refetchIntervalInBackground: false,
   });
 }
 
 export function useMatchResultsRealtime(
   seasonId: string | null,
   game: 'pubgm' | 'ff',
+  enabled = true,
 ) {
   useSupabaseTableSync('match_results', ['match_results', seasonId, game]);
   return useQuery<MatchResult[]>({
@@ -213,14 +233,17 @@ export function useMatchResultsRealtime(
       });
       return apiGet<MatchResult[]>(`/api/match-results?${qs.toString()}`);
     },
-    enabled: Boolean(seasonId),
-    refetchInterval: 8_000,
+    enabled: Boolean(seasonId) && enabled,
+    staleTime: 15_000,
+    refetchInterval: POLL_INTERVAL_SLOW,
+    refetchIntervalInBackground: false,
   });
 }
 
 export function useMatchPlayerLogsRealtime(
   seasonId: string | null,
   game: 'pubgm' | 'ff',
+  enabled = true,
 ) {
   return useQuery<MatchPlayerLog[]>({
     queryKey: ['match_player_logs', seasonId, game],
@@ -231,12 +254,14 @@ export function useMatchPlayerLogsRealtime(
       });
       return apiGet<MatchPlayerLog[]>(`/api/match-player-logs?${qs.toString()}`);
     },
-    enabled: Boolean(seasonId),
-    refetchInterval: 10_000,
+    enabled: Boolean(seasonId) && enabled,
+    staleTime: 20_000,
+    refetchInterval: POLL_INTERVAL_SLOW,
+    refetchIntervalInBackground: false,
   });
 }
 
-export function useMlBracketsRealtime(seasonId: string | null) {
+export function useMlBracketsRealtime(seasonId: string | null, enabled = true) {
   useSupabaseTableSync('ml_brackets', ['ml_brackets', seasonId]);
   return useQuery<MlBracketMatch[]>({
     queryKey: ['ml_brackets', seasonId],
@@ -244,12 +269,14 @@ export function useMlBracketsRealtime(seasonId: string | null) {
       apiGet<MlBracketMatch[]>(
         `/api/ml-brackets?seasonId=${encodeURIComponent(seasonId ?? '')}`,
       ),
-    enabled: Boolean(seasonId),
-    refetchInterval: 8_000,
+    enabled: Boolean(seasonId) && enabled,
+    staleTime: 15_000,
+    refetchInterval: POLL_INTERVAL_SLOW,
+    refetchIntervalInBackground: false,
   });
 }
 
-export function useActivityFeedRealtime(seasonId: string | null) {
+export function useActivityFeedRealtime(seasonId: string | null, enabled = true) {
   useSupabaseTableSync('activity_feed', ['activity_feed', seasonId]);
   return useQuery<ActivityFeedItem[]>({
     queryKey: ['activity_feed', seasonId],
@@ -257,8 +284,10 @@ export function useActivityFeedRealtime(seasonId: string | null) {
       apiGet<ActivityFeedItem[]>(
         `/api/activity-feed?seasonId=${encodeURIComponent(seasonId ?? '')}`,
       ),
-    enabled: Boolean(seasonId),
-    refetchInterval: 8_000,
+    enabled: Boolean(seasonId) && enabled,
+    staleTime: 20_000,
+    refetchInterval: POLL_INTERVAL_SLOW,
+    refetchIntervalInBackground: false,
   });
 }
 
@@ -267,6 +296,7 @@ export function useCommitteeUsersRealtime(enabled: boolean) {
     queryKey: ['committee_users'],
     queryFn: () => apiGet<CommitteeUser[]>('/api/committee'),
     enabled,
+    staleTime: 30_000,
   });
 }
 
@@ -285,7 +315,8 @@ export function useNotificationsFeed() {
   return useQuery<NotificationItem[]>({
     queryKey: ['notifications_feed'],
     queryFn: () => apiGet<NotificationItem[]>('/api/notifications'),
-    staleTime: 10_000,
-    refetchInterval: 15_000,
+    staleTime: 25_000,
+    refetchInterval: POLL_INTERVAL_SETTINGS,
+    refetchIntervalInBackground: false,
   });
 }

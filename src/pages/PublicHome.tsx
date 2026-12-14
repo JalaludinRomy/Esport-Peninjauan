@@ -6,9 +6,11 @@ import {
   ChevronDown,
   Crosshair,
   FileText,
+  Image as ImageIcon,
   Megaphone,
   Pin,
   Plus,
+  Radio,
   Share2,
   ShieldAlert,
   Trophy,
@@ -19,12 +21,14 @@ import { GAME_META, GAME_THEME } from '../lib/assets.ts';
 import { parseTimestampMillis } from '../lib/date.ts';
 import { aggregateStandings } from '../lib/scoring.ts';
 import { fetchCachedImageUrl } from '../lib/storage.ts';
+import { useToast } from '../lib/toast.tsx';
 import {
   useActivityFeedRealtime,
   useMatchResultsRealtime,
   useMlBracketsRealtime,
   usePlayersRealtime,
   usePostsRealtime,
+  useSiteSettingsRealtime,
   useTeamsRealtime,
 } from '../lib/tournamentHooks.ts';
 import { RightActivitySidebar } from '../components/layout/RightActivitySidebar.tsx';
@@ -33,6 +37,7 @@ import { GameLogo } from '../components/shared/GameLogo.tsx';
 import { PlayerAvatar } from '../components/shared/PlayerAvatar.tsx';
 import { LeaderboardTable } from '../components/tournament/LeaderboardTable.tsx';
 import { MlBracketView } from '../components/tournament/MlBracketView.tsx';
+import { PosterStudioModal } from '../components/tournament/PosterStudioModal.tsx';
 
 interface PublicHomeProps {
   seasons: Season[];
@@ -120,25 +125,47 @@ export function PublicHome({
   onSelectGame,
   onOpenInputAction,
 }: PublicHomeProps) {
+  const toast = useToast();
+  const { data: siteSettings } = useSiteSettingsRealtime();
+
+  // Separate active seasons per game (PUBGM / ML / FF)
+  const gameSeasons = useMemo(
+    () => seasons.filter((s) => (s.game ?? 'pubgm') === activeGame),
+    [seasons, activeGame],
+  );
   const activeSeason = useMemo(
-    () => seasons.find((s) => s.status === 'ACTIVE') ?? seasons[0] ?? null,
-    [seasons],
+    () => gameSeasons.find((s) => s.status === 'ACTIVE') ?? gameSeasons[0] ?? null,
+    [gameSeasons],
   );
   const [selectedSeasonId, setSelectedSeasonId] = useState<string | null>(null);
   const [previewFileId, setPreviewFileId] = useState<string | null>(null);
+  const [posterModalOpen, setPosterModalOpen] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
 
   const currentSeason = useMemo(() => {
     if (selectedSeasonId) {
-      return seasons.find((s) => s.id === selectedSeasonId) ?? activeSeason;
+      return gameSeasons.find((s) => s.id === selectedSeasonId) ?? activeSeason;
     }
     return activeSeason;
-  }, [seasons, selectedSeasonId, activeSeason]);
+  }, [gameSeasons, selectedSeasonId, activeSeason]);
 
   const seasonId = currentSeason?.id ?? null;
 
+  // Per-game active seasons for the public-only running marquee
+  const pubgmTickerSeason = useMemo(() => {
+    const list = seasons.filter((s) => (s.game ?? 'pubgm') === 'pubgm');
+    return list.find((s) => s.status === 'ACTIVE') ?? list[0] ?? null;
+  }, [seasons]);
+  const mlTickerSeason = useMemo(() => {
+    const list = seasons.filter((s) => (s.game ?? 'pubgm') === 'ml');
+    return list.find((s) => s.status === 'ACTIVE') ?? list[0] ?? null;
+  }, [seasons]);
+  const ffTickerSeason = useMemo(() => {
+    const list = seasons.filter((s) => (s.game ?? 'pubgm') === 'ff');
+    return list.find((s) => s.status === 'ACTIVE') ?? list[0] ?? null;
+  }, [seasons]);
+
   const { data: teams = [] } = useTeamsRealtime(seasonId, activeGame);
-  const { data: allSeasonTeams = [] } = useTeamsRealtime(seasonId);
   const { data: players = [] } = usePlayersRealtime(seasonId, activeGame);
   const { data: posts = [] } = usePostsRealtime(seasonId);
   const { data: pubgmResults = [] } = useMatchResultsRealtime(
@@ -153,6 +180,55 @@ export function PublicHome({
     activeGame === 'ml' ? seasonId : null,
   );
   const { data: feedItems = [] } = useActivityFeedRealtime(seasonId);
+
+  // Additional public marquee data subscriptions (only active when !isAuthorized)
+  const tickerEnabled = !isAuthorized;
+  const { data: tickerPubgmTeams = [] } = useTeamsRealtime(
+    pubgmTickerSeason?.id ?? null,
+    'pubgm',
+    tickerEnabled,
+  );
+  const { data: tickerPubgmResults = [] } = useMatchResultsRealtime(
+    pubgmTickerSeason?.id ?? null,
+    'pubgm',
+    tickerEnabled,
+  );
+  const { data: tickerPubgmPlayers = [] } = usePlayersRealtime(
+    pubgmTickerSeason?.id ?? null,
+    'pubgm',
+    tickerEnabled,
+  );
+  const { data: tickerFfTeams = [] } = useTeamsRealtime(
+    ffTickerSeason?.id ?? null,
+    'ff',
+    tickerEnabled,
+  );
+  const { data: tickerFfResults = [] } = useMatchResultsRealtime(
+    ffTickerSeason?.id ?? null,
+    'ff',
+    tickerEnabled,
+  );
+  const { data: tickerFfPlayers = [] } = usePlayersRealtime(
+    ffTickerSeason?.id ?? null,
+    'ff',
+    tickerEnabled,
+  );
+  const { data: tickerMlMatches = [] } = useMlBracketsRealtime(
+    mlTickerSeason?.id ?? null,
+    tickerEnabled,
+  );
+  const { data: tickerPubgmPosts = [] } = usePostsRealtime(
+    pubgmTickerSeason?.id ?? null,
+    tickerEnabled,
+  );
+  const { data: tickerMlPosts = [] } = usePostsRealtime(
+    mlTickerSeason?.id ?? null,
+    tickerEnabled,
+  );
+  const { data: tickerFfPosts = [] } = usePostsRealtime(
+    ffTickerSeason?.id ?? null,
+    tickerEnabled,
+  );
 
   const gameMeta = GAME_META[activeGame];
   const gameTheme = GAME_THEME[activeGame];
@@ -175,6 +251,127 @@ export function PublicHome({
     if (finalDone) return finalDone;
     return mlMatches.find((m) => m.mvpPlayerName) ?? mlMatches[0] ?? null;
   }, [mlMatches]);
+
+  // Build dynamic running ticker items strictly for public view (!isAuthorized)
+  const marqueeItems = useMemo(() => {
+    if (isAuthorized) return [];
+    const items: Array<{
+      id: string;
+      tag: string;
+      tagStyle: string;
+      text: string;
+    }> = [];
+
+    // 1. PUBGM Leader & MVP
+    const pubgmStandings = aggregateStandings(tickerPubgmTeams, tickerPubgmResults);
+    if (pubgmStandings[0]) {
+      items.push({
+        id: 'marquee-pubgm-1',
+        tag: 'PUBGM #1',
+        tagStyle: 'bg-[#181A1F] text-[#F2A900]',
+        text: `Klasemen 1 Sementara: ${pubgmStandings[0].teamName} (${pubgmStandings[0].totalPoints} Poin · ${pubgmStandings[0].winsCount} WWCD)`,
+      });
+    }
+    const pubgmMvp = [...tickerPubgmPlayers].sort(
+      (a, b) => b.totalKills - a.totalKills,
+    )[0];
+    if (pubgmMvp && pubgmMvp.totalKills > 0) {
+      items.push({
+        id: 'marquee-pubgm-mvp',
+        tag: 'MVP PUBGM',
+        tagStyle: 'bg-[#FEF3C7] text-[#92400E]',
+        text: `MVP Sementara: ${pubgmMvp.nickname} (${pubgmMvp.teamName}) — ${pubgmMvp.totalKills} Kills`,
+      });
+    }
+
+    // 2. Free Fire Leader & MVP
+    const ffStandings = aggregateStandings(tickerFfTeams, tickerFfResults);
+    if (ffStandings[0]) {
+      items.push({
+        id: 'marquee-ff-1',
+        tag: 'FF #1',
+        tagStyle: 'bg-[#EA580C] text-white',
+        text: `Klasemen 1 Sementara: ${ffStandings[0].teamName} (${ffStandings[0].totalPoints} Poin · ${ffStandings[0].winsCount} Booyah)`,
+      });
+    }
+    const ffMvp = [...tickerFfPlayers].sort(
+      (a, b) => b.totalKills - a.totalKills,
+    )[0];
+    if (ffMvp && ffMvp.totalKills > 0) {
+      items.push({
+        id: 'marquee-ff-mvp',
+        tag: 'MVP FF',
+        tagStyle: 'bg-[#FFEDD5] text-[#9A3412]',
+        text: `MVP Sementara: ${ffMvp.nickname} (${ffMvp.teamName}) — ${ffMvp.totalKills} Kills`,
+      });
+    }
+
+    // 3. Mobile Legends Match Scores & Advancing Teams
+    const interestingMl = tickerMlMatches.filter(
+      (m) => m.status !== 'SCHEDULED' || Boolean(m.winnerName),
+    );
+    interestingMl.slice(0, 4).forEach((m) => {
+      const adv = m.winnerName
+        ? m.stage === 'FINAL'
+          ? `Juara: ${m.winnerName}`
+          : `Lolos Babak Berikutnya: ${m.winnerName}`
+        : m.status === 'LIVE'
+          ? 'Sedang Live'
+          : 'Terjadwal';
+      items.push({
+        id: `marquee-ml-${m.id}`,
+        tag: `MLBB ${m.stage}`,
+        tagStyle: 'bg-[#1D4ED8] text-white',
+        text: `${m.teamAName} (${m.scoreA}) vs (${m.scoreB}) ${m.teamBName} · ${adv}`,
+      });
+    });
+
+    // 4. Active Season info & latest Announcements
+    [pubgmTickerSeason, mlTickerSeason, ffTickerSeason].forEach((s) => {
+      if (!s) return;
+      const g = GAME_META[(s.game ?? 'pubgm') as GameSlug].shortName;
+      items.push({
+        id: `marquee-season-${s.id}`,
+        tag: `${g} S${s.seasonNumber}`,
+        tagStyle: 'bg-emerald-600 text-white',
+        text: `${s.name} · Hadiah ${s.prizePool} · Periode ${s.startDate} s/d ${s.endDate}`,
+      });
+    });
+
+    const uniquePostsMap = new Map<string, (typeof posts)[number]>();
+    [...tickerPubgmPosts, ...tickerMlPosts, ...tickerFfPosts].forEach((p) => {
+      uniquePostsMap.set(p.id, p);
+    });
+    const combinedPosts = Array.from(uniquePostsMap.values()).sort((a, b) => {
+      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+      return parseTimestampMillis(b.createdAt) - parseTimestampMillis(a.createdAt);
+    });
+    combinedPosts.slice(0, 4).forEach((p) => {
+      items.push({
+        id: `marquee-post-${p.id}`,
+        tag: POST_CATEGORY_STYLE[p.category].label.toUpperCase(),
+        tagStyle: 'bg-[#12161F] text-white',
+        text: `${p.title} — ${p.content.replace(/\s+/g, ' ').slice(0, 90)}`,
+      });
+    });
+
+    return items;
+  }, [
+    isAuthorized,
+    tickerPubgmTeams,
+    tickerPubgmResults,
+    tickerPubgmPlayers,
+    tickerFfTeams,
+    tickerFfResults,
+    tickerFfPlayers,
+    tickerMlMatches,
+    pubgmTickerSeason,
+    mlTickerSeason,
+    ffTickerSeason,
+    tickerPubgmPosts,
+    tickerMlPosts,
+    tickerFfPosts,
+  ]);
 
   const handleSharePage = async () => {
     const shareTitle = currentSeason
@@ -201,9 +398,11 @@ export function PublicHome({
     try {
       await navigator.clipboard.writeText(shareUrl);
       setShareCopied(true);
+      toast.success('Link halaman klasemen berhasil disalin!');
       setTimeout(() => setShareCopied(false), 2500);
     } catch {
       setShareCopied(false);
+      toast.error('Gagal menyalin link halaman.');
     }
   };
 
@@ -243,6 +442,41 @@ export function PublicHome({
 
   return (
     <main className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 pb-14 pt-3 space-y-6">
+      {/* PUBLIC-ONLY LIVE RUNNING TICKER (NEVER SHOWN IN ADMIN/PANITIA SESSION) */}
+      {!isAuthorized && marqueeItems.length > 0 && (
+        <div
+          aria-label="Informasi Live Turnamen"
+          className="relative overflow-hidden rounded-2xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#243242] shadow-xs flex items-center"
+        >
+          <div className="z-10 px-3.5 py-2.5 bg-[#12161F] text-[#F2A900] text-[11px] font-display font-extrabold tracking-wide uppercase inline-flex items-center gap-1.5 shrink-0">
+            <Radio className="w-3.5 h-3.5 text-red-400" />
+            <span>Live Ticker</span>
+          </div>
+          <div className="flex-1 overflow-hidden py-2">
+            <div className="animate-ep-marquee flex w-max items-center gap-6 px-4">
+              {[...marqueeItems, ...marqueeItems].map((item, idx) => (
+                <div
+                  key={`${item.id}-${idx}`}
+                  className="inline-flex items-center gap-2 shrink-0"
+                >
+                  <span
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold tracking-wide ${item.tagStyle}`}
+                  >
+                    {item.tag}
+                  </span>
+                  <span className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+                    {item.text}
+                  </span>
+                  <span className="text-[#CBD5E1] dark:text-[#334155] pl-2" aria-hidden="true">
+                    •
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Sub-header Title & Actions */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div className="space-y-1.5">
@@ -267,7 +501,7 @@ export function PublicHome({
             )}
           </div>
           <h1 className="text-2xl sm:text-4xl font-display font-extrabold tracking-tight text-[#12161F] dark:text-[#F1F5F9] text-balance">
-            {currentSeason ? currentSeason.name : 'Esport Peninjauan'}
+            {currentSeason ? currentSeason.name : `Esport Peninjauan — ${gameMeta.name}`}
           </h1>
         </div>
 
@@ -279,7 +513,7 @@ export function PublicHome({
                 key={slug}
                 type="button"
                 onClick={() => onSelectGame(slug)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
                   activeGame === slug
                     ? GAME_THEME[slug].activePill
                     : 'text-[#64748B] dark:text-[#94A3B8]'
@@ -291,8 +525,8 @@ export function PublicHome({
             ))}
           </div>
 
-          {/* Archive Season Dropdown */}
-          {seasons.length > 0 && (
+          {/* Per-Game Archive Season Dropdown */}
+          {gameSeasons.length > 0 && (
             <div className="relative">
               <Calendar className="w-3.5 h-3.5 text-[#64748B] dark:text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <select
@@ -301,7 +535,7 @@ export function PublicHome({
                 onChange={(e) => setSelectedSeasonId(e.target.value)}
                 className="appearance-none pl-9 pr-9 py-2.5 rounded-full bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#243242] hover:border-[#CBD5E1] dark:hover:border-[#334155] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] outline-none cursor-pointer"
               >
-                {seasons.map((s) => (
+                {gameSeasons.map((s) => (
                   <option key={s.id} value={s.id}>
                     Season {s.seasonNumber} ({s.status === 'ACTIVE' ? 'Aktif' : 'Arsip'})
                   </option>
@@ -309,6 +543,17 @@ export function PublicHome({
               </select>
               <ChevronDown className="w-3.5 h-3.5 text-[#64748B] dark:text-[#94A3B8] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
+          )}
+
+          {currentSeason && (
+            <button
+              type="button"
+              onClick={() => setPosterModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white dark:bg-[#131C26] hover:bg-[#F8FAFC] dark:hover:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <ImageIcon className="w-3.5 h-3.5 text-[#EA580C]" />
+              <span>Poster Siap Post</span>
+            </button>
           )}
 
           {currentSeason?.skFileId && (
@@ -337,19 +582,21 @@ export function PublicHome({
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={onOpenInputAction}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5 text-[#FBBF24]" />
-            <span>{isAuthorized ? 'Input Data' : 'Portal Panitia'}</span>
-          </button>
+          {isAuthorized && (
+            <button
+              type="button"
+              onClick={onOpenInputAction}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5 text-[#FBBF24]" />
+              <span>Input Data</span>
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Empty State if no seasons created yet */}
-      {seasons.length === 0 ? (
+      {/* Empty State if no seasons created yet for selected game */}
+      {gameSeasons.length === 0 ? (
         <div className="bg-white dark:bg-[#131C26] rounded-3xl p-10 border border-[#E2E7EF] dark:border-[#243242] text-center space-y-4">
           <div className="w-12 h-12 rounded-2xl bg-[#FEF3C7] dark:bg-amber-500/20 text-[#92400E] dark:text-amber-300 flex items-center justify-center mx-auto">
             <ShieldAlert className="w-6 h-6" />
@@ -358,21 +605,23 @@ export function PublicHome({
             <h2 className="text-lg font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
               {seasonsLoadError
                 ? 'Database Turnamen Sedang Disiapkan'
-                : 'Belum Ada Season Turnamen Aktif'}
+                : `Belum Ada Season Aktif untuk ${gameMeta.name}`}
             </h2>
             <p className="text-xs text-[#64748B] dark:text-[#94A3B8] leading-relaxed">
               {seasonsLoadError
-                ? 'Koneksi ke database sedang menunggu konfigurasi tabel SQL di Supabase. Silakan masuk sebagai Admin untuk menjalankan Skema SQL dan menguji koneksi.'
-                : 'Admin belum mengaktifkan Season turnamen di platform ini. Silakan login sebagai Admin atau Panitia untuk membuat Season baru dan mempublikasikan jadwal serta klasemen.'}
+                ? 'Koneksi ke database sedang menunggu konfigurasi tabel SQL di Supabase. Silakan masuk sebagai Admin melalui tombol Login Panitia di kanan atas.'
+                : `Setiap cabang game memiliki Season aktif masing-masing. Saat ini belum ada Season aktif untuk divisi ${gameMeta.name}.`}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onOpenInputAction}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#12161F] hover:bg-[#1E293B] text-[#F2A900] text-xs font-bold cursor-pointer"
-          >
-            {isAuthorized ? 'Buka Panel Admin / Panitia' : 'Login Admin / Panitia'}
-          </button>
+          {isAuthorized && (
+            <button
+              type="button"
+              onClick={onOpenInputAction}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#12161F] hover:bg-[#1E293B] text-[#F2A900] text-xs font-bold cursor-pointer"
+            >
+              Buka Panel Admin / Panitia
+            </button>
+          )}
         </div>
       ) : (
         <>
@@ -625,7 +874,7 @@ export function PublicHome({
               <RightActivitySidebar
                 season={currentSeason}
                 feedItems={filteredFeed.length > 0 ? filteredFeed : feedItems}
-                totalTeams={allSeasonTeams.length}
+                totalTeams={teams.length}
                 leaderName={leaderName}
                 leaderPointsLabel={leaderPointsLabel}
                 onPreviewSk={(fileId) => setPreviewFileId(fileId)}
@@ -648,6 +897,17 @@ export function PublicHome({
           </section>
         </>
       )}
+
+      <PosterStudioModal
+        open={posterModalOpen}
+        game={activeGame}
+        season={currentSeason}
+        siteSettings={siteSettings}
+        standings={standings}
+        players={players}
+        mlMatches={mlMatches}
+        onClose={() => setPosterModalOpen(false)}
+      />
 
       <FilePreviewModal
         fileId={previewFileId}

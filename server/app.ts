@@ -7,6 +7,19 @@ import {
   verifySessionToken,
   type SessionPayload,
 } from './auth.ts';
+import {
+  clearAuthFailure,
+  createRateLimiter,
+  getAuthLockoutStatus,
+  getClientIp,
+  isBotLikeAuthRequest,
+  recordAuthFailure,
+  safeMediaUrl,
+  sanitizeBackupPayload,
+  securityHeadersMiddleware,
+  stripPrototypePollution,
+  verifyBase64FileMagic,
+} from './security.ts';
 import { dbStore, isSupabaseConfigured } from './store.ts';
 import { GAME_META } from '../src/lib/assets.ts';
 import { calculateMatchTotalPoints } from '../src/lib/scoring.ts';
@@ -152,29 +165,48 @@ function cleanId(val: unknown): string {
   return s;
 }
 
-function safeMediaUrl(val: unknown, allowSvgPrefix = false): string | null {
-  if (typeof val !== 'string') return null;
-  const trimmed = val.trim().slice(0, 300);
-  if (!trimmed) return null;
-  if (allowSvgPrefix && trimmed.startsWith('svg:')) return trimmed;
-  if (trimmed.startsWith('/')) return trimmed;
-  try {
-    const u = new URL(trimmed);
-    if (u.protocol === 'https:' || u.protocol === 'http:') {
-      return trimmed;
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
-
 export function createApiApp(): express.Express {
   const app = express();
+  app.disable('x-powered-by');
   app.set('trust proxy', 1);
+  app.use(securityHeadersMiddleware);
   app.use(express.json({ limit: '10mb' }));
-  app.use('/api', (_req: Request, res: Response, next: NextFunction) => {
+  app.use((req: Request, _res: Response, next: NextFunction) => {
+    if (req.body && typeof req.body === 'object') {
+      req.body = stripPrototypePollution(req.body);
+    }
+    next();
+  });
+
+  const authLimiter = createRateLimiter({
+    name: 'auth',
+    windowMs: 15 * 60 * 1000,
+    max: 15,
+    message: 'Terlalu banyak percobaan autentikasi dari IP Anda.',
+  });
+  const writeLimiter = createRateLimiter({
+    name: 'write',
+    windowMs: 60 * 1000,
+    max: 60,
+    message: 'Terlalu banyak permintaan penulisan data.',
+  });
+  const readLimiter = createRateLimiter({
+    name: 'read',
+    windowMs: 60 * 1000,
+    max: 240,
+    message: 'Terlalu banyak permintaan pembacaan data.',
+  });
+
+  app.use('/api', (req: Request, res: Response, next: NextFunction) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    if (req.method === 'GET' || req.method === 'HEAD') {
+      readLimiter(req, res, next);
+      return;
+    }
+    if (!req.path.startsWith('/auth/')) {
+      writeLimiter(req, res, next);
+      return;
+    }
     next();
   });
 
@@ -198,8 +230,12 @@ export function createApiApp(): express.Express {
     }
   });
 
-  app.post('/api/auth/bootstrap-admin', async (req: Request, res: Response) => {
+  app.post('/api/auth/bootstrap-admin', authLimiter, async (req: Request, res: Response) => {
     try {
+      if (isBotLikeAuthRequest(req)) {
+        res.status(403).json({ error: 'Permintaan otomatis ditolak oleh sistem keamanan.' });
+        return;
+      }
       const envPass = stripEnvQuotes(process.env.ADMIN_PASSWORD);
       if (envPass || (await dbStore.hasAnySuperAdmin())) {
         res.status(409).json({
@@ -262,8 +298,12 @@ export function createApiApp(): express.Express {
     }
   });
 
-  app.post('/api/auth/login', async (req: Request, res: Response) => {
+  app.post('/api/auth/login', authLimiter, async (req: Request, res: Response) => {
     try {
+      if (isBotLikeAuthRequest(req)) {
+        res.status(403).json({ error: 'Permintaan otomatis ditolak oleh sistem keamanan.' });
+        return;
+      }
       const identifier = String(req.body?.identifier ?? '')
         .trim()
         .toLowerCase();
@@ -271,6 +311,16 @@ export function createApiApp(): express.Express {
 
       if (!identifier || !password) {
         res.status(400).json({ error: 'Username/Email dan password wajib diisi.' });
+        return;
+      }
+
+      const clientIp = getClientIp(req);
+      const lockout = getAuthLockoutStatus(clientIp, identifier);
+      if (lockout.locked) {
+        res.setHeader('Retry-After', String(lockout.retryAfterSec));
+        res.status(429).json({
+          error: `Akun/IP sementara dikunci karena terlalu banyak percobaan gagal. Coba lagi dalam ${Math.ceil(lockout.retryAfterSec / 60)} menit.`,
+        });
         return;
       }
 
@@ -293,6 +343,7 @@ export function createApiApp(): express.Express {
       const matchedDbAcc = dbAcc ?? primaryAdminInDb;
       if (matchedDbAcc) {
         if (!verifyPassword(password, matchedDbAcc.passwordHash)) {
+          recordAuthFailure(clientIp, identifier);
           res.status(401).json({ error: 'Username/Email atau password salah.' });
           return;
         }
@@ -302,6 +353,7 @@ export function createApiApp(): express.Express {
           });
           return;
         }
+        clearAuthFailure(clientIp, identifier);
         const userPayload = {
           sub: matchedDbAcc.id,
           username: matchedDbAcc.username,
@@ -322,6 +374,7 @@ export function createApiApp(): express.Express {
         (identifier === envAdminUser || identifier === `${envAdminUser}@esportpeninjauan.local`) &&
         verifyPlaintextConstantTime(password, envAdminPass)
       ) {
+        clearAuthFailure(clientIp, identifier);
         const userPayload = {
           sub: 'env_super_admin',
           username: envAdminUser,
@@ -338,6 +391,7 @@ export function createApiApp(): express.Express {
         return;
       }
 
+      recordAuthFailure(clientIp, identifier);
       res.status(401).json({ error: 'Username/Email atau password salah.' });
     } catch (err) {
       console.error('[POST /api/auth/login]', err);
@@ -401,14 +455,18 @@ export function createApiApp(): express.Express {
       const envAdminPass = stripEnvQuotes(process.env.ADMIN_PASSWORD);
 
       if (currentUser.sub === 'env_super_admin') {
-        if ((emailChanged || passwordChanged) && (!envAdminPass || !verifyPlaintextConstantTime(currentPassword, envAdminPass))) {
+        if (!envAdminPass) {
+          res.status(401).json({ error: 'Konfigurasi password admin server tidak valid.' });
+          return;
+        }
+        if ((emailChanged || passwordChanged) && !verifyPlaintextConstantTime(currentPassword, envAdminPass)) {
           res.status(401).json({
             error: 'Masukkan password saat ini dengan benar untuk mengubah email atau password.',
           });
           return;
         }
 
-        const hashToSave = hashPassword(passwordChanged ? newPassword : envAdminPass || 'admin123');
+        const hashToSave = hashPassword(passwordChanged ? newPassword : envAdminPass);
         const primaryId = 'acc_super_admin_primary';
         await dbStore.upsertCommitteeAccount({
           id: primaryId,
@@ -487,8 +545,12 @@ export function createApiApp(): express.Express {
     }
   });
 
-  app.post('/api/auth/reset-credentials', async (req: Request, res: Response) => {
+  app.post('/api/auth/reset-credentials', authLimiter, async (req: Request, res: Response) => {
     try {
+      if (isBotLikeAuthRequest(req)) {
+        res.status(403).json({ error: 'Permintaan otomatis ditolak oleh sistem keamanan.' });
+        return;
+      }
       const identifier = String(req.body?.identifier ?? '')
         .trim()
         .toLowerCase();
@@ -519,6 +581,16 @@ export function createApiApp(): express.Express {
         return;
       }
 
+      const clientIp = getClientIp(req);
+      const lockout = getAuthLockoutStatus(clientIp, identifier);
+      if (lockout.locked) {
+        res.setHeader('Retry-After', String(lockout.retryAfterSec));
+        res.status(429).json({
+          error: `Terlalu banyak percobaan reset gagal. Coba lagi dalam ${Math.ceil(lockout.retryAfterSec / 60)} menit.`,
+        });
+        return;
+      }
+
       const envAdminPass = stripEnvQuotes(process.env.ADMIN_PASSWORD);
       const envAdminUser = (stripEnvQuotes(process.env.ADMIN_USERNAME) || 'admin').toLowerCase();
 
@@ -531,8 +603,9 @@ export function createApiApp(): express.Express {
           verifyPlaintextConstantTime(currentPassword, envAdminPass);
 
         if (!matchesAccountPass && !matchesEnvRecovery) {
+          recordAuthFailure(clientIp, identifier);
           res.status(401).json({
-            error: 'Password saat ini tidak cocok. Reset email/password ditolak.',
+            error: 'Username/Email atau password verifikasi tidak cocok.',
           });
           return;
         }
@@ -550,6 +623,7 @@ export function createApiApp(): express.Express {
           ...(newPassword ? { passwordHash: hashPassword(newPassword) } : {}),
         });
 
+        clearAuthFailure(clientIp, identifier);
         res.json({
           ok: true,
           message: 'Email dan/atau password berhasil direset. Silakan login dengan kredensial baru.',
@@ -580,6 +654,7 @@ export function createApiApp(): express.Express {
           active: true,
           assignedBy: 'credentials_reset',
         });
+        clearAuthFailure(clientIp, identifier);
         res.json({
           ok: true,
           message: 'Email dan/atau password Admin berhasil diperbarui. Silakan login kembali.',
@@ -587,7 +662,8 @@ export function createApiApp(): express.Express {
         return;
       }
 
-      res.status(404).json({ error: 'Akun tidak ditemukan atau password verifikasi salah.' });
+      recordAuthFailure(clientIp, identifier);
+      res.status(401).json({ error: 'Username/Email atau password verifikasi tidak cocok.' });
     } catch (err) {
       console.error('[POST /api/auth/reset-credentials]', err);
       res.status(500).json({ error: 'Gagal mereset email & password.' });
@@ -863,11 +939,12 @@ export function createApiApp(): express.Express {
     requireAdmin,
     async (req: AuthedRequest, res: Response) => {
       try {
-        if (!req.body || typeof req.body !== 'object') {
-          res.status(400).json({ error: 'Format berkas cadangan JSON tidak valid.' });
+        const sanitized = sanitizeBackupPayload(req.body);
+        if (!sanitized.valid || !sanitized.data) {
+          res.status(400).json({ error: sanitized.error ?? 'Format berkas cadangan JSON tidak valid.' });
           return;
         }
-        const result = await dbStore.importBackup(req.body);
+        const result = await dbStore.importBackup(sanitized.data);
         res.json(result);
       } catch (err) {
         console.error('[POST /api/admin/restore]', err);
@@ -881,6 +958,8 @@ export function createApiApp(): express.Express {
     requireAdmin,
     async (req: AuthedRequest, res: Response) => {
       try {
+        const gameRaw = String(req.body?.game ?? 'pubgm');
+        const game: GameSlug = VALID_GAMES.has(gameRaw) ? (gameRaw as GameSlug) : 'pubgm';
         const name = String(req.body?.name ?? '').trim();
         const seasonNumber = Math.max(1, Math.min(999, Math.floor(Number(req.body?.seasonNumber ?? 1))));
         const prizePool = String(req.body?.prizePool ?? 'Rp 10.000.000').trim();
@@ -893,9 +972,10 @@ export function createApiApp(): express.Express {
           return;
         }
 
-        const id = `season_${seasonNumber}_${Date.now().toString(36)}`;
+        const id = `season_${game}_${seasonNumber}_${Date.now().toString(36)}`;
         await dbStore.createSeason({
           id,
+          game,
           name: name.slice(0, 120),
           seasonNumber,
           status: 'ACTIVE',
@@ -914,7 +994,7 @@ export function createApiApp(): express.Express {
           createdBy: req.authUser!.sub,
         });
 
-        res.status(201).json({ id });
+        res.status(201).json({ id, game });
       } catch (err) {
         console.error('[POST /api/seasons]', err);
         res.status(500).json({ error: 'Gagal membuat season baru.' });
@@ -934,6 +1014,9 @@ export function createApiApp(): express.Express {
       }
       try {
         const patch: Parameters<typeof dbStore.updateSeason>[1] = {};
+        if (typeof req.body?.game === 'string' && VALID_GAMES.has(req.body.game)) {
+          patch.game = req.body.game as GameSlug;
+        }
         if (req.body?.status === 'ACTIVE' || req.body?.status === 'ARCHIVED') {
           patch.status = req.body.status;
         }
@@ -1266,6 +1349,12 @@ export function createApiApp(): express.Express {
       const byteSize = Buffer.byteLength(dataBase64, 'base64');
       if (byteSize <= 0 || byteSize > 5 * 1024 * 1024) {
         res.status(400).json({ error: 'Ukuran file maksimal 5 MB.' });
+        return;
+      }
+      if (!verifyBase64FileMagic(dataBase64, mimeType as DocumentMimeType)) {
+        res.status(400).json({
+          error: 'Isi berkas tidak cocok dengan tipe file (PDF/JPEG/PNG/WEBP) atau berkas rusak.',
+        });
         return;
       }
 

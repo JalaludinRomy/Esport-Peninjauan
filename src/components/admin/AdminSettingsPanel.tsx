@@ -28,6 +28,7 @@ import {
   useGoogleDriveAuth,
 } from '../../lib/googleDrive.ts';
 import { SUPABASE_SCHEMA_SQL } from '../../lib/schemaSql.ts';
+import { useToast } from '../../lib/toast.tsx';
 import { useSiteSettingsRealtime } from '../../lib/tournamentHooks.ts';
 import { FileUploader } from '../shared/FileUploader.tsx';
 import { GameLogo, WebBrandLogo } from '../shared/GameLogo.tsx';
@@ -71,6 +72,7 @@ ADMIN_PASSWORD=MASUKKAN_PASSWORD_ADMIN_ANDA`;
 
 export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
   const queryClient = useQueryClient();
+  const toast = useToast();
   const { data: settings } = useSiteSettingsRealtime();
   const driveAuth = useGoogleDriveAuth();
   const importInputRef = useRef<HTMLInputElement | null>(null);
@@ -159,11 +161,13 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
         ffLogoFileId,
       });
       await queryClient.invalidateQueries({ queryKey: ['site_settings'] });
-      setSettingsMsg('Pengaturan Web & Logo Game berhasil disimpan dan aktif di seluruh halaman.');
+      const msg = 'Pengaturan Web & Logo Game berhasil disimpan dan aktif di seluruh halaman.';
+      setSettingsMsg(msg);
+      toast.success('Pengaturan tersimpan', msg);
     } catch (err) {
-      setSettingsErr(
-        err instanceof Error ? err.message : 'Gagal menyimpan pengaturan logo.',
-      );
+      const msg = err instanceof Error ? err.message : 'Gagal menyimpan pengaturan logo.';
+      setSettingsErr(msg);
+      toast.error('Gagal menyimpan pengaturan', msg);
     } finally {
       setSavingSettings(false);
     }
@@ -176,10 +180,15 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
       const res = await apiPost<SupabaseTestResponse>('/api/admin/test-supabase', {});
       setDbTestResult(res);
       await refetchSummary();
+      if (res.connected) {
+        toast.success('Koneksi Supabase OK', res.message);
+      } else {
+        toast.error('Tabel Supabase belum lengkap', res.message);
+      }
     } catch (err) {
-      setDbActionErr(
-        err instanceof Error ? err.message : 'Gagal menguji koneksi Supabase.',
-      );
+      const msg = err instanceof Error ? err.message : 'Gagal menguji koneksi Supabase.';
+      setDbActionErr(msg);
+      toast.error('Uji koneksi gagal', msg);
     } finally {
       setTestingDb(false);
     }
@@ -203,10 +212,11 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
       a.remove();
       URL.revokeObjectURL(url);
       setDbActionMsg('Cadangan data (.json) berhasil diunduh.');
+      toast.success('Backup diunduh', 'Cadangan JSON berhasil diekspor.');
     } catch (err) {
-      setDbActionErr(
-        err instanceof Error ? err.message : 'Gagal mengekspor cadangan.',
-      );
+      const msg = err instanceof Error ? err.message : 'Gagal mengekspor cadangan.';
+      setDbActionErr(msg);
+      toast.error('Ekspor backup gagal', msg);
     } finally {
       setBackupBusy(false);
     }
@@ -222,11 +232,13 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
       const json = JSON.parse(text) as Record<string, unknown>;
       const res = await apiPost<{ importedCount: number }>('/api/admin/restore', json);
       await queryClient.invalidateQueries();
-      setDbActionMsg(`Berhasil memulihkan ${res.importedCount} entri data dari cadangan JSON.`);
+      const msg = `Berhasil memulihkan ${res.importedCount} entri data dari cadangan JSON.`;
+      setDbActionMsg(msg);
+      toast.success('Restore berhasil', msg);
     } catch (err) {
-      setDbActionErr(
-        err instanceof Error ? err.message : 'File JSON cadangan tidak valid.',
-      );
+      const msg = err instanceof Error ? err.message : 'File JSON cadangan tidak valid.';
+      setDbActionErr(msg);
+      toast.error('Impor backup gagal', msg);
     } finally {
       setBackupBusy(false);
       if (importInputRef.current) importInputRef.current.value = '';
@@ -238,12 +250,15 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
       await navigator.clipboard.writeText(val);
       if (kind === 'sql') {
         setCopiedSql(true);
+        toast.info('Skema SQL disalin', 'Tempel di Supabase SQL Editor lalu klik Run.');
         setTimeout(() => setCopiedSql(false), 2500);
       } else if (kind === 'env') {
         setCopiedEnv(true);
+        toast.info('Template .env disalin');
         setTimeout(() => setCopiedEnv(false), 2500);
       } else {
         setCopiedDomain(true);
+        toast.info('Domain aktif disalin');
         setTimeout(() => setCopiedDomain(false), 2500);
       }
     } catch {

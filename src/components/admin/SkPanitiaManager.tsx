@@ -8,6 +8,7 @@ import type {
   Season,
 } from '../../types/database.ts';
 import { apiPatch, apiPost } from '../../lib/api.ts';
+import { useToast } from '../../lib/toast.tsx';
 import { FileUploader } from '../shared/FileUploader.tsx';
 import { UserAvatar } from '../shared/UserAvatar.tsx';
 
@@ -36,6 +37,7 @@ export function SkPanitiaManager({
   onErrorMessage,
 }: SkPanitiaManagerProps) {
   const queryClient = useQueryClient();
+  const toast = useToast();
 
   const [commUsername, setCommUsername] = useState('');
   const [commEmail, setCommEmail] = useState('');
@@ -65,13 +67,13 @@ export function SkPanitiaManager({
         skMimeType: meta.mimeType,
       });
       await queryClient.invalidateQueries({ queryKey: ['seasons'] });
-      onStatusMessage(
-        `SK Kepanitiaan "${meta.fileName}" berhasil ditautkan ke ${target.name}.`,
-      );
+      const msg = `SK Kepanitiaan "${meta.fileName}" berhasil ditautkan ke ${target.name}.`;
+      onStatusMessage(msg);
+      toast.success('SK Kepanitiaan tersimpan', msg);
     } catch (err) {
-      onErrorMessage(
-        err instanceof Error ? err.message : 'Gagal menautkan dokumen SK.',
-      );
+      const msg = err instanceof Error ? err.message : 'Gagal menautkan dokumen SK.';
+      onErrorMessage(msg);
+      toast.error('Gagal menautkan SK', msg);
     }
   };
 
@@ -105,13 +107,13 @@ export function SkPanitiaManager({
       setCommEmail('');
       setCommPassword('');
       setCommName('');
-      onStatusMessage(
-        `Akun panitia ${cleanUsername || cleanEmail} (${ROLE_LABELS[commRole]}) berhasil didaftarkan.`,
-      );
+      const msg = `Akun panitia ${cleanUsername || cleanEmail} (${ROLE_LABELS[commRole]}) berhasil didaftarkan.`;
+      onStatusMessage(msg);
+      toast.success('Panitia didaftarkan', msg);
     } catch (err) {
-      onErrorMessage(
-        err instanceof Error ? err.message : 'Gagal mendaftarkan panitia.',
-      );
+      const msg = err instanceof Error ? err.message : 'Gagal mendaftarkan panitia.';
+      onErrorMessage(msg);
+      toast.error('Gagal mendaftarkan panitia', msg);
     } finally {
       setCreatingComm(false);
     }
@@ -123,10 +125,11 @@ export function SkPanitiaManager({
         active: nextActive,
       });
       await queryClient.invalidateQueries({ queryKey: ['committee_users'] });
+      toast.info(nextActive ? 'Akun panitia diaktifkan' : 'Akun panitia dinonaktifkan');
     } catch (err) {
-      onErrorMessage(
-        err instanceof Error ? err.message : 'Gagal mengubah status akun.',
-      );
+      const msg = err instanceof Error ? err.message : 'Gagal mengubah status akun.';
+      onErrorMessage(msg);
+      toast.error('Gagal mengubah status akun', msg);
     }
   };
 
@@ -158,15 +161,14 @@ export function SkPanitiaManager({
       setResetTargetId(null);
       setResetCommEmail('');
       setResetCommPassword('');
-      onStatusMessage(
-        `Email/Password akun ${displayName} berhasil diperbarui.`,
-      );
+      const msg = `Email/Password akun ${displayName} berhasil diperbarui.`;
+      onStatusMessage(msg);
+      toast.success('Kredensial panitia diperbarui', msg);
     } catch (err) {
-      onErrorMessage(
-        err instanceof Error
-          ? err.message
-          : 'Gagal mereset email/password akun.',
-      );
+      const msg =
+        err instanceof Error ? err.message : 'Gagal mereset email/password akun.';
+      onErrorMessage(msg);
+      toast.error('Reset kredensial gagal', msg);
     } finally {
       setSavingCommReset(false);
     }

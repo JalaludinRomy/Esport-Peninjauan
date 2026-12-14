@@ -19,6 +19,7 @@ import {
   setAuthSession,
   type AuthUserProfile,
 } from '../lib/api.ts';
+import { useToast } from '../lib/toast.tsx';
 import type { AuthSessionState } from '../lib/tournamentHooks.ts';
 import { WebBrandLogo } from '../components/shared/GameLogo.tsx';
 
@@ -30,8 +31,10 @@ interface LoginProps {
 
 export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
   const queryClient = useQueryClient();
+  const toast = useToast();
 
   const [mode, setMode] = useState<'login' | 'reset'>('login');
+  const [website, setWebsite] = useState('');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -74,15 +77,17 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
           username: setupUsername.trim(),
           displayName: setupDisplayName.trim() || 'Super Admin',
           password: setupPassword,
+          website,
         },
       );
       setAuthSession(res.token, res.user);
       await queryClient.invalidateQueries({ queryKey: ['auth_status'] });
+      toast.success('Akun Admin diaktifkan', `Selamat datang, ${res.user.displayName}!`);
       onGoDashboard();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Gagal mengaktifkan akun Admin awal.',
-      );
+      const msg = err instanceof Error ? err.message : 'Gagal mengaktifkan akun Admin awal.';
+      setError(msg);
+      toast.error('Aktivasi Admin gagal', msg);
     } finally {
       setLoading(false);
     }
@@ -104,14 +109,16 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
         {
           identifier: identifier.trim(),
           password,
+          website,
         },
       );
       setAuthSession(res.token, res.user);
+      toast.success('Berhasil login', `Selamat datang, ${res.user.displayName}.`);
       onGoDashboard();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Gagal masuk ke portal panitia.',
-      );
+      const msg = err instanceof Error ? err.message : 'Gagal masuk ke portal panitia.';
+      setError(msg);
+      toast.error('Login gagal', msg);
     } finally {
       setLoading(false);
     }
@@ -147,9 +154,11 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
           currentPassword: resetCurrentPassword,
           newEmail: cleanEmail,
           newPassword: resetNewPassword,
+          website,
         },
       );
       setSuccessMsg(res.message);
+      toast.success('Kredensial diperbarui', res.message);
       setIdentifier(cleanEmail || cleanId);
       setPassword('');
       setResetCurrentPassword('');
@@ -157,9 +166,9 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
       setResetNewPassword('');
       setMode('login');
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Gagal mereset email & password.',
-      );
+      const msg = err instanceof Error ? err.message : 'Gagal mereset email & password.';
+      setError(msg);
+      toast.error('Reset kredensial gagal', msg);
     } finally {
       setLoading(false);
     }
@@ -407,6 +416,18 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
           </form>
         ) : (
           <form onSubmit={handleLogin} className="space-y-4">
+            <div className="sr-only" aria-hidden="true">
+              <label htmlFor="hp-website">Website</label>
+              <input
+                id="hp-website"
+                name="website"
+                type="text"
+                tabIndex={-1}
+                autoComplete="off"
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+              />
+            </div>
             <div className="space-y-1">
               <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
                 Username atau Email

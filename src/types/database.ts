@@ -7,6 +7,7 @@ export type PostCategory = 'PENGUMUMAN' | 'JADWAL' | 'HASIL' | 'ATURAN';
 
 export interface Season {
   id: string;
+  game: GameSlug;
   name: string;
   seasonNumber: number;
   status: SeasonStatus;

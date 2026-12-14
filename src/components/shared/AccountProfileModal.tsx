@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { DocumentMimeType } from '../../types/database.ts';
 import { apiPatch, setAuthSession, type AuthUserProfile } from '../../lib/api.ts';
+import { useToast } from '../../lib/toast.tsx';
 import { FileUploader } from './FileUploader.tsx';
 import { UserAvatar } from './UserAvatar.tsx';
 
@@ -27,6 +28,7 @@ export function AccountProfileModal({
   user,
   onClose,
 }: AccountProfileModalProps) {
+  const toast = useToast();
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
@@ -112,10 +114,11 @@ export function AccountProfileModal({
       setNewPassword('');
       setConfirmPassword('');
       setSuccess('Profil, foto akun, serta kredensial berhasil diperbarui.');
+      toast.success('Profil diperbarui', 'Foto, nama, dan kredensial akun Anda telah disimpan.');
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Gagal memperbarui profil akun.',
-      );
+      const msg = err instanceof Error ? err.message : 'Gagal memperbarui profil akun.';
+      setError(msg);
+      toast.error('Gagal memperbarui profil', msg);
     } finally {
       setSaving(false);
     }

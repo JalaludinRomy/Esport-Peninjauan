@@ -8,6 +8,7 @@ import type {
   Team,
 } from '../../types/database.ts';
 import { apiDelete, apiPatch, apiPost } from '../../lib/api.ts';
+import { useToast } from '../../lib/toast.tsx';
 import { StatusBadge } from '../shared/StatusBadge.tsx';
 
 interface MlBracketEditorProps {
@@ -23,6 +24,7 @@ export function MlBracketEditor({
   teams,
 }: MlBracketEditorProps) {
   const queryClient = useQueryClient();
+  const toast = useToast();
   const [creating, setCreating] = useState(false);
   const [matchLabel, setMatchLabel] = useState('Quarter Final 1');
   const [stage, setStage] = useState<BracketStage>('QUARTERFINAL');
@@ -54,6 +56,12 @@ export function MlBracketEditor({
     try {
       await apiPost('/api/ml-brackets/template', { seasonId });
       await refreshBrackets();
+      toast.success('Template sket ML dibuat', 'Match Semi Final & Grand Final siap diisi.');
+    } catch (err) {
+      toast.error(
+        'Gagal membuat template sket',
+        err instanceof Error ? err.message : undefined,
+      );
     } finally {
       setSaving(false);
     }
@@ -78,6 +86,12 @@ export function MlBracketEditor({
       });
       await refreshBrackets();
       setCreating(false);
+      toast.success('Node sket ditambahkan', matchLabel.trim() || 'Match MLBB');
+    } catch (err) {
+      toast.error(
+        'Gagal menambah match sket',
+        err instanceof Error ? err.message : undefined,
+      );
     } finally {
       setSaving(false);
     }
@@ -106,14 +120,33 @@ export function MlBracketEditor({
       });
       await refreshBrackets();
       setEditingId(null);
+      toast.success(
+        'Skor bracket disimpan',
+        editStatus === 'DONE'
+          ? `${m.matchLabel} selesai & pemenang otomatis lolos.`
+          : `${m.matchLabel} diperbarui.`,
+      );
+    } catch (err) {
+      toast.error(
+        'Gagal menyimpan skor bracket',
+        err instanceof Error ? err.message : undefined,
+      );
     } finally {
       setSaving(false);
     }
   };
 
   const handleDeleteMatch = async (matchId: string) => {
-    await apiDelete(`/api/ml-brackets/${encodeURIComponent(matchId)}`);
-    await refreshBrackets();
+    try {
+      await apiDelete(`/api/ml-brackets/${encodeURIComponent(matchId)}`);
+      await refreshBrackets();
+      toast.info('Match bracket dihapus');
+    } catch (err) {
+      toast.error(
+        'Gagal menghapus match',
+        err instanceof Error ? err.message : undefined,
+      );
+    }
   };
 
   return (

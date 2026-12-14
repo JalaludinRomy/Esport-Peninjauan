@@ -10,6 +10,7 @@ import type {
 import { apiDelete, apiPost } from '../../lib/api.ts';
 import { GAME_META } from '../../lib/assets.ts';
 import { calculateMatchTotalPoints } from '../../lib/scoring.ts';
+import { useToast } from '../../lib/toast.tsx';
 
 interface BattleRoyaleScoreFormProps {
   seasonId: string;
@@ -29,6 +30,7 @@ export function BattleRoyaleScoreForm({
   results,
 }: BattleRoyaleScoreFormProps) {
   const queryClient = useQueryClient();
+  const toast = useToast();
   const meta = GAME_META[game];
   const [matchNumber, setMatchNumber] = useState<number>(1);
   const [mapName, setMapName] = useState<string>(meta.maps[0]);
@@ -87,15 +89,13 @@ export function BattleRoyaleScoreForm({
         queryClient.invalidateQueries({ queryKey: ['activity_feed'] }),
       ]);
       setKillInputs({});
-      setFeedback({
-        type: 'ok',
-        text: `Skor ${selectedTeam.name} (${previewScore.totalPoints} Pts) tersimpan & live di Homepage!`,
-      });
+      const okMsg = `Skor ${selectedTeam.name} (${previewScore.totalPoints} Pts) tersimpan & live di Homepage!`;
+      setFeedback({ type: 'ok', text: okMsg });
+      toast.success('Skor tersimpan!', okMsg);
     } catch (err) {
-      setFeedback({
-        type: 'err',
-        text: err instanceof Error ? err.message : 'Gagal menyimpan skor.',
-      });
+      const msg = err instanceof Error ? err.message : 'Gagal menyimpan skor.';
+      setFeedback({ type: 'err', text: msg });
+      toast.error('Gagal menyimpan skor', msg);
     } finally {
       setSaving(false);
     }
@@ -109,11 +109,11 @@ export function BattleRoyaleScoreForm({
         queryClient.invalidateQueries({ queryKey: ['match_player_logs'] }),
         queryClient.invalidateQueries({ queryKey: ['players'] }),
       ]);
+      toast.info('Hasil match dihapus', `${result.teamName} (#${result.matchNumber}) telah dihapus.`);
     } catch (err) {
-      setFeedback({
-        type: 'err',
-        text: err instanceof Error ? err.message : 'Gagal menghapus hasil.',
-      });
+      const msg = err instanceof Error ? err.message : 'Gagal menghapus hasil.';
+      setFeedback({ type: 'err', text: msg });
+      toast.error('Gagal menghapus hasil', msg);
     }
   };
 

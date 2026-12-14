@@ -104,3 +104,34 @@ html.dark .gsi-material-button:hover:not(:disabled) {
   border-color: #475569;
 }
 
+@keyframes ep-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-ep-marquee {
+  display: flex;
+  width: max-content;
+  animation: ep-marquee 38s linear infinite;
+}
+
+.animate-ep-marquee:hover {
+  animation-play-state: paused;
+}
+
+@keyframes ep-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+

@@ -14,6 +14,7 @@ import {
   Eye,
   FileCheck2,
   FileText,
+  Image as ImageIcon,
   KeyRound,
   LayoutDashboard,
   Megaphone,
@@ -51,6 +52,7 @@ import {
 import { aggregateStandings } from '../lib/scoring.ts';
 import { uploadTournamentDocument } from '../lib/storage.ts';
 import { isSupabaseRealtimeAvailable } from '../lib/supabase.ts';
+import { useToast } from '../lib/toast.tsx';
 import {
   useActivityFeedRealtime,
   useCommitteeUsersRealtime,
@@ -59,6 +61,7 @@ import {
   useMlBracketsRealtime,
   usePlayersRealtime,
   usePostsRealtime,
+  useSiteSettingsRealtime,
   useTeamsRealtime,
   type AuthSessionState,
 } from '../lib/tournamentHooks.ts';
@@ -75,6 +78,7 @@ import { BattleRoyaleScoreForm } from '../components/tournament/BattleRoyaleScor
 import { LeaderboardTable } from '../components/tournament/LeaderboardTable.tsx';
 import { MlBracketEditor } from '../components/tournament/MlBracketEditor.tsx';
 import { MlBracketView } from '../components/tournament/MlBracketView.tsx';
+import { PosterStudioModal } from '../components/tournament/PosterStudioModal.tsx';
 import { TeamRegistrationModal } from '../components/tournament/TeamRegistrationModal.tsx';
 
 interface DashboardProps {
@@ -124,7 +128,9 @@ export function Dashboard({
   onOpenProfileModal,
 }: DashboardProps) {
   const queryClient = useQueryClient();
+  const toast = useToast();
   const driveAuth = useGoogleDriveAuth();
+  const { data: siteSettings } = useSiteSettingsRealtime();
   const role = authSession.role ?? 'panitia_pubgm';
   const isAdmin = authSession.isAdmin;
 
@@ -151,61 +157,200 @@ export function Dashboard({
     return allowedGames[0];
   }, [isGameSection, activeSection, allowedGames]);
 
-  // Reset sub-tab nicely when switching games or returning to a game
   useEffect(() => {
     if (isGameSection && !allowedGames.includes(activeSection)) {
       onChangeSection(allowedGames[0]);
     }
   }, [isGameSection, activeSection, allowedGames, onChangeSection]);
 
-  const activeSeason = useMemo(
-    () => seasons.find((s) => s.status === 'ACTIVE') ?? seasons[0] ?? null,
-    [seasons],
-  );
+  // Separate active season per game (PUBGM | ML | FF)
+  const activeSeasonByGame = useMemo(() => {
+    const pick = (g: GameSlug) => {
+      const list = seasons.filter((s) => (s.game ?? 'pubgm') === g);
+      return list.find((s) => s.status === 'ACTIVE') ?? list[0] ?? null;
+    };
+    return {
+      pubgm: pick('pubgm'),
+      ml: pick('ml'),
+      ff: pick('ff'),
+    } as Record<GameSlug, Season | null>;
+  }, [seasons]);
+
   const [manageSeasonId, setManageSeasonId] = useState<string | null>(null);
+
+  const selectedGameSeasons = useMemo(
+    () => seasons.filter((s) => (s.game ?? 'pubgm') === selectedGame),
+    [seasons, selectedGame],
+  );
+
+  // Target season resolves cleanly based on active section:
+  // - In game workspace: uses selectedGame's active/chosen season
+  // - In admin overview/posts: uses manageSeasonId or bentoGame's active season or first active season
   const targetSeason = useMemo(() => {
-    if (isAdmin && manageSeasonId) {
-      return seasons.find((s) => s.id === manageSeasonId) ?? activeSeason;
+    if (isGameSection) {
+      if (isAdmin && manageSeasonId) {
+        const match = selectedGameSeasons.find((s) => s.id === manageSeasonId);
+        if (match) return match;
+      }
+      return activeSeasonByGame[selectedGame];
     }
-    return activeSeason;
-  }, [isAdmin, manageSeasonId, seasons, activeSeason]);
+    if (isAdmin && manageSeasonId) {
+      const match = seasons.find((s) => s.id === manageSeasonId);
+      if (match) return match;
+    }
+    return (
+      activeSeasonByGame[bentoGame] ??
+      seasons.find((s) => s.status === 'ACTIVE') ??
+      seasons[0] ??
+      null
+    );
+  }, [
+    isGameSection,
+    isAdmin,
+    manageSeasonId,
+    selectedGameSeasons,
+    activeSeasonByGame,
+    selectedGame,
+    seasons,
+    bentoGame,
+  ]);
 
   const seasonId = targetSeason?.id ?? null;
 
-  // Season-wide realtime data subscriptions
-  const { data: allTeams = [] } = useTeamsRealtime(seasonId);
-  const { data: allPlayers = [] } = usePlayersRealtime(seasonId);
-  const { data: posts = [] } = usePostsRealtime(isAdmin ? seasonId : null);
-  const { data: pubgmResults = [] } = useMatchResultsRealtime(seasonId, 'pubgm');
-  const { data: ffResults = [] } = useMatchResultsRealtime(seasonId, 'ff');
-  const { data: pubgmLogs = [] } = useMatchPlayerLogsRealtime(
-    selectedGame === 'pubgm' ? seasonId : null,
+  const isOverviewSection = activeSection === 'overview';
+  const isBentoActive = isOverviewSection && (!isAdmin || overviewTab === 'bento');
+  const isPostsTabActive = isOverviewSection && isAdmin && overviewTab === 'posts';
+  const isCommitteeTabActive =
+    isOverviewSection && isAdmin && overviewTab === 'committee';
+
+  const pubgmSeasonId =
+    isGameSection && selectedGame === 'pubgm'
+      ? targetSeason?.id ?? null
+      : activeSeasonByGame.pubgm?.id ?? null;
+  const mlSeasonId =
+    isGameSection && selectedGame === 'ml'
+      ? targetSeason?.id ?? null
+      : activeSeasonByGame.ml?.id ?? null;
+  const ffSeasonId =
+    isGameSection && selectedGame === 'ff'
+      ? targetSeason?.id ?? null
+      : activeSeasonByGame.ff?.id ?? null;
+
+  // Lazy-gated realtime subscriptions for fast responsiveness
+  const { data: pubgmTeams = [] } = useTeamsRealtime(
+    pubgmSeasonId,
     'pubgm',
+    isBentoActive || (isGameSection && selectedGame === 'pubgm'),
+  );
+  const { data: mlTeams = [] } = useTeamsRealtime(
+    mlSeasonId,
+    'ml',
+    isBentoActive || (isGameSection && selectedGame === 'ml'),
+  );
+  const { data: ffTeams = [] } = useTeamsRealtime(
+    ffSeasonId,
+    'ff',
+    isBentoActive || (isGameSection && selectedGame === 'ff'),
+  );
+
+  const { data: pubgmPlayers = [] } = usePlayersRealtime(
+    pubgmSeasonId,
+    'pubgm',
+    isBentoActive || (isGameSection && selectedGame === 'pubgm'),
+  );
+  const { data: mlPlayers = [] } = usePlayersRealtime(
+    mlSeasonId,
+    'ml',
+    isBentoActive || (isGameSection && selectedGame === 'ml'),
+  );
+  const { data: ffPlayers = [] } = usePlayersRealtime(
+    ffSeasonId,
+    'ff',
+    isBentoActive || (isGameSection && selectedGame === 'ff'),
+  );
+
+  const { data: posts = [] } = usePostsRealtime(
+    seasonId,
+    isAdmin && (isPostsTabActive || isBentoActive),
+  );
+
+  const { data: pubgmResults = [] } = useMatchResultsRealtime(
+    pubgmSeasonId,
+    'pubgm',
+    (isBentoActive && (bentoGame === 'pubgm' || allowedGames.includes('pubgm'))) ||
+      (isGameSection && selectedGame === 'pubgm'),
+  );
+  const { data: ffResults = [] } = useMatchResultsRealtime(
+    ffSeasonId,
+    'ff',
+    (isBentoActive && (bentoGame === 'ff' || allowedGames.includes('ff'))) ||
+      (isGameSection && selectedGame === 'ff'),
+  );
+  const { data: pubgmLogs = [] } = useMatchPlayerLogsRealtime(
+    pubgmSeasonId,
+    'pubgm',
+    isGameSection && selectedGame === 'pubgm' && (gameSubTab === 'input' || gameSubTab === 'mvp'),
   );
   const { data: ffLogs = [] } = useMatchPlayerLogsRealtime(
-    selectedGame === 'ff' ? seasonId : null,
+    ffSeasonId,
     'ff',
+    isGameSection && selectedGame === 'ff' && (gameSubTab === 'input' || gameSubTab === 'mvp'),
   );
-  const { data: mlMatches = [] } = useMlBracketsRealtime(seasonId);
-  const { data: feedItems = [] } = useActivityFeedRealtime(seasonId);
-  const { data: committeeUsers = [] } = useCommitteeUsersRealtime(isAdmin);
+  const { data: mlMatches = [] } = useMlBracketsRealtime(
+    mlSeasonId,
+    (isBentoActive && (bentoGame === 'ml' || allowedGames.includes('ml'))) ||
+      (isGameSection && selectedGame === 'ml'),
+  );
+  const { data: feedItems = [] } = useActivityFeedRealtime(
+    seasonId,
+    isBentoActive,
+  );
+  const { data: committeeUsers = [] } = useCommitteeUsersRealtime(
+    isAdmin && (isBentoActive || isCommitteeTabActive),
+  );
+
+  const allTeams = useMemo(
+    () =>
+      [...pubgmTeams, ...mlTeams, ...ffTeams].filter((t) =>
+        isAdmin ? true : allowedGames.includes(t.game),
+      ),
+    [pubgmTeams, mlTeams, ffTeams, isAdmin, allowedGames],
+  );
+  const allPlayers = useMemo(
+    () =>
+      [...pubgmPlayers, ...mlPlayers, ...ffPlayers].filter((p) =>
+        isAdmin ? true : allowedGames.includes(p.game),
+      ),
+    [pubgmPlayers, mlPlayers, ffPlayers, isAdmin, allowedGames],
+  );
 
   const teams = useMemo(
-    () => allTeams.filter((t) => t.game === selectedGame),
-    [allTeams, selectedGame],
+    () =>
+      selectedGame === 'pubgm'
+        ? pubgmTeams
+        : selectedGame === 'ml'
+          ? mlTeams
+          : ffTeams,
+    [selectedGame, pubgmTeams, mlTeams, ffTeams],
   );
   const players = useMemo(
-    () => allPlayers.filter((p) => p.game === selectedGame),
-    [allPlayers, selectedGame],
+    () =>
+      selectedGame === 'pubgm'
+        ? pubgmPlayers
+        : selectedGame === 'ml'
+          ? mlPlayers
+          : ffPlayers,
+    [selectedGame, pubgmPlayers, mlPlayers, ffPlayers],
   );
 
   // Bento Grid Computed Metrics
+  const bentoSeason = activeSeasonByGame[bentoGame];
   const bentoStandings = useMemo(() => {
     if (bentoGame === 'ml') return [];
-    const gameTeams = allTeams.filter((t) => t.game === bentoGame);
+    const gameTeams = bentoGame === 'pubgm' ? pubgmTeams : ffTeams;
     const gameResults = bentoGame === 'pubgm' ? pubgmResults : ffResults;
     return aggregateStandings(gameTeams, gameResults);
-  }, [allTeams, bentoGame, pubgmResults, ffResults]);
+  }, [bentoGame, pubgmTeams, ffTeams, pubgmResults, ffResults]);
 
   const selectedGameStandings = useMemo(() => {
     if (selectedGame === 'ml') return [];
@@ -226,31 +371,36 @@ export function Dashboard({
   );
 
   const docStats = useMemo(() => {
+    const activeSeasonsList = (['pubgm', 'ml', 'ff'] as GameSlug[])
+      .filter((g) => (isAdmin ? true : allowedGames.includes(g)))
+      .map((g) => activeSeasonByGame[g])
+      .filter((s): s is Season => Boolean(s));
     const teamDocVerified = allTeams.filter((t) => Boolean(t.docFileId)).length;
     const teamDocPending = Math.max(0, allTeams.length - teamDocVerified);
-    const skCount = targetSeason?.skFileId ? 1 : 0;
-    const totalExpected = allTeams.length + (targetSeason ? 1 : 0);
+    const skCount = activeSeasonsList.filter((s) => Boolean(s.skFileId)).length;
+    const skPending = Math.max(0, activeSeasonsList.length - skCount);
+    const totalExpected = allTeams.length + activeSeasonsList.length;
     const totalDone = teamDocVerified + skCount;
     const percentage =
       totalExpected > 0 ? Math.round((totalDone / totalExpected) * 100) : 0;
     const driveSyncedCount =
       allTeams.filter((t) => isGoogleDriveFileId(t.docFileId)).length +
-      (isGoogleDriveFileId(targetSeason?.skFileId) ? 1 : 0);
+      activeSeasonsList.filter((s) => isGoogleDriveFileId(s.skFileId)).length;
     return {
       verified: totalDone,
-      pending: teamDocPending + (targetSeason && !targetSeason.skFileId ? 1 : 0),
+      pending: teamDocPending + skPending,
       percentage,
       driveSyncedCount,
     };
-  }, [allTeams, targetSeason]);
+  }, [allTeams, activeSeasonByGame, isAdmin, allowedGames]);
 
   const gameTeamCounts = useMemo(
     () => ({
-      pubgm: allTeams.filter((t) => t.game === 'pubgm').length,
-      ml: allTeams.filter((t) => t.game === 'ml').length,
-      ff: allTeams.filter((t) => t.game === 'ff').length,
+      pubgm: pubgmTeams.length,
+      ml: mlTeams.length,
+      ff: ffTeams.length,
     }),
-    [allTeams],
+    [pubgmTeams, mlTeams, ffTeams],
   );
 
   const totalMatchesLogged =
@@ -258,6 +408,7 @@ export function Dashboard({
 
   // Modals & local state
   const [regModalOpen, setRegModalOpen] = useState(false);
+  const [posterModalOpen, setPosterModalOpen] = useState(false);
   const [previewFileId, setPreviewFileId] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -265,12 +416,11 @@ export function Dashboard({
     null,
   );
 
-  // Create Season form state (Admin)
-  const [seasonName, setSeasonName] = useState('Esport Peninjauan — Season 1');
-  const [seasonNumber, setSeasonNumber] = useState(
-    (seasons[0]?.seasonNumber ?? 0) + 1,
-  );
-  const [prizePool, setPrizePool] = useState('Rp 30.000.000');
+  // Create Season form state (Admin) — separate per game
+  const [seasonGame, setSeasonGame] = useState<GameSlug>('pubgm');
+  const [seasonName, setSeasonName] = useState('PUBG Mobile — Season 1');
+  const [seasonNumber, setSeasonNumber] = useState(1);
+  const [prizePool, setPrizePool] = useState('Rp 15.000.000');
   const [maxTeams, setMaxTeams] = useState(16);
   const [startDate, setStartDate] = useState('2026-12-15');
   const [endDate, setEndDate] = useState('2026-12-30');
@@ -279,6 +429,14 @@ export function Dashboard({
     fileName: string;
     mimeType: DocumentMimeType;
   } | null>(null);
+
+  useEffect(() => {
+    const existingForGame = seasons.filter((s) => (s.game ?? 'pubgm') === seasonGame);
+    const nextNum =
+      existingForGame.reduce((max, s) => Math.max(max, s.seasonNumber), 0) + 1;
+    setSeasonNumber(nextNum);
+    setSeasonName(`${GAME_META[seasonGame].name} — Season ${nextNum}`);
+  }, [seasonGame, seasons]);
 
   // Admin Posts form state
   const [postTitle, setPostTitle] = useState('');
@@ -300,7 +458,10 @@ export function Dashboard({
     setErrorMsg(null);
     try {
       await apiPost('/api/seasons', {
-        name: seasonName.trim() || `Esport Peninjauan — Season ${seasonNumber}`,
+        game: seasonGame,
+        name:
+          seasonName.trim() ||
+          `${GAME_META[seasonGame].name} — Season ${seasonNumber}`,
         seasonNumber: Math.max(1, Math.floor(seasonNumber)),
         prizePool: prizePool.trim() || 'Rp 10.000.000',
         maxTeamsPerGame: Math.max(4, Math.min(64, maxTeams)),
@@ -312,9 +473,13 @@ export function Dashboard({
       });
       await queryClient.invalidateQueries({ queryKey: ['seasons'] });
       setSkMeta(null);
-      setStatusMsg(`Season ${seasonNumber} berhasil dibuat dan diaktifkan!`);
+      const msg = `Season ${seasonNumber} (${GAME_META[seasonGame].shortName}) berhasil dibuat & diaktifkan!`;
+      setStatusMsg(msg);
+      toast.success(msg);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal membuat season.');
+      const msg = err instanceof Error ? err.message : 'Gagal membuat season.';
+      setErrorMsg(msg);
+      toast.error(msg);
     }
   };
 
@@ -326,9 +491,13 @@ export function Dashboard({
         status: 'ACTIVE',
       });
       await queryClient.invalidateQueries({ queryKey: ['seasons'] });
-      setStatusMsg(`${target.name} kini menjadi Season ACTIVE di Homepage.`);
+      const msg = `${target.name} kini menjadi Season ACTIVE untuk ${GAME_META[target.game ?? 'pubgm'].shortName}.`;
+      setStatusMsg(msg);
+      toast.success(msg);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal mengaktifkan season.');
+      const msg = err instanceof Error ? err.message : 'Gagal mengaktifkan season.';
+      setErrorMsg(msg);
+      toast.error(msg);
     }
   };
 
@@ -345,9 +514,13 @@ export function Dashboard({
         skMimeType: meta.mimeType,
       });
       await queryClient.invalidateQueries({ queryKey: ['seasons'] });
-      setStatusMsg(`SK Kepanitiaan berhasil ditautkan ke ${target.name}.`);
+      const msg = `SK Kepanitiaan berhasil ditautkan ke ${target.name}.`;
+      setStatusMsg(msg);
+      toast.success(msg);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal menautkan SK.');
+      const msg = err instanceof Error ? err.message : 'Gagal menautkan SK.';
+      setErrorMsg(msg);
+      toast.error(msg);
     }
   };
 
@@ -355,8 +528,11 @@ export function Dashboard({
     try {
       await apiDelete(`/api/seasons/${encodeURIComponent(target.id)}`);
       await queryClient.invalidateQueries({ queryKey: ['seasons'] });
+      toast.success(`Season "${target.name}" berhasil dihapus.`);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal menghapus season.');
+      const msg = err instanceof Error ? err.message : 'Gagal menghapus season.';
+      setErrorMsg(msg);
+      toast.error(msg);
     }
   };
 
@@ -369,7 +545,10 @@ export function Dashboard({
     const cleanTitle = postTitle.trim();
     const cleanContent = postContent.trim();
     if (cleanTitle.length < 2 || cleanContent.length < 5) {
-      setErrorMsg('Judul (min. 2 huruf) dan isi postingan (min. 5 huruf) wajib diisi.');
+      const msg =
+        'Judul (min. 2 huruf) dan isi postingan (min. 5 huruf) wajib diisi.';
+      setErrorMsg(msg);
+      toast.error(msg);
       return;
     }
 
@@ -389,13 +568,14 @@ export function Dashboard({
       setPostTitle('');
       setPostContent('');
       setPostCoverMeta(null);
-      setStatusMsg(
-        `Postingan "${cleanTitle}" berhasil dipublikasikan ke Halaman Utama!`,
-      );
+      const msg = `Postingan "${cleanTitle}" berhasil dipublikasikan ke Halaman Utama!`;
+      setStatusMsg(msg);
+      toast.success(msg);
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : 'Gagal mempublikasikan postingan.',
-      );
+      const msg =
+        err instanceof Error ? err.message : 'Gagal mempublikasikan postingan.';
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setSavingPost(false);
     }
@@ -407,10 +587,14 @@ export function Dashboard({
         pinned: !post.pinned,
       });
       await queryClient.invalidateQueries({ queryKey: ['posts'] });
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : 'Gagal memperbarui postingan.',
+      toast.success(
+        !post.pinned ? 'Postingan disematkan di atas.' : 'Sematan postingan dilepas.',
       );
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Gagal memperbarui postingan.';
+      setErrorMsg(msg);
+      toast.error(msg);
     }
   };
 
@@ -418,11 +602,14 @@ export function Dashboard({
     try {
       await apiDelete(`/api/posts/${encodeURIComponent(postId)}`);
       await queryClient.invalidateQueries({ queryKey: ['posts'] });
-      setStatusMsg('Postingan dihapus dari Halaman Utama.');
+      const msg = 'Postingan dihapus dari Halaman Utama.';
+      setStatusMsg(msg);
+      toast.success(msg);
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : 'Gagal menghapus postingan.',
-      );
+      const msg =
+        err instanceof Error ? err.message : 'Gagal menghapus postingan.';
+      setErrorMsg(msg);
+      toast.error(msg);
     }
   };
 
@@ -447,11 +634,14 @@ export function Dashboard({
         photoUrl: null,
       });
       await queryClient.invalidateQueries({ queryKey: ['players'] });
-      setStatusMsg(`Foto player ${player.nickname} berhasil diperbarui!`);
+      const msg = `Foto player ${player.nickname} berhasil diperbarui!`;
+      setStatusMsg(msg);
+      toast.success(msg);
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : 'Gagal memperbarui foto player.',
-      );
+      const msg =
+        err instanceof Error ? err.message : 'Gagal memperbarui foto player.';
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setUpdatingPlayerPhotoId(null);
     }
@@ -464,8 +654,11 @@ export function Dashboard({
         queryClient.invalidateQueries({ queryKey: ['teams'] }),
         queryClient.invalidateQueries({ queryKey: ['players'] }),
       ]);
+      toast.success('Tim berhasil dihapus dari pendaftaran.');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal menghapus tim.');
+      const msg = err instanceof Error ? err.message : 'Gagal menghapus tim.';
+      setErrorMsg(msg);
+      toast.error(msg);
     }
   };
 
@@ -741,13 +934,18 @@ export function Dashboard({
                         type="button"
                         disabled={driveAuth.loading}
                         onClick={() =>
-                          void signInWithGoogleDrive().catch((e) =>
-                            setErrorMsg(
-                              e instanceof Error
-                                ? e.message
-                                : 'Gagal menghubungkan Drive',
-                            ),
-                          )
+                          void signInWithGoogleDrive()
+                            .then(() =>
+                              toast.success('Google Drive berhasil terhubung!'),
+                            )
+                            .catch((e) => {
+                              const msg =
+                                e instanceof Error
+                                  ? e.message
+                                  : 'Gagal menghubungkan Drive';
+                              setErrorMsg(msg);
+                              toast.error(msg);
+                            })
                         }
                         className="px-2.5 py-1 rounded-full bg-[#EFF6FF] dark:bg-[#1D4ED8]/20 text-[#1D4ED8] dark:text-[#60A5FA] text-[10px] font-bold hover:bg-[#DBEAFE] shrink-0 cursor-pointer"
                       >
@@ -837,12 +1035,12 @@ export function Dashboard({
                     <div className="sm:col-span-5 space-y-2.5">
                       <div>
                         <p className="text-sm font-display font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
-                          {targetSeason
-                            ? `Season ${targetSeason.seasonNumber} — Turnamen Aktif`
-                            : 'Belum Ada Season Aktif'}
+                          {bentoSeason
+                            ? `${GAME_META[bentoGame].shortName} S${bentoSeason.seasonNumber} — Aktif`
+                            : 'Ringkasan Season Aktif'}
                         </p>
                         <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-                          PUBG Mobile · MLBB · Free Fire
+                          PUBG Mobile · MLBB · Free Fire (Season Terpisah)
                         </p>
                       </div>
 
@@ -904,7 +1102,8 @@ export function Dashboard({
                       <div className="space-y-1.5 text-[10px]">
                         {(['pubgm', 'ml', 'ff'] as GameSlug[]).map((slug) => {
                           const count = gameTeamCounts[slug];
-                          const maxQuota = targetSeason?.maxTeamsPerGame ?? 16;
+                          const maxQuota =
+                            activeSeasonByGame[slug]?.maxTeamsPerGame ?? 16;
                           const pct = Math.min(
                             100,
                             Math.round((count / Math.max(1, maxQuota)) * 100),
@@ -974,7 +1173,7 @@ export function Dashboard({
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
                       <h2 className="text-sm font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
-                        Klasemen Teratas — {targetSeason ? `Season ${targetSeason.seasonNumber}` : 'Live'}
+                        Klasemen Teratas — {bentoSeason ? `${GAME_META[bentoGame].shortName} S${bentoSeason.seasonNumber}` : 'Live'}
                       </h2>
                       <div className="flex items-center gap-1.5 mt-1">
                         {(['pubgm', 'ml', 'ff'] as GameSlug[]).map((slug) => (
@@ -1555,8 +1754,23 @@ export function Dashboard({
                     Buat Season Baru
                   </h2>
                   <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                    Season baru akan otomatis berstatus ACTIVE di Homepage
+                    Setiap cabang game memiliki Season ACTIVE terpisah di Homepage
                   </p>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+                    Cabang Game Turnamen
+                  </label>
+                  <select
+                    value={seasonGame}
+                    onChange={(e) => setSeasonGame(e.target.value as GameSlug)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-sm font-semibold text-[#12161F] dark:text-[#F1F5F9] outline-none cursor-pointer"
+                  >
+                    <option value="pubgm">PUBG Mobile (PUBGM)</option>
+                    <option value="ml">Mobile Legends (MLBB)</option>
+                    <option value="ff">Free Fire (FF)</option>
+                  </select>
                 </div>
 
                 <div className="space-y-1">
@@ -1643,8 +1857,8 @@ export function Dashboard({
                 <FileUploader
                   label="Upload SK Kepanitiaan (.pdf / .jpg / .png)"
                   category="sk"
-                  game="all"
-                  seasonId={`season_${seasonNumber}`}
+                  game={seasonGame}
+                  seasonId={`${seasonGame}_season_${seasonNumber}`}
                   currentFileId={skMeta?.fileId}
                   currentFileName={skMeta?.fileName}
                   currentMimeType={skMeta?.mimeType}
@@ -1664,10 +1878,10 @@ export function Dashboard({
               <div className="lg:col-span-3 bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-4">
                 <div>
                   <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
-                    Daftar Season ({seasons.length})
+                    Daftar Season per Game ({seasons.length})
                   </h2>
                   <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                    Hanya satu Season yang berstatus ACTIVE untuk tayang utama di Homepage
+                    Masing-masing cabang game (PUBGM, ML, FF) memiliki 1 Season ACTIVE secara independen
                   </p>
                 </div>
 
@@ -1677,14 +1891,22 @@ export function Dashboard({
                       Belum ada Season tersimpan. Buat Season baru pada formulir di samping.
                     </p>
                   ) : (
-                    seasons.map((s) => (
+                    seasons.map((s) => {
+                      const sGame: GameSlug = s.game ?? 'pubgm';
+                      return (
                       <div
                         key={s.id}
                         className="p-4 rounded-2xl border border-[#E2E7EF] dark:border-[#243242] bg-[#F8FAFC] dark:bg-[#1A2430] space-y-3"
                       >
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                           <div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <GameLogo game={sGame} size="xs" className="rounded" />
+                              <span
+                                className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${GAME_THEME[sGame].softBadge}`}
+                              >
+                                {GAME_META[sGame].shortName}
+                              </span>
                               <span className="text-sm font-bold text-[#12161F] dark:text-[#F1F5F9]">
                                 {s.name}
                               </span>
@@ -1738,14 +1960,14 @@ export function Dashboard({
                           <FileUploader
                             label="Lampirkan / Perbarui SK Kepanitiaan (.pdf / .jpg / .png)"
                             category="sk"
-                            game="all"
+                            game={sGame}
                             seasonId={s.id}
                             onUploaded={(meta) => void handleAttachSkToSeason(s, meta)}
                             onPreview={(id) => setPreviewFileId(id)}
                           />
                         )}
                       </div>
-                    ))
+                    );})
                   )}
                 </div>
               </div>
@@ -1762,10 +1984,12 @@ export function Dashboard({
               onStatusMessage={(msg) => {
                 setErrorMsg(null);
                 setStatusMsg(msg);
+                toast.success(msg);
               }}
               onErrorMessage={(err) => {
                 setStatusMsg(null);
                 setErrorMsg(err);
+                toast.error(err);
               }}
             />
           )}
@@ -1804,19 +2028,30 @@ export function Dashboard({
               </div>
 
               <div className="flex items-center gap-2.5 flex-wrap">
-                {isAdmin && seasons.length > 0 && (
+                {isAdmin && selectedGameSeasons.length > 0 && (
                   <select
                     aria-label="Pilih Season"
                     value={targetSeason?.id ?? ''}
                     onChange={(e) => setManageSeasonId(e.target.value)}
                     className="px-3.5 py-2.5 rounded-full bg-[#F1F4F8] dark:bg-[#1A2430] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] outline-none cursor-pointer"
                   >
-                    {seasons.map((s) => (
+                    {selectedGameSeasons.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name} ({s.status})
                       </option>
                     ))}
                   </select>
+                )}
+
+                {targetSeason && (
+                  <button
+                    type="button"
+                    onClick={() => setPosterModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#F1F4F8] dark:bg-[#1A2430] hover:bg-[#E2E7EF] dark:hover:bg-[#243242] text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <ImageIcon className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA]" />
+                    Poster Siap Post
+                  </button>
                 )}
 
                 {targetSeason && (
@@ -2251,6 +2486,19 @@ export function Dashboard({
           actorRoleLabel={actorRoleLabel}
           onClose={() => setRegModalOpen(false)}
           onPreviewDoc={(fileId) => setPreviewFileId(fileId)}
+        />
+      )}
+
+      {targetSeason && (
+        <PosterStudioModal
+          open={posterModalOpen}
+          game={selectedGame}
+          season={targetSeason}
+          siteSettings={siteSettings}
+          standings={selectedGameStandings}
+          players={players}
+          mlMatches={mlMatches}
+          onClose={() => setPosterModalOpen(false)}
         />
       )}
 

@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { GameSlug } from './types/database.ts';
 import { clearAuthSession } from './lib/api.ts';
 import { ThemeProvider } from './lib/theme.tsx';
+import { ToastProvider, useToast } from './lib/toast.tsx';
 import {
   useAuthSession,
   useNotificationsFeed,
@@ -23,6 +24,8 @@ import { PublicHome } from './pages/PublicHome.tsx';
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
+      staleTime: 25_000,
+      gcTime: 10 * 60 * 1000,
       refetchOnWindowFocus: false,
       retry: 1,
     },
@@ -34,6 +37,7 @@ function EsportPeninjauanShell() {
   const [activeGame, setActiveGame] = useState<GameSlug>('pubgm');
   const [dashboardSection, setDashboardSection] = useState<DashboardSection>('overview');
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const toast = useToast();
 
   const authSession = useAuthSession();
   const { data: seasons = [], error: seasonsError } = useSeasonsRealtime();
@@ -76,6 +80,7 @@ function EsportPeninjauanShell() {
           clearAuthSession();
           setDashboardSection('overview');
           setCurrentView('public');
+          toast.info('Berhasil keluar', 'Sesi akun Anda telah ditutup dengan aman.');
         }}
       />
 
@@ -155,9 +160,11 @@ export default function App() {
   return (
     <ErrorBoundary>
       <ThemeProvider>
-        <QueryClientProvider client={queryClient}>
-          <EsportPeninjauanShell />
-        </QueryClientProvider>
+        <ToastProvider>
+          <QueryClientProvider client={queryClient}>
+            <EsportPeninjauanShell />
+          </QueryClientProvider>
+        </ToastProvider>
       </ThemeProvider>
     </ErrorBoundary>
   );
