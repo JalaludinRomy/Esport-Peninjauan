@@ -16,7 +16,7 @@ export interface Season {
   endDate: string;
   skFileId?: string | null;
   skFileName?: string | null;
-  skMimeType?: 'image/jpeg' | 'application/pdf' | null;
+  skMimeType?: 'image/jpeg' | 'image/png' | 'application/pdf' | null;
   createdBy: string;
   createdAt?: string | null;
   updatedAt?: string | null;
@@ -64,7 +64,7 @@ export interface Team {
   playerNames: string[];
   docFileId?: string | null;
   docFileName?: string | null;
-  docMimeType?: 'image/jpeg' | 'application/pdf' | null;
+  docMimeType?: 'image/jpeg' | 'image/png' | 'application/pdf' | null;
   createdBy: string;
   createdAt?: string | null;
   updatedAt?: string | null;
@@ -214,3 +214,15 @@ export interface TeamStandingRow {
   totalPoints: number;
   avgPoints: number;
 }
+
+export interface DriveFileMetadata {
+  driveFileId: string;
+  storedFileId: string;
+  fileName: string;
+  mimeType: 'application/pdf' | 'image/jpeg' | 'image/png';
+  sizeBytes: number;
+  webViewLink: string;
+  previewUrl: string;
+  source: 'google_drive' | 'supabase_storage';
+}
+

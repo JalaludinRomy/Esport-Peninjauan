@@ -32,7 +32,7 @@ export function TeamAvatar({
         alt={`Logo tim ${name}`}
         referrerPolicy="no-referrer"
         onError={() => setImgError(true)}
-        className={`${SIZE_CLASSES[size]} object-cover bg-[#F3F5F8] border border-[#E2E7EF] shrink-0`}
+        className={`${SIZE_CLASSES[size]} object-cover bg-[#F3F5F8] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#334155] shrink-0`}
       />
     );
   }
@@ -44,7 +44,7 @@ export function TeamAvatar({
       className={`${SIZE_CLASSES[size]} ${
         isSlate
           ? 'bg-[#12161F] text-[#F2A900] border border-[#F2A900]/40'
-          : 'bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]'
+          : 'bg-[#EFF6FF] dark:bg-[#1D4ED8]/20 text-[#1D4ED8] dark:text-[#93C5FD] border border-[#BFDBFE] dark:border-[#3B82F6]/30'
       } font-display font-bold flex items-center justify-center shrink-0 select-none`}
       title={name}
     >

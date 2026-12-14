@@ -37,29 +37,29 @@ export function RightActivitySidebar({
 }: RightActivitySidebarProps) {
   return (
     <aside className="flex flex-col gap-5">
-      {/* Live Match Feed */}
-      <div className="bg-white rounded-3xl p-6 border border-[#E2E7EF] flex flex-col gap-4">
+      {/* Live Match Feed (Locked height) */}
+      <div className="bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] flex flex-col gap-4">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-display font-bold text-[#12161F]">
+            <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
               Live Match Feed
             </h2>
-            <p className="text-xs text-[#64748B]">
+            <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
               Riwayat pembaruan skor panitia
             </p>
           </div>
-          <span className="text-xs font-mono-tabular font-semibold text-[#64748B]">
+          <span className="text-xs font-mono-tabular font-semibold text-[#64748B] dark:text-[#94A3B8]">
             {feedItems.length} entri
           </span>
         </div>
 
-        <div className="divide-y divide-[#F1F5F9]">
+        <div className="max-h-[300px] overflow-y-auto divide-y divide-[#F1F5F9] dark:divide-[#1E293B] pr-1">
           {feedItems.length === 0 ? (
-            <div className="py-8 text-center text-xs text-[#64748B]">
+            <div className="py-8 text-center text-xs text-[#64748B] dark:text-[#94A3B8]">
               Belum ada aktivitas pertandingan untuk Season ini.
             </div>
           ) : (
-            feedItems.slice(0, 5).map((item) => (
+            feedItems.slice(0, 10).map((item) => (
               <div
                 key={item.id}
                 className="py-3.5 first:pt-1 last:pb-1 flex items-start justify-between gap-3"
@@ -71,16 +71,22 @@ export function RightActivitySidebar({
                     size="sm"
                   />
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-[#12161F] leading-snug line-clamp-2">
+                    <p
+                      title={item.title}
+                      className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] leading-snug line-clamp-2"
+                    >
                       {item.title}
                     </p>
-                    <p className="text-[11px] text-[#64748B] mt-0.5 truncate">
+                    <p
+                      title={item.subtitle}
+                      className="text-[11px] text-[#64748B] dark:text-[#94A3B8] mt-0.5 truncate"
+                    >
                       {item.subtitle}
                     </p>
-                    <div className="flex items-center gap-1.5 text-[11px] text-[#64748B] mt-1">
-                      <span>{item.actorRoleLabel}</span>
+                    <div className="flex items-center gap-1.5 text-[11px] text-[#64748B] dark:text-[#94A3B8] mt-1">
+                      <span className="truncate">{item.actorRoleLabel}</span>
                       <span aria-hidden="true">·</span>
-                      <span className="font-mono-tabular">
+                      <span className="font-mono-tabular shrink-0">
                         {formatRelativeTime(item)}
                       </span>
                     </div>
@@ -117,10 +123,10 @@ export function RightActivitySidebar({
               {totalTeams} Tim
             </p>
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-[11px] text-white/70">Pemimpin Klasemen</p>
             <p className="text-sm font-bold truncate mt-1">{leaderName}</p>
-            <p className="text-[11px] font-mono-tabular text-[#FACC15]">
+            <p className="text-[11px] font-mono-tabular text-[#FACC15] truncate">
               {leaderPointsLabel}
             </p>
           </div>

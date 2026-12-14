@@ -3,18 +3,27 @@ import {
   Bell,
   CheckCheck,
   ChevronDown,
+  Cloud,
   KeyRound,
   LayoutDashboard,
   LogIn,
   LogOut,
   Megaphone,
+  Moon,
   ShieldCheck,
+  Sun,
   Trophy,
 } from 'lucide-react';
 import type { CommitteeRole, GameSlug } from '../../types/database.ts';
 import type { AuthUserProfile } from '../../lib/api.ts';
 import { GAME_META, GAME_THEME } from '../../lib/assets.ts';
 import { parseTimestampMillis } from '../../lib/date.ts';
+import {
+  signInWithGoogleDrive,
+  signOutGoogleDrive,
+  useGoogleDriveAuth,
+} from '../../lib/googleDrive.ts';
+import { useTheme } from '../../lib/theme.tsx';
 import type { NotificationItem } from '../../lib/tournamentHooks.ts';
 import { GameLogo, WebBrandLogo } from '../shared/GameLogo.tsx';
 import { UserAvatar } from '../shared/UserAvatar.tsx';
@@ -89,6 +98,8 @@ export function NavbarPill({
   onOpenProfileModal,
   onLogout,
 }: NavbarPillProps) {
+  const { isDark, toggleTheme } = useTheme();
+  const driveAuth = useGoogleDriveAuth();
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [lastSeenMs, setLastSeenMs] = useState<number>(() => readLastSeenMs());
@@ -148,7 +159,7 @@ export function NavbarPill({
   };
 
   return (
-    <header className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 pt-5 pb-3 flex items-center justify-between gap-3 sm:gap-6">
+    <header className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 pt-5 pb-3 flex items-center justify-between gap-3 sm:gap-5">
       {/* Zone 1: Brand logo & single-line wordmark */}
       <button
         type="button"
@@ -156,7 +167,7 @@ export function NavbarPill({
         className="flex items-center gap-2.5 text-left cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-xl"
       >
         <WebBrandLogo size="lg" />
-        <span className="text-base sm:text-lg font-display font-extrabold tracking-tight text-[#12161F] whitespace-nowrap">
+        <span className="text-base sm:text-lg font-display font-extrabold tracking-tight text-[#12161F] dark:text-[#F1F5F9] whitespace-nowrap">
           {siteName}
         </span>
       </button>
@@ -164,7 +175,7 @@ export function NavbarPill({
       {/* Zone 2: Floating Pill Navigation Tabs with per-game esports colors */}
       <nav
         aria-label="Navigasi Cabang Game"
-        className="hidden md:flex items-center gap-1.5 p-1.5 bg-white rounded-full border border-[#E2E7EF]"
+        className="hidden md:flex items-center gap-1.5 p-1.5 bg-white dark:bg-[#131C26] rounded-full border border-[#E2E7EF] dark:border-[#243242]"
       >
         {GAME_TABS.map((tab) => {
           const isActive = currentView === 'public' && activeGame === tab.id;
@@ -179,7 +190,7 @@ export function NavbarPill({
               className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
                 isActive
                   ? GAME_THEME[tab.id].activePill
-                  : 'bg-[#F3F5F8] text-[#64748B] hover:text-[#12161F] hover:bg-[#E7ECF3] border border-transparent'
+                  : 'bg-[#F3F5F8] dark:bg-[#1A2430] text-[#64748B] dark:text-[#94A3B8] hover:text-[#12161F] dark:hover:text-[#F1F5F9] hover:bg-[#E7ECF3] dark:hover:bg-[#243242] border border-transparent'
               }`}
             >
               <GameLogo game={tab.id} size="xs" className="rounded-md" />
@@ -189,22 +200,33 @@ export function NavbarPill({
         })}
       </nav>
 
-      {/* Zone 3: Top-Right Notification Bell + Logged-in User Photo & Profile Menu */}
+      {/* Zone 3: Theme Toggle + Notification Bell + Google Drive + User Profile Menu */}
       <div
         ref={rightClusterRef}
         className="relative flex items-center gap-2 shrink-0"
       >
+        {/* Light / Dark Mode Toggle */}
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-label={isDark ? 'Aktifkan Light Mode' : 'Aktifkan Dark Mode'}
+          title={isDark ? 'Beralih ke Light Mode' : 'Beralih ke Dark Mode'}
+          className="w-10 h-10 rounded-full bg-white dark:bg-[#131C26] hover:bg-[#F8FAFC] dark:hover:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] text-[#12161F] dark:text-[#FBBF24] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+        >
+          {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4 text-[#475569]" />}
+        </button>
+
         {/* Notification Bell */}
         <button
           type="button"
           onClick={handleToggleNotif}
           aria-label="Notifikasi turnamen"
           aria-expanded={notifOpen}
-          className="relative w-10 h-10 rounded-full bg-white hover:bg-[#F8FAFC] border border-[#E2E7EF] text-[#12161F] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+          className="relative w-10 h-10 rounded-full bg-white dark:bg-[#131C26] hover:bg-[#F8FAFC] dark:hover:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] text-[#12161F] dark:text-[#F1F5F9] flex items-center justify-center transition-colors cursor-pointer shrink-0"
         >
-          <Bell className="w-4 h-4 text-[#12161F]" />
+          <Bell className="w-4 h-4" />
           {unreadCount > 0 && (
-            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#EA580C] text-white text-[10px] font-bold font-mono-tabular flex items-center justify-center ring-2 ring-[#F3F5F8]">
+            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#EA580C] text-white text-[10px] font-bold font-mono-tabular flex items-center justify-center ring-2 ring-[#F3F5F8] dark:ring-[#0B1117]">
               {unreadCount > 9 ? '9+' : unreadCount}
             </span>
           )}
@@ -212,13 +234,13 @@ export function NavbarPill({
 
         {/* Notifications Dropdown */}
         {notifOpen && (
-          <div className="absolute right-0 top-12 w-80 sm:w-96 bg-white rounded-3xl border border-[#E2E7EF] shadow-xl z-40 overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-[#EEF2F6] flex items-center justify-between gap-2">
+          <div className="absolute right-0 top-12 w-80 sm:w-96 bg-white dark:bg-[#131C26] rounded-3xl border border-[#E2E7EF] dark:border-[#243242] shadow-xl z-40 overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-[#EEF2F6] dark:border-[#243242] flex items-center justify-between gap-2">
               <div>
-                <p className="text-xs font-display font-bold text-[#12161F]">
+                <p className="text-xs font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
                   Notifikasi Turnamen
                 </p>
-                <p className="text-[11px] text-[#64748B]">
+                <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
                   Pengumuman terbaru & pembaruan match resmi
                 </p>
               </div>
@@ -226,7 +248,7 @@ export function NavbarPill({
                 <button
                   type="button"
                   onClick={markNotificationsRead}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4ED8] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4ED8] dark:text-[#60A5FA] hover:underline cursor-pointer"
                 >
                   <CheckCheck className="w-3.5 h-3.5" />
                   Tandai dibaca
@@ -234,9 +256,9 @@ export function NavbarPill({
               )}
             </div>
 
-            <div className="max-h-80 overflow-y-auto divide-y divide-[#F1F5F9]">
+            <div className="max-h-80 overflow-y-auto divide-y divide-[#F1F5F9] dark:divide-[#1E293B]">
               {notifications.length === 0 ? (
-                <div className="py-8 px-4 text-center text-xs text-[#64748B]">
+                <div className="py-8 px-4 text-center text-xs text-[#64748B] dark:text-[#94A3B8]">
                   Belum ada notifikasi pengumuman atau hasil pertandingan.
                 </div>
               ) : (
@@ -251,13 +273,13 @@ export function NavbarPill({
                       onNavigate('public');
                       setNotifOpen(false);
                     }}
-                    className="w-full text-left px-4 py-3 hover:bg-[#F8FAFC] transition-colors flex items-start gap-3 cursor-pointer"
+                    className="w-full text-left px-4 py-3 hover:bg-[#F8FAFC] dark:hover:bg-[#1A2430] transition-colors flex items-start gap-3 cursor-pointer"
                   >
                     <div
                       className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
                         item.kind === 'post'
-                          ? 'bg-[#FFEDD5] text-[#EA580C]'
-                          : 'bg-[#DBEAFE] text-[#1D4ED8]'
+                          ? 'bg-[#FFEDD5] dark:bg-[#EA580C]/20 text-[#EA580C] dark:text-[#FB923C]'
+                          : 'bg-[#DBEAFE] dark:bg-[#1D4ED8]/20 text-[#1D4ED8] dark:text-[#60A5FA]'
                       }`}
                     >
                       {item.kind === 'post' ? (
@@ -268,7 +290,7 @@ export function NavbarPill({
                     </div>
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-bold text-[#1D4ED8] uppercase tracking-wide">
+                        <span className="text-[10px] font-bold text-[#1D4ED8] dark:text-[#60A5FA] uppercase tracking-wide">
                           {item.game === 'all'
                             ? 'Semua Divisi'
                             : GAME_META[item.game].shortName}
@@ -277,11 +299,11 @@ export function NavbarPill({
                           {formatRelativeTime(item.createdAt)}
                         </span>
                       </div>
-                      <p className="text-xs font-bold text-[#12161F] line-clamp-1">
+                      <p className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] line-clamp-1">
                         {item.title}
                       </p>
                       {item.subtitle && (
-                        <p className="text-[11px] text-[#64748B] line-clamp-1">
+                        <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] line-clamp-1">
                           {item.subtitle}
                         </p>
                       )}
@@ -324,7 +346,7 @@ export function NavbarPill({
               }}
               aria-expanded={profileOpen}
               aria-label="Menu akun pengguna"
-              className="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-white hover:bg-[#F8FAFC] border border-[#E2E7EF] transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-white dark:bg-[#131C26] hover:bg-[#F8FAFC] dark:hover:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] transition-colors cursor-pointer shrink-0"
             >
               <UserAvatar
                 name={user.displayName}
@@ -332,15 +354,15 @@ export function NavbarPill({
                 avatarFileId={user.avatarFileId}
                 size="sm"
               />
-              <span className="text-xs font-bold text-[#12161F] max-w-[96px] sm:max-w-[140px] truncate">
+              <span className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] max-w-[96px] sm:max-w-[140px] truncate">
                 {user.displayName}
               </span>
-              <ChevronDown className="w-3.5 h-3.5 text-[#64748B] shrink-0" />
+              <ChevronDown className="w-3.5 h-3.5 text-[#64748B] dark:text-[#94A3B8] shrink-0" />
             </button>
 
             {profileOpen && (
-              <div className="absolute right-0 top-12 w-72 bg-white rounded-3xl border border-[#E2E7EF] shadow-xl z-40 overflow-hidden">
-                <div className="p-4 bg-[#F8FAFC] border-b border-[#EEF2F6] flex items-center gap-3">
+              <div className="absolute right-0 top-12 w-76 bg-white dark:bg-[#131C26] rounded-3xl border border-[#E2E7EF] dark:border-[#243242] shadow-xl z-40 overflow-hidden">
+                <div className="p-4 bg-[#F8FAFC] dark:bg-[#1A2430] border-b border-[#EEF2F6] dark:border-[#243242] flex items-center gap-3">
                   <UserAvatar
                     name={user.displayName}
                     avatarUrl={user.avatarUrl}
@@ -348,21 +370,57 @@ export function NavbarPill({
                     size="md"
                   />
                   <div className="min-w-0">
-                    <p className="text-xs font-display font-bold text-[#12161F] truncate">
+                    <p className="text-xs font-display font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
                       {user.displayName}
                     </p>
-                    <p className="text-[11px] text-[#64748B] font-mono-tabular truncate">
+                    <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] font-mono-tabular truncate">
                       @{user.username}
                     </p>
-                    <p className="text-[10px] font-semibold text-[#1D4ED8] truncate">
+                    <p className="text-[10px] font-semibold text-[#1D4ED8] dark:text-[#60A5FA] truncate">
                       {ROLE_LABELS[user.role]}
                     </p>
                   </div>
                 </div>
 
-                <div className="px-4 py-2 border-b border-[#F1F5F9] text-[11px] text-[#64748B] truncate">
-                  Email: <span className="text-[#12161F] font-medium">{user.email}</span>
+                <div className="px-4 py-2 border-b border-[#F1F5F9] dark:border-[#243242] text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate">
+                  Email: <span className="text-[#12161F] dark:text-[#F1F5F9] font-medium">{user.email}</span>
                 </div>
+
+                {/* Google Drive OAuth status inside profile menu */}
+                {driveAuth.configured && (
+                  <div className="px-4 py-2.5 border-b border-[#F1F5F9] dark:border-[#243242] flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Cloud className={`w-4 h-4 shrink-0 ${driveAuth.connected ? 'text-emerald-600 dark:text-emerald-400' : 'text-[#64748B]'}`} />
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
+                          {driveAuth.connected ? 'Google Drive Aktif' : 'Google Drive'}
+                        </p>
+                        <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8] truncate">
+                          {driveAuth.connected
+                            ? driveAuth.userEmail ?? 'Terhubung'
+                            : 'Belum terhubung'}
+                        </p>
+                      </div>
+                    </div>
+                    {driveAuth.connected ? (
+                      <button
+                        type="button"
+                        onClick={() => void signOutGoogleDrive()}
+                        className="px-2.5 py-1 rounded-full bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-300 text-[10px] font-bold cursor-pointer"
+                      >
+                        Putuskan
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => void signInWithGoogleDrive().catch(() => {})}
+                        className="px-2.5 py-1 rounded-full bg-[#EFF6FF] dark:bg-[#1D4ED8]/20 text-[#1D4ED8] dark:text-[#60A5FA] text-[10px] font-bold cursor-pointer"
+                      >
+                        Hubungkan
+                      </button>
+                    )}
+                  </div>
+                )}
 
                 <div className="p-2 space-y-1">
                   <button
@@ -373,9 +431,9 @@ export function NavbarPill({
                       );
                       setProfileOpen(false);
                     }}
-                    className="w-full px-3 py-2 rounded-xl hover:bg-[#F3F5F8] text-left text-xs font-semibold text-[#12161F] flex items-center gap-2.5 cursor-pointer"
+                    className="w-full px-3 py-2 rounded-xl hover:bg-[#F3F5F8] dark:hover:bg-[#1A2430] text-left text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] flex items-center gap-2.5 cursor-pointer"
                   >
-                    <LayoutDashboard className="w-4 h-4 text-[#1D4ED8]" />
+                    <LayoutDashboard className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA]" />
                     <span>
                       {currentView === 'dashboard'
                         ? 'Lihat Klasemen Publik'
@@ -389,7 +447,7 @@ export function NavbarPill({
                       setProfileOpen(false);
                       onOpenProfileModal();
                     }}
-                    className="w-full px-3 py-2 rounded-xl hover:bg-[#EFF6FF] text-left text-xs font-semibold text-[#12161F] flex items-center gap-2.5 cursor-pointer"
+                    className="w-full px-3 py-2 rounded-xl hover:bg-[#EFF6FF] dark:hover:bg-[#1A2430] text-left text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] flex items-center gap-2.5 cursor-pointer"
                   >
                     <KeyRound className="w-4 h-4 text-[#EA580C]" />
                     <span>Foto Profil, Reset Email & Password</span>
@@ -401,7 +459,7 @@ export function NavbarPill({
                       setProfileOpen(false);
                       onLogout();
                     }}
-                    className="w-full px-3 py-2 rounded-xl hover:bg-red-50 text-left text-xs font-semibold text-red-600 flex items-center gap-2.5 cursor-pointer"
+                    className="w-full px-3 py-2 rounded-xl hover:bg-red-50 dark:hover:bg-red-500/15 text-left text-xs font-semibold text-red-600 dark:text-red-400 flex items-center gap-2.5 cursor-pointer"
                   >
                     <LogOut className="w-4 h-4" />
                     <span>Keluar Akun</span>
@@ -414,7 +472,7 @@ export function NavbarPill({
           <button
             type="button"
             onClick={() => onNavigate('login')}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#12161F] hover:bg-[#1E293B] text-white text-xs font-semibold border border-[#F2A900]/40 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#12161F] dark:bg-[#1A2430] hover:bg-[#1E293B] text-white text-xs font-semibold border border-[#F2A900]/40 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <LogIn className="w-3.5 h-3.5 text-[#F2A900]" />
             <span>Login Panitia</span>

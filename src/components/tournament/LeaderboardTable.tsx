@@ -29,65 +29,68 @@ export function LeaderboardTable({
   const topMvps = [...players]
     .filter((p) => p.game === game)
     .sort((a, b) => b.totalKills - a.totalKills)
-    .slice(0, 6);
+    .slice(0, 10);
 
   const isPubgm = game === 'pubgm';
   const rank1Badge = isPubgm
     ? 'bg-[#181A1F] text-[#F2A900] border border-[#F2A900]/40'
     : 'bg-[#EA580C] text-white';
   const top3Badge = isPubgm
-    ? 'bg-[#FEF3C7] text-[#92400E]'
-    : 'bg-[#FFEDD5] text-[#9A3412]';
-  const accentText = isPubgm ? 'text-[#B45309]' : 'text-[#EA580C]';
+    ? 'bg-[#FEF3C7] dark:bg-[#F2A900]/20 text-[#92400E] dark:text-[#FCD34D]'
+    : 'bg-[#FFEDD5] dark:bg-[#EA580C]/20 text-[#9A3412] dark:text-[#FDBA74]';
+  const accentText = isPubgm
+    ? 'text-[#B45309] dark:text-[#FBBF24]'
+    : 'text-[#EA580C] dark:text-[#FB923C]';
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
-      {/* Main Team Standings Table */}
-      <div className="xl:col-span-2 bg-white rounded-3xl p-6 border border-[#E2E7EF] space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+    <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 items-stretch">
+      {/* Main Team Standings Table (Locked Dimensions for Bento Grid Stability) */}
+      <div className="xl:col-span-2 bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] flex flex-col gap-4 min-w-0">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
             <GameLogo game={game} size="lg" />
-            <div>
-              <h2 className="text-base font-display font-bold text-[#12161F]">
+            <div className="min-w-0">
+              <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
                 Klasemen Tim Real-Time
               </h2>
-              <p className="text-xs text-[#64748B]">
+              <p className="text-xs text-[#64748B] dark:text-[#94A3B8] truncate">
                 Total Poin = Placement Point + Kill Tim ({winLabel} tie-breaker)
               </p>
             </div>
           </div>
 
-          <div className="relative w-full sm:w-56">
-            <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <div className="relative w-full sm:w-56 shrink-0">
+            <Search className="w-3.5 h-3.5 text-[#64748B] dark:text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Cari nama tim..."
-              className="w-full pl-9 pr-3.5 py-2 rounded-full bg-[#F1F4F8] border border-transparent focus:border-[#1D4ED8] focus:bg-white text-xs text-[#12161F] outline-none transition-colors"
+              className="w-full pl-9 pr-3.5 py-2 rounded-full bg-[#F1F4F8] dark:bg-[#1A2430] border border-transparent focus:border-[#1D4ED8] focus:bg-white dark:focus:bg-[#131C26] text-xs text-[#12161F] dark:text-[#F1F5F9] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] outline-none transition-colors"
             />
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-[#E2E7EF] text-[11px] font-semibold text-[#64748B]">
-                <th className="py-2.5 pr-3">Rank</th>
-                <th className="py-2.5 px-3">Tim</th>
-                <th className="py-2.5 px-3 text-right">Match</th>
-                <th className="py-2.5 px-3 text-right">{winLabel}</th>
-                <th className="py-2.5 px-3 text-right">Place Pts</th>
-                <th className="py-2.5 px-3 text-right">Kill Pts</th>
-                <th className="py-2.5 pl-3 text-right">Total Pts</th>
+        {/* Fixed-height, table-fixed container with sticky header */}
+        <div className="h-[420px] max-h-[420px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#E2E7EF] dark:border-[#243242]">
+          <table className="w-full min-w-[660px] table-fixed text-left border-collapse">
+            <thead className="sticky top-0 z-10 bg-[#F8FAFC] dark:bg-[#1A2430] border-b border-[#E2E7EF] dark:border-[#243242]">
+              <tr className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                <th className="w-14 py-3 pl-4 pr-2">Rank</th>
+                <th className="w-[230px] py-3 px-3">Tim</th>
+                <th className="w-16 py-3 px-2 text-right">Match</th>
+                <th className="w-20 py-3 px-2 text-right">{winLabel}</th>
+                <th className="w-20 py-3 px-2 text-right">Place Pts</th>
+                <th className="w-20 py-3 px-2 text-right">Kill Pts</th>
+                <th className="w-24 py-3 pl-2 pr-4 text-right">Total Pts</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F1F5F9] text-xs">
+            <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#1E293B] text-xs">
               {filteredStandings.length === 0 ? (
                 <tr>
                   <td
                     colSpan={7}
-                    className="py-10 text-center text-[#64748B]"
+                    className="py-14 text-center text-[#64748B] dark:text-[#94A3B8]"
                   >
                     Belum ada hasil pertandingan yang tercatat.
                   </td>
@@ -98,52 +101,60 @@ export function LeaderboardTable({
                   return (
                     <tr
                       key={row.teamId}
-                      className="hover:bg-[#F8FAFC] transition-colors"
+                      className="hover:bg-[#F8FAFC] dark:hover:bg-[#1A2430]/70 transition-colors"
                     >
-                      <td className="py-3 pr-3 font-mono-tabular font-bold">
+                      <td className="py-3 pl-4 pr-2 font-mono-tabular font-bold">
                         <span
                           className={`inline-flex items-center justify-center w-6 h-6 rounded-lg text-[11px] ${
                             row.rank === 1
                               ? rank1Badge
                               : isTop3
                                 ? top3Badge
-                                : 'bg-[#F1F4F8] text-[#64748B]'
+                                : 'bg-[#F1F4F8] dark:bg-[#1A2430] text-[#64748B] dark:text-[#94A3B8]'
                           }`}
                         >
                           {row.rank}
                         </span>
                       </td>
                       <td className="py-3 px-3">
-                        <div className="flex items-center gap-2.5">
+                        <div className="flex items-center gap-2.5 min-w-0">
                           <TeamAvatar
                             name={row.teamName}
                             shortTag={row.shortTag}
                             crestUrl={row.crestUrl}
                             size="sm"
                           />
-                          <div className="min-w-0">
-                            <p className="font-bold text-[#12161F] truncate">
+                          <div className="min-w-0 flex-1">
+                            <p
+                              title={row.teamName}
+                              className="font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                            >
                               {row.teamName}
                             </p>
-                            <p className="text-[11px] text-[#64748B] font-mono-tabular">
+                            <p
+                              title={row.shortTag}
+                              className="text-[11px] text-[#64748B] dark:text-[#94A3B8] font-mono-tabular truncate"
+                            >
                               {row.shortTag}
                             </p>
                           </div>
                         </div>
                       </td>
-                      <td className="py-3 px-3 text-right font-mono-tabular text-[#64748B]">
+                      <td className="py-3 px-2 text-right font-mono-tabular text-[#64748B] dark:text-[#94A3B8]">
                         {row.matchesPlayed}
                       </td>
-                      <td className={`py-3 px-3 text-right font-mono-tabular font-semibold ${accentText}`}>
+                      <td
+                        className={`py-3 px-2 text-right font-mono-tabular font-semibold ${accentText}`}
+                      >
                         {row.winsCount}
                       </td>
-                      <td className="py-3 px-3 text-right font-mono-tabular text-[#12161F]">
+                      <td className="py-3 px-2 text-right font-mono-tabular text-[#12161F] dark:text-[#E2E8F0]">
                         {row.placementPoints}
                       </td>
-                      <td className="py-3 px-3 text-right font-mono-tabular text-[#1D4ED8] font-semibold">
+                      <td className="py-3 px-2 text-right font-mono-tabular text-[#1D4ED8] dark:text-[#60A5FA] font-semibold">
                         {row.killPoints}
                       </td>
-                      <td className="py-3 pl-3 text-right font-mono-tabular font-extrabold text-sm text-[#12161F]">
+                      <td className="py-3 pl-2 pr-4 text-right font-mono-tabular font-extrabold text-sm text-[#12161F] dark:text-[#F1F5F9]">
                         {row.totalPoints}
                       </td>
                     </tr>
@@ -155,25 +166,27 @@ export function LeaderboardTable({
         </div>
       </div>
 
-      {/* Top MVP / Kill Individu Card */}
-      <div className="bg-white rounded-3xl p-6 border border-[#E2E7EF] space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h2 className="text-base font-display font-bold text-[#12161F]">
+      {/* Top MVP / Kill Individu Card (Locked Height) */}
+      <div className="bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] flex flex-col gap-4 min-w-0">
+        <div className="flex items-center justify-between gap-2 shrink-0">
+          <div className="min-w-0">
+            <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
               Top MVP Individu
             </h2>
-            <p className="text-xs text-[#64748B]">
+            <p className="text-xs text-[#64748B] dark:text-[#94A3B8] truncate">
               Eliminasi terbanyak Season ini
             </p>
           </div>
-          <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${top3Badge}`}>
+          <div
+            className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${top3Badge}`}
+          >
             <Award className="w-4 h-4" />
           </div>
         </div>
 
-        <div className="divide-y divide-[#F1F5F9]">
+        <div className="h-[420px] max-h-[420px] overflow-y-auto divide-y divide-[#F1F5F9] dark:divide-[#1E293B] pr-1">
           {topMvps.length === 0 ? (
-            <div className="py-10 text-center text-xs text-[#64748B]">
+            <div className="py-14 text-center text-xs text-[#64748B] dark:text-[#94A3B8]">
               Belum ada data kill pemain individu.
             </div>
           ) : (
@@ -182,12 +195,12 @@ export function LeaderboardTable({
                 key={player.id}
                 className="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3"
               >
-                <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
                   <span
                     className={`w-6 h-6 rounded-lg font-mono-tabular text-[11px] font-bold flex items-center justify-center shrink-0 ${
                       index === 0
                         ? rank1Badge
-                        : 'bg-[#F1F4F8] text-[#64748B]'
+                        : 'bg-[#F1F4F8] dark:bg-[#1A2430] text-[#64748B] dark:text-[#94A3B8]'
                     }`}
                   >
                     {index + 1}
@@ -198,17 +211,25 @@ export function LeaderboardTable({
                     photoFileId={player.photoFileId}
                     size="sm"
                   />
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-[#12161F] truncate">
+                  <div className="min-w-0 flex-1">
+                    <p
+                      title={player.nickname}
+                      className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                    >
                       {player.nickname}
                     </p>
-                    <p className="text-[11px] text-[#64748B] truncate">
+                    <p
+                      title={`${player.teamName} · ${player.roleInTeam}`}
+                      className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate"
+                    >
                       {player.teamName} · {player.roleInTeam}
                     </p>
                   </div>
                 </div>
 
-                <div className={`flex items-center gap-1.5 font-mono-tabular text-xs font-bold shrink-0 ${accentText}`}>
+                <div
+                  className={`flex items-center gap-1.5 font-mono-tabular text-xs font-bold shrink-0 ${accentText}`}
+                >
                   <Crosshair className="w-3.5 h-3.5" />
                   <span>{player.totalKills}</span>
                 </div>

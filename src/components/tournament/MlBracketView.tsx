@@ -40,15 +40,15 @@ export function MlBracketView({ matches, teams }: MlBracketViewProps) {
   );
 
   return (
-    <div className="bg-white rounded-3xl p-6 border border-[#E2E7EF] space-y-5">
+    <div className="bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <GameLogo game="ml" size="lg" />
           <div>
-            <h2 className="text-base font-display font-bold text-[#12161F]">
+            <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
               Sket & Bagan Turnamen Mobile Legends
             </h2>
-            <p className="text-xs text-[#64748B]">
+            <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
               Progres pertandingan real-time dengan kelolosan otomatis ke babak berikutnya
             </p>
           </div>
@@ -63,7 +63,7 @@ export function MlBracketView({ matches, teams }: MlBracketViewProps) {
       </div>
 
       {rounds.length === 0 ? (
-        <div className="py-12 text-center text-xs text-[#64748B] bg-[#F8FAFC] rounded-2xl border border-dashed border-[#CBD5E1]">
+        <div className="py-12 text-center text-xs text-[#64748B] dark:text-[#94A3B8] bg-[#F8FAFC] dark:bg-[#1A2430] rounded-2xl border border-dashed border-[#CBD5E1] dark:border-[#334155]">
           Sket pertandingan Mobile Legends belum disusun oleh Panitia ML.
         </div>
       ) : (
@@ -75,10 +75,10 @@ export function MlBracketView({ matches, teams }: MlBracketViewProps) {
                 className="w-72 flex flex-col gap-4 shrink-0"
               >
                 <div className="flex items-center justify-between px-1">
-                  <span className="text-xs font-display font-bold text-[#1D4ED8]">
+                  <span className="text-xs font-display font-bold text-[#1D4ED8] dark:text-[#60A5FA]">
                     {round.stageTitle}
                   </span>
-                  <span className="text-[11px] font-mono-tabular text-[#64748B]">
+                  <span className="text-[11px] font-mono-tabular text-[#64748B] dark:text-[#94A3B8]">
                     {round.matches.length} Match
                   </span>
                 </div>
@@ -99,22 +99,21 @@ export function MlBracketView({ matches, teams }: MlBracketViewProps) {
                     return (
                       <div
                         key={match.id}
-                        className="rounded-2xl border border-[#E2E7EF] bg-[#F8FAFC] p-3.5 space-y-2.5"
+                        className="rounded-2xl border border-[#E2E7EF] dark:border-[#243242] bg-[#F8FAFC] dark:bg-[#1A2430] p-3.5 space-y-2.5"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-bold text-[#12161F] truncate">
+                          <span className="text-[11px] font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
                             {match.matchLabel} · BO{match.bestOf}
                           </span>
                           <StatusBadge status={match.status} />
                         </div>
 
                         <div className="space-y-1.5">
-                          {/* Team A */}
                           <div
                             className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${
                               aWon
-                                ? 'bg-[#DBEAFE] border-[#93C5FD]'
-                                : 'bg-white border-[#E2E7EF]'
+                                ? 'bg-[#DBEAFE] dark:bg-[#1D4ED8]/25 border-[#93C5FD] dark:border-[#3B82F6]/50'
+                                : 'bg-white dark:bg-[#131C26] border-[#E2E7EF] dark:border-[#243242]'
                             }`}
                           >
                             <div className="flex items-center gap-2 min-w-0">
@@ -125,26 +124,26 @@ export function MlBracketView({ matches, teams }: MlBracketViewProps) {
                                 size="sm"
                               />
                               <span
+                                title={match.teamAName}
                                 className={`text-xs truncate ${
                                   aWon
-                                    ? 'font-bold text-[#1E3A8A]'
-                                    : 'font-semibold text-[#12161F]'
+                                    ? 'font-bold text-[#1E3A8A] dark:text-[#93C5FD]'
+                                    : 'font-semibold text-[#12161F] dark:text-[#F1F5F9]'
                                 }`}
                               >
                                 {match.teamAName}
                               </span>
                             </div>
-                            <span className="font-mono-tabular text-sm font-extrabold text-[#12161F] shrink-0">
+                            <span className="font-mono-tabular text-sm font-extrabold text-[#12161F] dark:text-[#F1F5F9] shrink-0">
                               {match.scoreA}
                             </span>
                           </div>
 
-                          {/* Team B */}
                           <div
                             className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${
                               bWon
-                                ? 'bg-[#DBEAFE] border-[#93C5FD]'
-                                : 'bg-white border-[#E2E7EF]'
+                                ? 'bg-[#DBEAFE] dark:bg-[#1D4ED8]/25 border-[#93C5FD] dark:border-[#3B82F6]/50'
+                                : 'bg-white dark:bg-[#131C26] border-[#E2E7EF] dark:border-[#243242]'
                             }`}
                           >
                             <div className="flex items-center gap-2 min-w-0">
@@ -155,28 +154,29 @@ export function MlBracketView({ matches, teams }: MlBracketViewProps) {
                                 size="sm"
                               />
                               <span
+                                title={match.teamBName}
                                 className={`text-xs truncate ${
                                   bWon
-                                    ? 'font-bold text-[#1E3A8A]'
-                                    : 'font-semibold text-[#12161F]'
+                                    ? 'font-bold text-[#1E3A8A] dark:text-[#93C5FD]'
+                                    : 'font-semibold text-[#12161F] dark:text-[#F1F5F9]'
                                 }`}
                               >
                                 {match.teamBName}
                               </span>
                             </div>
-                            <span className="font-mono-tabular text-sm font-extrabold text-[#12161F] shrink-0">
+                            <span className="font-mono-tabular text-sm font-extrabold text-[#12161F] dark:text-[#F1F5F9] shrink-0">
                               {match.scoreB}
                             </span>
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 text-[11px] text-[#64748B] pt-0.5">
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-[#64748B] dark:text-[#94A3B8] pt-0.5">
                           <span className="inline-flex items-center gap-1 truncate">
                             <Calendar className="w-3 h-3 shrink-0" />
                             <span className="truncate">{match.scheduleTime}</span>
                           </span>
                           {match.mvpPlayerName && (
-                            <span className="font-semibold text-[#B45309] truncate">
+                            <span className="font-semibold text-[#B45309] dark:text-[#FBBF24] truncate">
                               MVP: {match.mvpPlayerName}
                             </span>
                           )}

@@ -1,61 +1,48 @@
 import type { DocumentMimeType, GameSlug, StoredDocumentMeta } from '../types/database.ts';
 import { apiGet, apiPost } from './api.ts';
+import {
+  fetchGoogleDrivePreview,
+  getGoogleDriveThumbnailUrl,
+  getGoogleDriveWebViewUrl,
+  hasActiveGoogleDriveToken,
+  isGoogleDriveFileId,
+  uploadFileToGoogleDrive,
+  validateGoogleDriveFile,
+} from './googleDrive.ts';
 
-const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_SERVER_FALLBACK_BYTES = 5 * 1024 * 1024; // 5 MB
 
 const previewCache = new Map<string, string>();
 
 export function validateDocumentFile(
   file: File,
   imageOnly = false,
-  allowPng = false,
+  _allowPng = true,
 ): {
   valid: boolean;
   mimeType?: DocumentMimeType;
   error?: string;
 } {
-  const lower = file.name.toLowerCase();
-  const isJpg =
-    file.type === 'image/jpeg' ||
-    lower.endsWith('.jpg') ||
-    lower.endsWith('.jpeg');
-  const isPng =
-    allowPng && (file.type === 'image/png' || lower.endsWith('.png'));
-  const isWebp =
-    allowPng && (file.type === 'image/webp' || lower.endsWith('.webp'));
-  const isPdf = file.type === 'application/pdf' || lower.endsWith('.pdf');
-
-  if (imageOnly && !isJpg && !isPng && !isWebp) {
+  // Enforce strict PDF / JPEG / PNG validation aligned with Google Drive requirements
+  const driveCheck = validateGoogleDriveFile(file, { imageOnly });
+  if (!driveCheck.valid) {
     return {
       valid: false,
-      error: allowPng
-        ? 'Format logo/gambar tidak didukung. Gunakan .png, .jpg, .jpeg, atau .webp.'
-        : 'Format foto tidak didukung. Gunakan file .jpg atau .jpeg.',
+      error: driveCheck.error,
     };
   }
 
-  if (!isJpg && !isPng && !isWebp && !isPdf) {
+  if (!hasActiveGoogleDriveToken() && file.size > MAX_SERVER_FALLBACK_BYTES) {
     return {
       valid: false,
-      error: 'Format file tidak didukung. Hanya menerima .jpg, .jpeg, atau .pdf.',
+      error:
+        'Ukuran file maksimal 5 MB saat mengunggah tanpa Google Drive (atau hubungkan Google Drive untuk batas 10 MB).',
     };
   }
-
-  if (file.size <= 0 || file.size > MAX_FILE_BYTES) {
-    return {
-      valid: false,
-      error: 'Ukuran file maksimal 5 MB.',
-    };
-  }
-
-  let mimeType: DocumentMimeType = 'image/jpeg';
-  if (isPdf) mimeType = 'application/pdf';
-  else if (isPng) mimeType = 'image/png';
-  else if (isWebp) mimeType = 'image/webp';
 
   return {
     valid: true,
-    mimeType,
+    mimeType: driveCheck.mimeType,
   };
 }
 
@@ -93,25 +80,49 @@ export async function uploadTournamentDocument(params: {
   seasonId: string;
   imageOnly?: boolean;
   allowPng?: boolean;
+  preferGoogleDrive?: boolean;
 }): Promise<{
   fileId: string;
   fileName: string;
   mimeType: DocumentMimeType;
   fileSize: number;
+  webViewLink?: string;
+  source: 'google_drive' | 'supabase_storage';
 }> {
   const validation = validateDocumentFile(
     params.file,
     params.imageOnly,
-    params.allowPng,
+    params.allowPng ?? true,
   );
   if (!validation.valid || !validation.mimeType) {
     throw new Error(validation.error ?? 'File tidak valid.');
   }
 
+  // Primary cloud upload: Google Drive when OAuth session is active
+  if (hasActiveGoogleDriveToken() && params.preferGoogleDrive !== false) {
+    const driveResult = await uploadFileToGoogleDrive(params.file, {
+      category: params.category,
+      game: params.game,
+      seasonId: params.seasonId,
+      imageOnly: params.imageOnly,
+      makePublicReadable: params.category !== 'team_doc',
+    });
+
+    return {
+      fileId: driveResult.storedFileId,
+      fileName: driveResult.fileName,
+      mimeType: driveResult.mimeType,
+      fileSize: driveResult.sizeBytes,
+      webViewLink: driveResult.webViewLink,
+      source: 'google_drive',
+    };
+  }
+
+  // Safe fallback mode when Google Drive credentials/login are not connected yet
   const buffer = await params.file.arrayBuffer();
   const dataBase64 = arrayBufferToBase64(buffer);
 
-  return apiPost<{
+  const serverRes = await apiPost<{
     fileId: string;
     fileName: string;
     mimeType: DocumentMimeType;
@@ -124,12 +135,54 @@ export async function uploadTournamentDocument(params: {
     mimeType: validation.mimeType,
     dataBase64,
   });
+
+  return {
+    ...serverRes,
+    source: 'supabase_storage',
+  };
 }
 
 export async function fetchDocumentPreviewBlob(fileId: string): Promise<{
   meta: StoredDocumentMeta;
   objectUrl: string;
+  isExternalEmbed?: boolean;
+  embedUrl?: string;
+  webViewLink?: string;
+  thumbnailUrl?: string;
 }> {
+  if (isGoogleDriveFileId(fileId)) {
+    const drive = await fetchGoogleDrivePreview(fileId);
+    const meta: StoredDocumentMeta = {
+      id: fileId,
+      category: 'team_doc',
+      game: 'all',
+      seasonId: 'drive',
+      fileName: drive.fileName,
+      mimeType: drive.mimeType,
+      fileSize: drive.fileSize,
+      uploadedBy: 'google_drive',
+    };
+
+    if (drive.objectUrl) {
+      return {
+        meta,
+        objectUrl: drive.objectUrl,
+        webViewLink: drive.webViewLink,
+        embedUrl: drive.embedUrl,
+        thumbnailUrl: drive.thumbnailUrl,
+      };
+    }
+
+    return {
+      meta,
+      objectUrl: drive.embedUrl,
+      isExternalEmbed: true,
+      embedUrl: drive.embedUrl,
+      webViewLink: drive.webViewLink,
+      thumbnailUrl: drive.thumbnailUrl,
+    };
+  }
+
   const res = await apiGet<{ meta: StoredDocumentMeta; dataBase64: string }>(
     `/api/documents/${encodeURIComponent(fileId)}`,
   );
@@ -141,7 +194,32 @@ export async function fetchDocumentPreviewBlob(fileId: string): Promise<{
 export async function fetchCachedImageUrl(fileId: string): Promise<string> {
   const existing = previewCache.get(fileId);
   if (existing) return existing;
+
+  if (isGoogleDriveFileId(fileId)) {
+    if (hasActiveGoogleDriveToken()) {
+      try {
+        const { objectUrl, isExternalEmbed, thumbnailUrl } =
+          await fetchDocumentPreviewBlob(fileId);
+        const resolved = isExternalEmbed
+          ? thumbnailUrl ?? getGoogleDriveThumbnailUrl(fileId)
+          : objectUrl;
+        previewCache.set(fileId, resolved);
+        return resolved;
+      } catch {
+        // Fall through to thumbnail URL
+      }
+    }
+    const thumb = getGoogleDriveThumbnailUrl(fileId);
+    previewCache.set(fileId, thumb);
+    return thumb;
+  }
+
   const { objectUrl } = await fetchDocumentPreviewBlob(fileId);
   previewCache.set(fileId, objectUrl);
   return objectUrl;
+}
+
+export function getDocumentExternalLink(fileId: string | null | undefined): string | null {
+  if (!fileId || !isGoogleDriveFileId(fileId)) return null;
+  return getGoogleDriveWebViewUrl(fileId);
 }

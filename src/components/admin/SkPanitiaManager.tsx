@@ -1,0 +1,521 @@
+import { Fragment, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { FileText, KeyRound, Shield, UserPlus } from 'lucide-react';
+import type {
+  CommitteeRole,
+  CommitteeUser,
+  DocumentMimeType,
+  Season,
+} from '../../types/database.ts';
+import { apiPatch, apiPost } from '../../lib/api.ts';
+import { FileUploader } from '../shared/FileUploader.tsx';
+import { UserAvatar } from '../shared/UserAvatar.tsx';
+
+interface SkPanitiaManagerProps {
+  seasons: Season[];
+  activeSeason: Season | null;
+  committeeUsers: CommitteeUser[];
+  onPreviewFile: (fileId: string) => void;
+  onStatusMessage: (msg: string) => void;
+  onErrorMessage: (err: string) => void;
+}
+
+const ROLE_LABELS: Record<CommitteeRole, string> = {
+  super_admin: 'Super Admin',
+  panitia_pubgm: 'Panitia PUBG Mobile',
+  panitia_ml: 'Panitia Mobile Legends',
+  panitia_ff: 'Panitia Free Fire',
+};
+
+export function SkPanitiaManager({
+  seasons,
+  activeSeason,
+  committeeUsers,
+  onPreviewFile,
+  onStatusMessage,
+  onErrorMessage,
+}: SkPanitiaManagerProps) {
+  const queryClient = useQueryClient();
+
+  const [commUsername, setCommUsername] = useState('');
+  const [commEmail, setCommEmail] = useState('');
+  const [commPassword, setCommPassword] = useState('');
+  const [commName, setCommName] = useState('');
+  const [commRole, setCommRole] = useState<CommitteeRole>('panitia_pubgm');
+  const [commSkRef, setCommSkRef] = useState('SK-001/EP-S3/2026');
+  const [creatingComm, setCreatingComm] = useState(false);
+
+  const [resetTargetId, setResetTargetId] = useState<string | null>(null);
+  const [resetCommEmail, setResetCommEmail] = useState('');
+  const [resetCommPassword, setResetCommPassword] = useState('');
+  const [savingCommReset, setSavingCommReset] = useState(false);
+
+  const [skSeasonId, setSkSeasonId] = useState<string>(activeSeason?.id ?? seasons[0]?.id ?? '');
+  const selectedSkSeason =
+    seasons.find((s) => s.id === (skSeasonId || activeSeason?.id)) ?? activeSeason;
+
+  const handleAttachSkToSeason = async (
+    target: Season,
+    meta: { fileId: string; fileName: string; mimeType: DocumentMimeType },
+  ) => {
+    try {
+      await apiPatch(`/api/seasons/${encodeURIComponent(target.id)}`, {
+        skFileId: meta.fileId,
+        skFileName: meta.fileName,
+        skMimeType: meta.mimeType,
+      });
+      await queryClient.invalidateQueries({ queryKey: ['seasons'] });
+      onStatusMessage(
+        `SK Kepanitiaan "${meta.fileName}" berhasil ditautkan ke ${target.name}.`,
+      );
+    } catch (err) {
+      onErrorMessage(
+        err instanceof Error ? err.message : 'Gagal menautkan dokumen SK.',
+      );
+    }
+  };
+
+  const handleAddCommitteeUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    const cleanUsername = commUsername.trim().toLowerCase();
+    const cleanEmail = commEmail.trim().toLowerCase();
+    if (!cleanUsername && !cleanEmail) {
+      onErrorMessage('Isi username atau email panitia terlebih dahulu.');
+      return;
+    }
+    if (commPassword.length < 6) {
+      onErrorMessage('Password awal panitia minimal 6 karakter.');
+      return;
+    }
+
+    setCreatingComm(true);
+    try {
+      await apiPost('/api/committee', {
+        username: cleanUsername || cleanEmail,
+        email: cleanEmail || undefined,
+        password: commPassword,
+        displayName:
+          commName.trim() || (cleanUsername || cleanEmail).split('@')[0],
+        role: commRole,
+        skReference: commSkRef.trim() || 'SK-EP-2026',
+      });
+      await queryClient.invalidateQueries({ queryKey: ['committee_users'] });
+      setCommUsername('');
+      setCommEmail('');
+      setCommPassword('');
+      setCommName('');
+      onStatusMessage(
+        `Akun panitia ${cleanUsername || cleanEmail} (${ROLE_LABELS[commRole]}) berhasil didaftarkan.`,
+      );
+    } catch (err) {
+      onErrorMessage(
+        err instanceof Error ? err.message : 'Gagal mendaftarkan panitia.',
+      );
+    } finally {
+      setCreatingComm(false);
+    }
+  };
+
+  const handleToggleCommitteeActive = async (id: string, nextActive: boolean) => {
+    try {
+      await apiPatch(`/api/committee/${encodeURIComponent(id)}`, {
+        active: nextActive,
+      });
+      await queryClient.invalidateQueries({ queryKey: ['committee_users'] });
+    } catch (err) {
+      onErrorMessage(
+        err instanceof Error ? err.message : 'Gagal mengubah status akun.',
+      );
+    }
+  };
+
+  const handleResetCommitteeCredentials = async (
+    id: string,
+    displayName: string,
+  ) => {
+    const cleanEmail = resetCommEmail.trim().toLowerCase();
+    const cleanPass = resetCommPassword;
+
+    if (!cleanEmail && !cleanPass) {
+      onErrorMessage(
+        'Masukkan email baru dan/atau password baru untuk akun tersebut.',
+      );
+      return;
+    }
+    if (cleanPass && cleanPass.length < 6) {
+      onErrorMessage('Password baru minimal 6 karakter.');
+      return;
+    }
+
+    setSavingCommReset(true);
+    try {
+      await apiPatch(`/api/committee/${encodeURIComponent(id)}/credentials`, {
+        email: cleanEmail || undefined,
+        password: cleanPass || undefined,
+      });
+      await queryClient.invalidateQueries({ queryKey: ['committee_users'] });
+      setResetTargetId(null);
+      setResetCommEmail('');
+      setResetCommPassword('');
+      onStatusMessage(
+        `Email/Password akun ${displayName} berhasil diperbarui.`,
+      );
+    } catch (err) {
+      onErrorMessage(
+        err instanceof Error
+          ? err.message
+          : 'Gagal mereset email/password akun.',
+      );
+    } finally {
+      setSavingCommReset(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* SK Kepanitiaan Upload via Google Drive */}
+      {selectedSkSeason && (
+        <div className="bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-2xl bg-[#EFF6FF] dark:bg-[#1D4ED8]/20 text-[#1D4ED8] dark:text-[#60A5FA] flex items-center justify-center shrink-0">
+                <FileText className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
+                  Dokumen SK Kepanitiaan Resmi (PDF / JPEG / PNG)
+                </h2>
+                <p className="text-xs text-[#64748B] dark:text-[#94A3B8] truncate">
+                  Unggah dokumen SK ke Google Drive dan tautkan ke Season aktif di Supabase
+                </p>
+              </div>
+            </div>
+
+            {seasons.length > 0 && (
+              <select
+                value={selectedSkSeason.id}
+                onChange={(e) => setSkSeasonId(e.target.value)}
+                className="px-3.5 py-2 rounded-full bg-[#F1F4F8] dark:bg-[#1A2430] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] outline-none shrink-0"
+              >
+                {seasons.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({s.status})
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+
+          <FileUploader
+            label={`Unggah / Perbarui SK Kepanitiaan — ${selectedSkSeason.name}`}
+            category="sk"
+            game="all"
+            seasonId={selectedSkSeason.id}
+            currentFileId={selectedSkSeason.skFileId}
+            currentFileName={selectedSkSeason.skFileName}
+            currentMimeType={selectedSkSeason.skMimeType}
+            onUploaded={(meta) =>
+              void handleAttachSkToSeason(selectedSkSeason, meta)
+            }
+            onPreview={onPreviewFile}
+          />
+        </div>
+      )}
+
+      {/* Panitia Whitelist Form + Locked Table */}
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
+        <form
+          onSubmit={handleAddCommitteeUser}
+          className="lg:col-span-2 bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-4 min-w-0"
+        >
+          <div>
+            <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
+              Daftarkan Akun Panitia
+            </h2>
+            <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+              Whitelist email/username panitia sesuai Surat Keputusan (SK) resmi
+            </p>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+              Username Panitia
+            </label>
+            <input
+              type="text"
+              required
+              value={commUsername}
+              onChange={(e) => setCommUsername(e.target.value)}
+              placeholder="panitia_pubgm"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+              Email Panitia (Whitelist SK)
+            </label>
+            <input
+              type="email"
+              value={commEmail}
+              onChange={(e) => setCommEmail(e.target.value)}
+              placeholder="panitia@esportpeninjauan.id"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+              Password Awal (Min. 6 Karakter)
+            </label>
+            <input
+              type="password"
+              required
+              minLength={6}
+              value={commPassword}
+              onChange={(e) => setCommPassword(e.target.value)}
+              placeholder="Password login panitia"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+              Nama Lengkap
+            </label>
+            <input
+              type="text"
+              required
+              value={commName}
+              onChange={(e) => setCommName(e.target.value)}
+              placeholder="Nama Panitia"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+                Role / Cabang
+              </label>
+              <select
+                value={commRole}
+                onChange={(e) => setCommRole(e.target.value as CommitteeRole)}
+                className="w-full px-3 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
+              >
+                <option value="panitia_pubgm">Panitia PUBG Mobile</option>
+                <option value="panitia_ml">Panitia Mobile Legends</option>
+                <option value="panitia_ff">Panitia Free Fire</option>
+                <option value="super_admin">Super Admin</option>
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+                Nomor SK Tugas
+              </label>
+              <input
+                type="text"
+                required
+                value={commSkRef}
+                onChange={(e) => setCommSkRef(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-xs text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular outline-none"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={creatingComm}
+            className="w-full py-3 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+          >
+            <UserPlus className="w-4 h-4" />
+            {creatingComm ? 'Mendaftarkan...' : 'Simpan Hak Akses Panitia'}
+          </button>
+        </form>
+
+        {/* Locked-Height Scrollable Table of Committee Users */}
+        <div className="lg:col-span-3 bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-4 min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
+                Daftar Akun Panitia & Admin ({committeeUsers.length})
+              </h2>
+              <p className="text-xs text-[#64748B] dark:text-[#94A3B8] truncate">
+                Isolasi akses diterapkan otomatis di level API & basis data Supabase
+              </p>
+            </div>
+            <Shield className="w-5 h-5 text-[#1D4ED8] dark:text-[#60A5FA] shrink-0" />
+          </div>
+
+          <div className="h-[420px] max-h-[420px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#E2E7EF] dark:border-[#243242]">
+            <table className="w-full min-w-[680px] table-fixed text-left border-collapse text-xs">
+              <thead className="sticky top-0 z-10 bg-[#F8FAFC] dark:bg-[#1A2430] border-b border-[#E2E7EF] dark:border-[#243242]">
+                <tr className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                  <th className="w-[220px] py-3 pl-4 pr-2">Panitia</th>
+                  <th className="w-[150px] py-3 px-2">Divisi / SK</th>
+                  <th className="w-24 py-3 px-2 text-center">Status</th>
+                  <th className="w-40 py-3 pl-2 pr-4 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#1E293B]">
+                {committeeUsers.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={4}
+                      className="py-14 text-center text-[#64748B] dark:text-[#94A3B8]"
+                    >
+                      Belum ada akun panitia tambahan yang didaftarkan.
+                    </td>
+                  </tr>
+                ) : (
+                  committeeUsers.map((cu) => {
+                    const isResetting = resetTargetId === cu.id;
+                    return (
+                      <Fragment key={cu.id}>
+                        <tr
+                          className="hover:bg-[#F8FAFC] dark:hover:bg-[#1A2430]/70 transition-colors"
+                        >
+                          <td className="py-3 pl-4 pr-2">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <UserAvatar
+                                name={cu.displayName}
+                                avatarUrl={cu.avatarUrl}
+                                avatarFileId={cu.avatarFileId}
+                                size="sm"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <p
+                                  title={cu.displayName}
+                                  className="font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                                >
+                                  {cu.displayName}
+                                </p>
+                                <p
+                                  title={`@${cu.username} · ${cu.email}`}
+                                  className="text-[11px] text-[#64748B] dark:text-[#94A3B8] font-mono-tabular truncate"
+                                >
+                                  @{cu.username} · {cu.email}
+                                </p>
+                              </div>
+                            </div>
+                          </td>
+
+                          <td className="py-3 px-2">
+                            <p className="font-semibold text-[#1D4ED8] dark:text-[#60A5FA] truncate">
+                              {ROLE_LABELS[cu.role]}
+                            </p>
+                            <p
+                              title={cu.skReference}
+                              className="text-[11px] font-mono-tabular text-[#64748B] dark:text-[#94A3B8] truncate"
+                            >
+                              {cu.skReference}
+                            </p>
+                          </td>
+
+                          <td className="py-3 px-2 text-center">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleToggleCommitteeActive(
+                                  cu.id,
+                                  !cu.active,
+                                )
+                              }
+                              className={`px-3 py-1 rounded-full text-[11px] font-semibold cursor-pointer ${
+                                cu.active
+                                  ? 'bg-[#DBEAFE] dark:bg-[#1D4ED8]/20 text-[#1E40AF] dark:text-[#93C5FD]'
+                                  : 'bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300'
+                              }`}
+                            >
+                              {cu.active ? 'Aktif' : 'Non-Aktif'}
+                            </button>
+                          </td>
+
+                          <td className="py-3 pl-2 pr-4 text-right">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (isResetting) {
+                                  setResetTargetId(null);
+                                } else {
+                                  setResetTargetId(cu.id);
+                                  setResetCommEmail(cu.email);
+                                  setResetCommPassword('');
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#F3F5F8] dark:bg-[#1A2430] hover:bg-[#E2E7EF] dark:hover:bg-[#243242] text-[11px] font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer"
+                            >
+                              <KeyRound className="w-3 h-3 text-[#EA580C]" />
+                              {isResetting ? 'Tutup' : 'Reset Email/PW'}
+                            </button>
+                          </td>
+                        </tr>
+
+                        {isResetting && (
+                          <tr key={`${cu.id}-reset`}>
+                            <td
+                              colSpan={4}
+                              className="p-3 bg-[#F8FAFC] dark:bg-[#1A2430]"
+                            >
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
+                                <div className="space-y-1">
+                                  <label className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                                    Email Baru
+                                  </label>
+                                  <input
+                                    type="email"
+                                    value={resetCommEmail}
+                                    onChange={(e) =>
+                                      setResetCommEmail(e.target.value)
+                                    }
+                                    placeholder="email@esportpeninjauan.id"
+                                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#2563EB]"
+                                  />
+                                </div>
+                                <div className="space-y-1">
+                                  <label className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                                    Password Baru (Min. 6 Karakter)
+                                  </label>
+                                  <input
+                                    type="password"
+                                    value={resetCommPassword}
+                                    onChange={(e) =>
+                                      setResetCommPassword(e.target.value)
+                                    }
+                                    placeholder="Kosongkan jika tetap"
+                                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#2563EB]"
+                                  />
+                                </div>
+                                <button
+                                  type="button"
+                                  disabled={savingCommReset}
+                                  onClick={() =>
+                                    void handleResetCommitteeCredentials(
+                                      cu.id,
+                                      cu.displayName,
+                                    )
+                                  }
+                                  className="py-2 px-4 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold disabled:opacity-60 cursor-pointer"
+                                >
+                                  {savingCommReset
+                                    ? 'Menyimpan...'
+                                    : 'Simpan Reset Akun'}
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

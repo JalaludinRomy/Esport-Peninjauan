@@ -66,7 +66,7 @@ export function UserAvatar({
         alt={`Foto profil ${name}`}
         referrerPolicy="no-referrer"
         onError={() => setImgError(true)}
-        className={`${SIZE_MAP[size]} rounded-full object-cover bg-white border border-[#E2E7EF] shrink-0 ${className}`}
+        className={`${SIZE_MAP[size]} rounded-full object-cover bg-white dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#334155] shrink-0 ${className}`}
       />
     );
   }

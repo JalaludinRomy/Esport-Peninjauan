@@ -37,15 +37,15 @@ export class ErrorBoundary extends React.Component<Props, State> {
       }
 
       return (
-        <div className="min-h-screen bg-[#F3F5F8] flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white rounded-3xl p-8 border border-[#E2E7EF] text-center space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mx-auto">
+        <div className="min-h-screen bg-[#F3F5F8] dark:bg-[#0B1117] flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-white dark:bg-[#131C26] rounded-3xl p-8 border border-[#E2E7EF] dark:border-[#243242] text-center space-y-4">
+            <div className="w-12 h-12 rounded-2xl bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-400 flex items-center justify-center mx-auto">
               <AlertTriangle className="w-6 h-6" />
             </div>
-            <h2 className="text-xl font-display font-bold text-[#12161F]">
+            <h2 className="text-xl font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
               Terjadi Gangguan Sistem
             </h2>
-            <p className="text-sm text-[#64748B] leading-relaxed break-words">
+            <p className="text-sm text-[#64748B] dark:text-[#94A3B8] leading-relaxed break-words">
               {parsedMsg || 'Gagal memuat data turnamen. Silakan muat ulang halaman.'}
             </p>
             <button

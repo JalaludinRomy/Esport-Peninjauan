@@ -1,10 +1,15 @@
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  Activity,
+  ArrowUpRight,
+  Award,
   Camera,
   CheckCircle2,
+  Cloud,
   Database,
   Eye,
+  FileCheck2,
   FileText,
   KeyRound,
   LogOut,
@@ -12,9 +17,9 @@ import {
   Pin,
   Plus,
   Settings,
-  Shield,
+  Star,
   Trash2,
-  UserPlus,
+  Upload,
   Users,
 } from 'lucide-react';
 import type {
@@ -38,9 +43,13 @@ import {
   GAME_THEME,
   OG_SHARE_BANNER_URL,
 } from '../lib/assets.ts';
+import { isGoogleDriveFileId, signInWithGoogleDrive, useGoogleDriveAuth } from '../lib/googleDrive.ts';
+import { aggregateStandings } from '../lib/scoring.ts';
 import { seedSampleSeason3 } from '../lib/seed.ts';
 import { uploadTournamentDocument } from '../lib/storage.ts';
+import { isSupabaseRealtimeAvailable } from '../lib/supabase.ts';
 import {
+  useActivityFeedRealtime,
   useCommitteeUsersRealtime,
   useMatchPlayerLogsRealtime,
   useMatchResultsRealtime,
@@ -51,6 +60,7 @@ import {
   type AuthSessionState,
 } from '../lib/tournamentHooks.ts';
 import { AdminSettingsPanel } from '../components/admin/AdminSettingsPanel.tsx';
+import { SkPanitiaManager } from '../components/admin/SkPanitiaManager.tsx';
 import { FilePreviewModal } from '../components/shared/FilePreviewModal.tsx';
 import { FileUploader } from '../components/shared/FileUploader.tsx';
 import { GameLogo } from '../components/shared/GameLogo.tsx';
@@ -90,6 +100,7 @@ export function Dashboard({
   onOpenProfileModal,
 }: DashboardProps) {
   const queryClient = useQueryClient();
+  const driveAuth = useGoogleDriveAuth();
   const role = authSession.role ?? 'panitia_pubgm';
   const isAdmin = authSession.isAdmin;
 
@@ -104,6 +115,7 @@ export function Dashboard({
     'divisions' | 'posts' | 'seasons' | 'committee' | 'settings'
   >(isAdmin && seasons.length === 0 ? 'seasons' : 'divisions');
   const [selectedGame, setSelectedGame] = useState<GameSlug>(allowedGames[0]);
+  const [bentoGame, setBentoGame] = useState<GameSlug>(allowedGames[0]);
 
   const activeSeason = useMemo(
     () => seasons.find((s) => s.status === 'ACTIVE') ?? seasons[0] ?? null,
@@ -119,18 +131,12 @@ export function Dashboard({
 
   const seasonId = targetSeason?.id ?? null;
 
-  // Data subscriptions for target season & division
-  const { data: teams = [] } = useTeamsRealtime(seasonId, selectedGame);
-  const { data: players = [] } = usePlayersRealtime(seasonId, selectedGame);
+  // Season-wide realtime data subscriptions
+  const { data: allTeams = [] } = useTeamsRealtime(seasonId);
+  const { data: allPlayers = [] } = usePlayersRealtime(seasonId);
   const { data: posts = [] } = usePostsRealtime(isAdmin ? seasonId : null);
-  const { data: pubgmResults = [] } = useMatchResultsRealtime(
-    selectedGame === 'pubgm' ? seasonId : null,
-    'pubgm',
-  );
-  const { data: ffResults = [] } = useMatchResultsRealtime(
-    selectedGame === 'ff' ? seasonId : null,
-    'ff',
-  );
+  const { data: pubgmResults = [] } = useMatchResultsRealtime(seasonId, 'pubgm');
+  const { data: ffResults = [] } = useMatchResultsRealtime(seasonId, 'ff');
   const { data: pubgmLogs = [] } = useMatchPlayerLogsRealtime(
     selectedGame === 'pubgm' ? seasonId : null,
     'pubgm',
@@ -139,10 +145,64 @@ export function Dashboard({
     selectedGame === 'ff' ? seasonId : null,
     'ff',
   );
-  const { data: mlMatches = [] } = useMlBracketsRealtime(
-    selectedGame === 'ml' ? seasonId : null,
-  );
+  const { data: mlMatches = [] } = useMlBracketsRealtime(seasonId);
+  const { data: feedItems = [] } = useActivityFeedRealtime(seasonId);
   const { data: committeeUsers = [] } = useCommitteeUsersRealtime(isAdmin);
+
+  const teams = useMemo(
+    () => allTeams.filter((t) => t.game === selectedGame),
+    [allTeams, selectedGame],
+  );
+  const players = useMemo(
+    () => allPlayers.filter((p) => p.game === selectedGame),
+    [allPlayers, selectedGame],
+  );
+
+  // Bento Grid Computed Metrics
+  const bentoStandings = useMemo(() => {
+    if (bentoGame === 'ml') return [];
+    const gameTeams = allTeams.filter((t) => t.game === bentoGame);
+    const gameResults = bentoGame === 'pubgm' ? pubgmResults : ffResults;
+    return aggregateStandings(gameTeams, gameResults);
+  }, [allTeams, bentoGame, pubgmResults, ffResults]);
+
+  const bentoTopMvps = useMemo(() => {
+    return [...allPlayers]
+      .filter((p) => (isAdmin ? true : p.game === allowedGames[0]))
+      .sort((a, b) => b.totalKills - a.totalKills)
+      .slice(0, 3);
+  }, [allPlayers, isAdmin, allowedGames]);
+
+  const docStats = useMemo(() => {
+    const teamDocVerified = allTeams.filter((t) => Boolean(t.docFileId)).length;
+    const teamDocPending = Math.max(0, allTeams.length - teamDocVerified);
+    const skCount = targetSeason?.skFileId ? 1 : 0;
+    const totalExpected = allTeams.length + (targetSeason ? 1 : 0);
+    const totalDone = teamDocVerified + skCount;
+    const percentage =
+      totalExpected > 0 ? Math.round((totalDone / totalExpected) * 100) : 0;
+    const driveSyncedCount =
+      allTeams.filter((t) => isGoogleDriveFileId(t.docFileId)).length +
+      (isGoogleDriveFileId(targetSeason?.skFileId) ? 1 : 0);
+    return {
+      verified: totalDone,
+      pending: teamDocPending + (targetSeason && !targetSeason.skFileId ? 1 : 0),
+      percentage,
+      driveSyncedCount,
+    };
+  }, [allTeams, targetSeason]);
+
+  const gameTeamCounts = useMemo(
+    () => ({
+      pubgm: allTeams.filter((t) => t.game === 'pubgm').length,
+      ml: allTeams.filter((t) => t.game === 'ml').length,
+      ff: allTeams.filter((t) => t.game === 'ff').length,
+    }),
+    [allTeams],
+  );
+
+  const totalMatchesLogged =
+    pubgmResults.length + ffResults.length + mlMatches.length;
 
   // Modals & local state
   const [regModalOpen, setRegModalOpen] = useState(false);
@@ -150,7 +210,9 @@ export function Dashboard({
   const [seeding, setSeeding] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [updatingPlayerPhotoId, setUpdatingPlayerPhotoId] = useState<string | null>(null);
+  const [updatingPlayerPhotoId, setUpdatingPlayerPhotoId] = useState<string | null>(
+    null,
+  );
 
   // Create Season form state (Admin)
   const [seasonName, setSeasonName] = useState('Esport Peninjauan — Season 4');
@@ -166,19 +228,6 @@ export function Dashboard({
     fileName: string;
     mimeType: DocumentMimeType;
   } | null>(null);
-
-  // Committee User form state (Admin)
-  const [commUsername, setCommUsername] = useState('');
-  const [commEmail, setCommEmail] = useState('');
-  const [commPassword, setCommPassword] = useState('');
-  const [commName, setCommName] = useState('');
-  const [commRole, setCommRole] = useState<CommitteeRole>('panitia_pubgm');
-  const [commSkRef, setCommSkRef] = useState('SK-001/EP-S3/2026');
-  const [creatingComm, setCreatingComm] = useState(false);
-  const [resetTargetId, setResetTargetId] = useState<string | null>(null);
-  const [resetCommEmail, setResetCommEmail] = useState('');
-  const [resetCommPassword, setResetCommPassword] = useState('');
-  const [savingCommReset, setSavingCommReset] = useState(false);
 
   // Admin Posts form state
   const [postTitle, setPostTitle] = useState('');
@@ -275,93 +324,6 @@ export function Dashboard({
     }
   };
 
-  const handleAddCommitteeUser = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setStatusMsg(null);
-    setErrorMsg(null);
-
-    const cleanUsername = commUsername.trim().toLowerCase();
-    const cleanEmail = commEmail.trim().toLowerCase();
-    if (!cleanUsername && !cleanEmail) {
-      setErrorMsg('Isi username atau email panitia terlebih dahulu.');
-      return;
-    }
-    if (commPassword.length < 6) {
-      setErrorMsg('Password awal panitia minimal 6 karakter.');
-      return;
-    }
-
-    setCreatingComm(true);
-    try {
-      await apiPost('/api/committee', {
-        username: cleanUsername || cleanEmail,
-        email: cleanEmail || undefined,
-        password: commPassword,
-        displayName: commName.trim() || (cleanUsername || cleanEmail).split('@')[0],
-        role: commRole,
-        skReference: commSkRef.trim() || 'SK-EP-2026',
-      });
-      await queryClient.invalidateQueries({ queryKey: ['committee_users'] });
-      setCommUsername('');
-      setCommEmail('');
-      setCommPassword('');
-      setCommName('');
-      setStatusMsg(
-        `Akun panitia ${cleanUsername || cleanEmail} (${ROLE_LABELS[commRole]}) berhasil didaftarkan.`,
-      );
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal mendaftarkan panitia.');
-    } finally {
-      setCreatingComm(false);
-    }
-  };
-
-  const handleToggleCommitteeActive = async (id: string, nextActive: boolean) => {
-    try {
-      await apiPatch(`/api/committee/${encodeURIComponent(id)}`, {
-        active: nextActive,
-      });
-      await queryClient.invalidateQueries({ queryKey: ['committee_users'] });
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal mengubah status akun.');
-    }
-  };
-
-  const handleResetCommitteeCredentials = async (id: string, displayName: string) => {
-    setStatusMsg(null);
-    setErrorMsg(null);
-    const cleanEmail = resetCommEmail.trim().toLowerCase();
-    const cleanPass = resetCommPassword;
-
-    if (!cleanEmail && !cleanPass) {
-      setErrorMsg('Masukkan email baru dan/atau password baru untuk akun tersebut.');
-      return;
-    }
-    if (cleanPass && cleanPass.length < 6) {
-      setErrorMsg('Password baru minimal 6 karakter.');
-      return;
-    }
-
-    setSavingCommReset(true);
-    try {
-      await apiPatch(`/api/committee/${encodeURIComponent(id)}/credentials`, {
-        email: cleanEmail || undefined,
-        password: cleanPass || undefined,
-      });
-      await queryClient.invalidateQueries({ queryKey: ['committee_users'] });
-      setResetTargetId(null);
-      setResetCommEmail('');
-      setResetCommPassword('');
-      setStatusMsg(`Email/Password akun ${displayName} berhasil diperbarui.`);
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : 'Gagal mereset email/password akun.',
-      );
-    } finally {
-      setSavingCommReset(false);
-    }
-  };
-
   const handleCreatePost = async (e: React.FormEvent) => {
     e.preventDefault();
     setStatusMsg(null);
@@ -391,9 +353,13 @@ export function Dashboard({
       setPostTitle('');
       setPostContent('');
       setPostCoverMeta(null);
-      setStatusMsg(`Postingan "${cleanTitle}" berhasil dipublikasikan ke Halaman Utama!`);
+      setStatusMsg(
+        `Postingan "${cleanTitle}" berhasil dipublikasikan ke Halaman Utama!`,
+      );
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal mempublikasikan postingan.');
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Gagal mempublikasikan postingan.',
+      );
     } finally {
       setSavingPost(false);
     }
@@ -406,7 +372,9 @@ export function Dashboard({
       });
       await queryClient.invalidateQueries({ queryKey: ['posts'] });
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal memperbarui postingan.');
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Gagal memperbarui postingan.',
+      );
     }
   };
 
@@ -416,11 +384,16 @@ export function Dashboard({
       await queryClient.invalidateQueries({ queryKey: ['posts'] });
       setStatusMsg('Postingan dihapus dari Halaman Utama.');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal menghapus postingan.');
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Gagal menghapus postingan.',
+      );
     }
   };
 
-  const handleUpdatePlayerPhoto = async (player: Player, file: File | undefined) => {
+  const handleUpdatePlayerPhoto = async (
+    player: Player,
+    file: File | undefined,
+  ) => {
     if (!file || !targetSeason) return;
     setErrorMsg(null);
     setUpdatingPlayerPhotoId(player.id);
@@ -461,68 +434,79 @@ export function Dashboard({
   };
 
   const actorRoleLabel = ROLE_LABELS[role];
+  const displayName = authSession.user?.displayName ?? actorRoleLabel;
+  const supabaseRtActive = isSupabaseRealtimeAvailable();
+  const ringRadius = 34;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringDashOffset =
+    ringCircumference - (docStats.percentage / 100) * ringCircumference;
 
   return (
     <main className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 pb-16 pt-4 space-y-6">
-      {/* Workspace Header */}
-      <div className="bg-white rounded-3xl p-6 border border-[#E2E7EF] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5 min-w-0">
-          <UserAvatar
-            name={authSession.user?.displayName ?? actorRoleLabel}
-            avatarUrl={authSession.user?.avatarUrl}
-            avatarFileId={authSession.user?.avatarFileId}
-            size="lg"
-          />
-          <div className="space-y-0.5 min-w-0">
-            <div className="flex items-center gap-2 text-xs text-[#64748B] flex-wrap">
-              <span className="font-semibold text-[#1D4ED8]">{actorRoleLabel}</span>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono-tabular truncate">
-                {authSession.user?.displayName} (@{authSession.user?.username})
-              </span>
-            </div>
-            <h1 className="text-xl sm:text-2xl font-display font-extrabold text-[#12161F] truncate">
-              Workspace Manajemen Turnamen
-            </h1>
-          </div>
+      {/* Greeting & Quick Command Row */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-0.5 min-w-0">
+          <h1 className="text-2xl sm:text-3xl font-display font-extrabold text-[#12161F] dark:text-[#F1F5F9] tracking-tight truncate">
+            Selamat datang, {displayName}
+          </h1>
+          <p className="text-xs text-[#64748B] dark:text-[#94A3B8] truncate">
+            {targetSeason ? targetSeason.name : 'Esport Peninjauan'} · Dashboard Manajemen Turnamen ({actorRoleLabel})
+          </p>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
           {isAdmin && (
-            <button
-              type="button"
-              disabled={seeding}
-              onClick={() => void handleSeedDemo()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#12161F] hover:bg-[#1E293B] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
-            >
-              <Database className="w-3.5 h-3.5 text-[#F2A900]" />
-              {seeding ? 'Memuat Data...' : 'Muat Data Contoh Season 3'}
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setAdminSection('committee')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white dark:bg-[#131C26] hover:bg-[#F8FAFC] dark:hover:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA]" />
+                Tambah SK Panitia
+              </button>
+              <button
+                type="button"
+                onClick={() => setAdminSection('seasons')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white dark:bg-[#131C26] hover:bg-[#F8FAFC] dark:hover:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer"
+              >
+                <Upload className="w-3.5 h-3.5 text-[#EA580C]" />
+                Upload Dokumen (PDF/JPG/PNG)
+              </button>
+              <button
+                type="button"
+                disabled={seeding}
+                onClick={() => void handleSeedDemo()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#12161F] dark:bg-[#1A2430] hover:bg-[#1E293B] border border-transparent dark:border-[#334155] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+              >
+                <Database className="w-3.5 h-3.5 text-[#F2A900]" />
+                {seeding ? 'Memuat...' : 'Seed Season 3'}
+              </button>
+            </>
           )}
 
-          {onOpenProfileModal && (
+          {targetSeason && (
             <button
               type="button"
-              onClick={onOpenProfileModal}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] text-xs font-semibold cursor-pointer"
+              onClick={() => {
+                setAdminSection('divisions');
+                setTimeout(() => {
+                  document
+                    .getElementById('score-input-section')
+                    ?.scrollIntoView({ behavior: 'smooth' });
+                }, 60);
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#10B981] hover:bg-[#059669] text-white text-xs font-bold cursor-pointer"
             >
-              <KeyRound className="w-3.5 h-3.5" />
-              Profil & Reset Akun
+              <Plus className="w-3.5 h-3.5" />
+              Input Match Baru
             </button>
           )}
-
-          <button
-            type="button"
-            onClick={onGoHome}
-            className="px-4 py-2 rounded-full bg-[#F3F5F8] hover:bg-[#E2E7EF] text-xs font-semibold text-[#12161F] cursor-pointer"
-          >
-            Lihat Homepage Live
-          </button>
 
           <button
             type="button"
             onClick={() => clearAuthSession()}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-red-50 dark:bg-red-500/15 hover:bg-red-100 dark:hover:bg-red-500/25 text-red-700 dark:text-red-300 text-xs font-semibold cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
             Keluar
@@ -530,15 +514,606 @@ export function Dashboard({
         </div>
       </div>
 
+      {/* BENTO GRID COMMAND OVERVIEW */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        {/* LEFT COLUMN (Profile Card + File Verification Donut Ring) */}
+        <div className="lg:col-span-3 flex flex-col gap-5">
+          {/* Admin / Panitia Profile Card */}
+          <div className="bg-white dark:bg-[#131C26] rounded-3xl p-5 border border-[#E2E7EF] dark:border-[#243242] flex flex-col justify-between gap-4">
+            <div className="relative rounded-2xl bg-gradient-to-br from-[#E2E8F0] via-[#EFF6FF] to-[#DBEAFE] dark:from-[#0F1E2E] dark:via-[#162738] dark:to-[#0D1924] p-5 flex flex-col items-center justify-center min-h-[180px] border border-[#E2E7EF] dark:border-[#243242]">
+              <UserAvatar
+                name={displayName}
+                avatarUrl={authSession.user?.avatarUrl}
+                avatarFileId={authSession.user?.avatarFileId}
+                size="xl"
+                className="!w-24 !h-24 text-2xl shadow-lg ring-4 ring-white/80 dark:ring-[#131C26]"
+              />
+              <span className="mt-3 inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#12161F] text-[#F2A900] text-[11px] font-bold shadow-sm">
+                <Star className="w-3 h-3 fill-[#F2A900]" />
+                {targetSeason
+                  ? `SK Aktif · Season ${targetSeason.seasonNumber}`
+                  : 'Portal Terverifikasi'}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p
+                  title={displayName}
+                  className="text-sm font-display font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                >
+                  {displayName}
+                </p>
+                <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate">
+                  {actorRoleLabel} · @{authSession.user?.username}
+                </p>
+              </div>
+              {onOpenProfileModal && (
+                <button
+                  type="button"
+                  onClick={onOpenProfileModal}
+                  title="Profil & Reset Email/Password"
+                  className="w-9 h-9 rounded-full bg-[#F3F5F8] dark:bg-[#1A2430] hover:bg-[#DBEAFE] dark:hover:bg-[#1D4ED8]/30 text-[#12161F] dark:text-[#F1F5F9] flex items-center justify-center shrink-0 cursor-pointer"
+                >
+                  <KeyRound className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA]" />
+                </button>
+              )}
+            </div>
+
+            {/* Compact Google Drive Cloud Connector inside Profile Card */}
+            <div className="pt-3 border-t border-[#EEF2F6] dark:border-[#243242] flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Cloud
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    driveAuth.connected
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-[#64748B] dark:text-[#94A3B8]'
+                  }`}
+                />
+                <span className="text-[11px] font-semibold text-[#12161F] dark:text-[#F1F5F9] truncate">
+                  {driveAuth.connected
+                    ? 'Google Drive Aktif'
+                    : 'Drive Belum Terhubung'}
+                </span>
+              </div>
+              {!driveAuth.connected && (
+                <button
+                  type="button"
+                  disabled={driveAuth.loading}
+                  onClick={() => void signInWithGoogleDrive().catch((e) => setErrorMsg(e instanceof Error ? e.message : 'Gagal menghubungkan Drive'))}
+                  className="px-2.5 py-1 rounded-full bg-[#EFF6FF] dark:bg-[#1D4ED8]/20 text-[#1D4ED8] dark:text-[#60A5FA] text-[10px] font-bold hover:bg-[#DBEAFE] shrink-0 cursor-pointer"
+                >
+                  {driveAuth.loading ? '...' : 'Hubungkan'}
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Statistik Verifikasi Berkas (PDF / JPEG / PNG) */}
+          <div className="bg-white dark:bg-[#131C26] rounded-3xl p-5 border border-[#E2E7EF] dark:border-[#243242] space-y-4 flex-1 flex flex-col justify-between">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-xs font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
+                Statistik Verifikasi Berkas (PDF/JPEG/PNG)
+              </h2>
+              <FileCheck2 className="w-4 h-4 text-[#10B981] shrink-0" />
+            </div>
+
+            <div className="flex items-center gap-4">
+              <div className="relative w-20 h-20 shrink-0">
+                <svg viewBox="0 0 84 84" className="w-20 h-20 -rotate-90">
+                  <circle
+                    cx="42"
+                    cy="42"
+                    r={ringRadius}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="8"
+                    className="text-[#E2E8F0] dark:text-[#243242]"
+                  />
+                  <circle
+                    cx="42"
+                    cy="42"
+                    r={ringRadius}
+                    fill="none"
+                    stroke="#10B981"
+                    strokeWidth="8"
+                    strokeLinecap="round"
+                    strokeDasharray={ringCircumference}
+                    strokeDashoffset={ringDashOffset}
+                  />
+                </svg>
+                <div className="absolute inset-0 flex flex-col items-center justify-center">
+                  <span className="text-sm font-display font-extrabold font-mono-tabular text-[#12161F] dark:text-[#F1F5F9]">
+                    {docStats.percentage}%
+                  </span>
+                  <span className="text-[9px] text-[#64748B] dark:text-[#94A3B8]">
+                    Berkas
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-1.5 text-xs min-w-0">
+                <p className="flex items-center gap-1.5 font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+                  <span className="w-2 h-2 rounded-full bg-[#10B981] shrink-0" />
+                  <span className="truncate">{docStats.verified} Terverifikasi</span>
+                </p>
+                <p className="flex items-center gap-1.5 text-[#64748B] dark:text-[#94A3B8]">
+                  <span className="w-2 h-2 rounded-full bg-[#F59E0B] shrink-0" />
+                  <span className="truncate">{docStats.pending} Pending</span>
+                </p>
+                <p className="flex items-center gap-1.5 text-[#1D4ED8] dark:text-[#60A5FA]">
+                  <span className="w-2 h-2 rounded-full bg-[#1D4ED8] shrink-0" />
+                  <span className="truncate">{docStats.driveSyncedCount} Google Drive</span>
+                </p>
+                <div className="flex items-center gap-1 pt-1">
+                  <span className="px-1.5 py-0.5 rounded bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300 text-[9px] font-bold">
+                    PDF
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 text-[9px] font-bold">
+                    JPG
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[9px] font-bold">
+                    PNG
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* CENTER COLUMN (Season Overview + Klasemen Teratas Locked Table + Top 3 MVP) */}
+        <div className="lg:col-span-6 flex flex-col gap-5">
+          {/* Season Overview Card */}
+          <div className="bg-white dark:bg-[#131C26] rounded-3xl p-5 border border-[#E2E7EF] dark:border-[#243242] space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+              <div className="sm:col-span-5 space-y-2.5">
+                <div>
+                  <p className="text-sm font-display font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
+                    {targetSeason
+                      ? `Season ${targetSeason.seasonNumber} — Turnamen Aktif`
+                      : 'Belum Ada Season Aktif'}
+                  </p>
+                  <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+                    PUBG Mobile · MLBB · Free Fire
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 pt-1">
+                  <div>
+                    <p className="text-lg font-display font-extrabold font-mono-tabular text-[#12161F] dark:text-[#F1F5F9]">
+                      3
+                    </p>
+                    <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8]">
+                      Cabang
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-lg font-display font-extrabold font-mono-tabular text-[#12161F] dark:text-[#F1F5F9]">
+                      {allTeams.length}
+                    </p>
+                    <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8]">
+                      Tim
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-lg font-display font-extrabold font-mono-tabular text-[#12161F] dark:text-[#F1F5F9]">
+                      {allPlayers.length}
+                    </p>
+                    <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8]">
+                      Pemain
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={onGoHome}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#F3F5F8] dark:bg-[#1A2430] hover:bg-[#E2E7EF] dark:hover:bg-[#243242] text-[11px] font-bold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer"
+                >
+                  <ArrowUpRight className="w-3.5 h-3.5 text-[#10B981]" />
+                  Pantau Realtime
+                </button>
+              </div>
+
+              <div className="sm:col-span-4 space-y-2.5 border-t sm:border-t-0 sm:border-l border-[#EEF2F6] dark:border-[#243242] pt-3 sm:pt-0 sm:pl-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-lg font-display font-extrabold font-mono-tabular text-[#12161F] dark:text-[#F1F5F9]">
+                    {allTeams.length} Tim
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
+                    {totalMatchesLogged} Match
+                  </span>
+                </div>
+
+                {/* Mini Bar Distribution across PUBGM / ML / FF */}
+                <div className="space-y-1.5 text-[10px]">
+                  {(['pubgm', 'ml', 'ff'] as GameSlug[]).map((slug) => {
+                    const count = gameTeamCounts[slug];
+                    const maxQuota = targetSeason?.maxTeamsPerGame ?? 16;
+                    const pct = Math.min(
+                      100,
+                      Math.round((count / Math.max(1, maxQuota)) * 100),
+                    );
+                    return (
+                      <div key={slug} className="space-y-0.5">
+                        <div className="flex justify-between text-[#64748B] dark:text-[#94A3B8] font-mono-tabular">
+                          <span>{GAME_META[slug].shortName}</span>
+                          <span>
+                            {count}/{maxQuota}
+                          </span>
+                        </div>
+                        <div className="h-1.5 rounded-full bg-[#EEF2F6] dark:bg-[#1A2430] overflow-hidden">
+                          <div
+                            className={`h-full rounded-full ${
+                              slug === 'pubgm'
+                                ? 'bg-[#F2A900]'
+                                : slug === 'ml'
+                                  ? 'bg-[#2563EB]'
+                                  : 'bg-[#EA580C]'
+                            }`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="sm:col-span-3 flex sm:flex-col gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (targetSeason?.skFileId) {
+                      setPreviewFileId(targetSeason.skFileId);
+                    } else if (isAdmin) {
+                      setAdminSection('committee');
+                    }
+                  }}
+                  className="flex-1 text-left p-3 rounded-2xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] hover:border-[#2563EB] cursor-pointer"
+                >
+                  <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8]">
+                    SK Kepanitiaan
+                  </p>
+                  <p className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] mt-0.5 truncate">
+                    {targetSeason?.skFileId ? 'Terbit (Preview)' : 'Belum Diunggah'}
+                  </p>
+                </button>
+
+                <div className="flex-1 p-3 rounded-2xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242]">
+                  <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8]">
+                    Panitia Aktif
+                  </p>
+                  <p className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] mt-0.5">
+                    {isAdmin
+                      ? `${committeeUsers.filter((c) => c.active).length} Orang`
+                      : 'Terverifikasi'}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Klasemen Teratas (Locked-Height Preview Table) */}
+          <div className="bg-white dark:bg-[#131C26] rounded-3xl p-5 border border-[#E2E7EF] dark:border-[#243242] space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
+                  Klasemen Teratas — {targetSeason ? `Season ${targetSeason.seasonNumber}` : 'Live'}
+                </h2>
+                <div className="flex items-center gap-1.5 mt-1">
+                  {(['pubgm', 'ml', 'ff'] as GameSlug[]).map((slug) => (
+                    <button
+                      key={slug}
+                      type="button"
+                      onClick={() => setBentoGame(slug)}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer ${
+                        bentoGame === slug
+                          ? GAME_THEME[slug].activePill
+                          : 'bg-[#F3F5F8] dark:bg-[#1A2430] text-[#64748B] dark:text-[#94A3B8]'
+                      }`}
+                    >
+                      {GAME_META[slug].shortName}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                Live Updated via Supabase
+              </span>
+            </div>
+
+            <div className="h-[192px] max-h-[192px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#E2E7EF] dark:border-[#243242]">
+              {bentoGame === 'ml' ? (
+                <table className="w-full min-w-[420px] table-fixed text-left border-collapse text-xs">
+                  <thead className="sticky top-0 z-10 bg-[#F8FAFC] dark:bg-[#1A2430] border-b border-[#E2E7EF] dark:border-[#243242]">
+                    <tr className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                      <th className="w-20 py-2.5 pl-3 pr-2">Stage</th>
+                      <th className="py-2.5 px-2">Pertandingan Bracket</th>
+                      <th className="w-24 py-2.5 pl-2 pr-3 text-right">Skor</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#1E293B]">
+                    {mlMatches.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={3}
+                          className="py-10 text-center text-[#64748B] dark:text-[#94A3B8]"
+                        >
+                          Belum ada pertandingan Bracket Mobile Legends.
+                        </td>
+                      </tr>
+                    ) : (
+                      mlMatches.map((m) => (
+                        <tr key={m.id}>
+                          <td className="py-2.5 pl-3 pr-2 font-mono-tabular text-[11px] font-bold text-[#1D4ED8] dark:text-[#60A5FA] truncate">
+                            {m.stage}
+                          </td>
+                          <td
+                            title={`${m.teamAName} vs ${m.teamBName}`}
+                            className="py-2.5 px-2 font-semibold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                          >
+                            {m.teamAName} vs {m.teamBName}
+                          </td>
+                          <td className="py-2.5 pl-2 pr-3 text-right font-mono-tabular font-bold text-[#12161F] dark:text-[#F1F5F9]">
+                            {m.scoreA} - {m.scoreB}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              ) : (
+                <table className="w-full min-w-[420px] table-fixed text-left border-collapse text-xs">
+                  <thead className="sticky top-0 z-10 bg-[#F8FAFC] dark:bg-[#1A2430] border-b border-[#E2E7EF] dark:border-[#243242]">
+                    <tr className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                      <th className="w-14 py-2.5 pl-3 pr-2">Rank</th>
+                      <th className="py-2.5 px-2">Team</th>
+                      <th className="w-24 py-2.5 pl-2 pr-3 text-right">Poin</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#1E293B]">
+                    {bentoStandings.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={3}
+                          className="py-10 text-center text-[#64748B] dark:text-[#94A3B8]"
+                        >
+                          Belum ada data klasemen {GAME_META[bentoGame].shortName}.
+                        </td>
+                      </tr>
+                    ) : (
+                      bentoStandings.map((row, idx) => (
+                        <tr key={row.teamId}>
+                          <td className="py-2.5 pl-3 pr-2 font-mono-tabular font-bold text-[#64748B] dark:text-[#94A3B8]">
+                            {idx + 1}
+                          </td>
+                          <td className="py-2.5 px-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <TeamAvatar
+                                name={row.teamName}
+                                shortTag={row.shortTag}
+                                crestUrl={row.crestUrl}
+                                size="sm"
+                              />
+                              <span
+                                title={row.teamName}
+                                className="font-semibold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                              >
+                                {row.teamName}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="py-2.5 pl-2 pr-3 text-right font-mono-tabular font-bold text-[#12161F] dark:text-[#F1F5F9]">
+                            {row.totalPoints} Poin
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </div>
+
+          {/* Statistik MVP Pemain (Top 3) */}
+          <div className="bg-white dark:bg-[#131C26] rounded-3xl p-5 border border-[#E2E7EF] dark:border-[#243242] space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
+                Statistik MVP Pemain (Top 3)
+              </h2>
+              <Award className="w-4 h-4 text-[#F2A900]" />
+            </div>
+
+            {bentoTopMvps.length === 0 ? (
+              <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+                Belum ada statistik eliminasi pemain pada Season ini.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                {bentoTopMvps.map((pl) => (
+                  <div
+                    key={pl.id}
+                    className="p-2.5 rounded-2xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] flex items-center gap-2.5 min-w-0"
+                  >
+                    <PlayerAvatar
+                      nickname={pl.nickname}
+                      photoUrl={pl.photoUrl}
+                      photoFileId={pl.photoFileId}
+                      size="sm"
+                    />
+                    <div className="min-w-0">
+                      <p
+                        title={pl.nickname}
+                        className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                      >
+                        {pl.nickname}
+                      </p>
+                      <p
+                        title={`${pl.teamName} · ${pl.totalKills} Kills`}
+                        className="text-[10px] text-[#64748B] dark:text-[#94A3B8] truncate font-mono-tabular"
+                      >
+                        {pl.teamName} · {pl.totalKills} Kills
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* RIGHT COLUMN (Panitia Bertugas + Aktivitas Terbaru + Supabase Realtime Badge) */}
+        <div className="lg:col-span-3 flex flex-col gap-5">
+          {/* Panitia Bertugas */}
+          <div className="bg-white dark:bg-[#131C26] rounded-3xl p-5 border border-[#E2E7EF] dark:border-[#243242] space-y-3">
+            <div>
+              <h2 className="text-sm font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
+                Panitia Bertugas
+              </h2>
+              <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] font-mono-tabular truncate">
+                {targetSeason?.skFileName ?? 'Whitelist SK Kepanitiaan'}
+              </p>
+            </div>
+
+            <div className="max-h-[210px] overflow-y-auto pr-1 space-y-2.5">
+              {isAdmin && committeeUsers.length > 0 ? (
+                committeeUsers.map((cu) => (
+                  <div
+                    key={cu.id}
+                    className="flex items-center justify-between gap-2 p-2 rounded-2xl bg-[#F8FAFC] dark:bg-[#1A2430]"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <UserAvatar
+                        name={cu.displayName}
+                        avatarUrl={cu.avatarUrl}
+                        avatarFileId={cu.avatarFileId}
+                        size="sm"
+                      />
+                      <div className="min-w-0">
+                        <p
+                          title={cu.displayName}
+                          className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                        >
+                          {cu.displayName}
+                        </p>
+                        <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8] truncate">
+                          {ROLE_LABELS[cu.role]}
+                        </p>
+                      </div>
+                    </div>
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                        cu.active
+                          ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300'
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          cu.active ? 'bg-emerald-500' : 'bg-red-500'
+                        }`}
+                      />
+                      {cu.active ? 'Aktif' : 'Non-Aktif'}
+                    </span>
+                  </div>
+                ))
+              ) : (
+                <div className="p-3 rounded-2xl bg-[#F8FAFC] dark:bg-[#1A2430] flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <UserAvatar
+                      name={displayName}
+                      avatarUrl={authSession.user?.avatarUrl}
+                      avatarFileId={authSession.user?.avatarFileId}
+                      size="sm"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
+                        {displayName}
+                      </p>
+                      <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8] truncate">
+                        {actorRoleLabel}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold shrink-0">
+                    Online
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Aktivitas Input Skor Terbaru + Database Status */}
+          <div className="bg-white dark:bg-[#131C26] rounded-3xl p-5 border border-[#E2E7EF] dark:border-[#243242] space-y-3 flex-1 flex flex-col justify-between">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
+                  Aktivitas Input Skor Terbaru
+                </h2>
+                <Activity className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA]" />
+              </div>
+
+              <div className="max-h-[195px] overflow-y-auto pr-1 space-y-2.5">
+                {feedItems.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-[#64748B] dark:text-[#94A3B8] bg-[#F8FAFC] dark:bg-[#1A2430] rounded-2xl">
+                    Belum ada aktivitas input skor terbaru.
+                  </p>
+                ) : (
+                  feedItems.slice(0, 8).map((item) => (
+                    <div
+                      key={item.id}
+                      className="p-2.5 rounded-2xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] space-y-0.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-bold text-[#1D4ED8] dark:text-[#60A5FA] uppercase">
+                          {item.game === 'all'
+                            ? 'Turnamen'
+                            : GAME_META[item.game].shortName}
+                        </span>
+                        <span className="text-[10px] text-[#64748B] dark:text-[#94A3B8] truncate">
+                          {item.actorRoleLabel}
+                        </span>
+                      </div>
+                      <p
+                        title={`${item.title} — ${item.subtitle}`}
+                        className="text-xs font-medium text-[#12161F] dark:text-[#F1F5F9] line-clamp-2"
+                      >
+                        {item.title}
+                        {item.subtitle ? ` · ${item.subtitle}` : ''}
+                      </p>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-2xl p-3.5 bg-gradient-to-r from-[#2563EB] via-[#0D9488] to-[#10B981] text-white space-y-0.5 shadow-sm">
+              <p className="text-xs font-bold flex items-center gap-1.5">
+                <Database className="w-3.5 h-3.5 shrink-0" />
+                {supabaseRtActive
+                  ? 'Database: Supabase Realtime Connected'
+                  : 'Database: Server API Sync Active'}
+              </p>
+              <p className="text-[11px] text-white/90">
+                Status: Sinkron 100% · {driveAuth.connected ? 'Google Drive Aktif' : 'Drive Siap Ditautkan'}
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {statusMsg && (
-        <div className="px-5 py-3.5 rounded-2xl bg-[#EFF6FF] border border-[#BFDBFE] text-xs font-semibold text-[#1D4ED8] flex items-center gap-2">
+        <div className="px-5 py-3.5 rounded-2xl bg-[#EFF6FF] dark:bg-[#1D4ED8]/15 border border-[#BFDBFE] dark:border-[#1D4ED8]/40 text-xs font-semibold text-[#1D4ED8] dark:text-[#93C5FD] flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{statusMsg}</span>
         </div>
       )}
 
       {errorMsg && (
-        <div className="px-5 py-3.5 rounded-2xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
+        <div className="px-5 py-3.5 rounded-2xl bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 text-xs font-semibold text-red-700 dark:text-red-300">
           {errorMsg}
         </div>
       )}
@@ -552,7 +1127,7 @@ export function Dashboard({
             className={`px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
               adminSection === 'divisions'
                 ? 'bg-[#1D4ED8] text-white'
-                : 'bg-white text-[#64748B] border border-[#E2E7EF] hover:text-[#12161F]'
+                : 'bg-white dark:bg-[#131C26] text-[#64748B] dark:text-[#94A3B8] border border-[#E2E7EF] dark:border-[#243242] hover:text-[#12161F] dark:hover:text-[#F1F5F9]'
             }`}
           >
             Kelola Cabang Game
@@ -563,7 +1138,7 @@ export function Dashboard({
             className={`px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
               adminSection === 'posts'
                 ? 'bg-[#1D4ED8] text-white'
-                : 'bg-white text-[#64748B] border border-[#E2E7EF] hover:text-[#12161F]'
+                : 'bg-white dark:bg-[#131C26] text-[#64748B] dark:text-[#94A3B8] border border-[#E2E7EF] dark:border-[#243242] hover:text-[#12161F] dark:hover:text-[#F1F5F9]'
             }`}
           >
             Postingan & Pengumuman ({posts.length})
@@ -574,7 +1149,7 @@ export function Dashboard({
             className={`px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
               adminSection === 'seasons'
                 ? 'bg-[#1D4ED8] text-white'
-                : 'bg-white text-[#64748B] border border-[#E2E7EF] hover:text-[#12161F]'
+                : 'bg-white dark:bg-[#131C26] text-[#64748B] dark:text-[#94A3B8] border border-[#E2E7EF] dark:border-[#243242] hover:text-[#12161F] dark:hover:text-[#F1F5F9]'
             }`}
           >
             Manajemen Season & SK
@@ -585,7 +1160,7 @@ export function Dashboard({
             className={`px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
               adminSection === 'committee'
                 ? 'bg-[#1D4ED8] text-white'
-                : 'bg-white text-[#64748B] border border-[#E2E7EF] hover:text-[#12161F]'
+                : 'bg-white dark:bg-[#131C26] text-[#64748B] dark:text-[#94A3B8] border border-[#E2E7EF] dark:border-[#243242] hover:text-[#12161F] dark:hover:text-[#F1F5F9]'
             }`}
           >
             SK & Akses Panitia ({committeeUsers.length})
@@ -596,16 +1171,16 @@ export function Dashboard({
             className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
               adminSection === 'settings'
                 ? 'bg-[#12161F] text-[#F2A900] border border-[#F2A900]/40'
-                : 'bg-white text-[#64748B] border border-[#E2E7EF] hover:text-[#12161F]'
+                : 'bg-white dark:bg-[#131C26] text-[#64748B] dark:text-[#94A3B8] border border-[#E2E7EF] dark:border-[#243242] hover:text-[#12161F] dark:hover:text-[#F1F5F9]'
             }`}
           >
             <Settings className="w-3.5 h-3.5" />
-            Pengaturan Logo & Database
+            Pengaturan Logo, Drive & Database
           </button>
         </div>
       )}
 
-      {/* SECTION: ADMIN SETTINGS (WEB LOGO, GAME LOGOS, SUPABASE DB) */}
+      {/* SECTION: ADMIN SETTINGS */}
       {isAdmin && adminSection === 'settings' && (
         <AdminSettingsPanel seasonId={seasonId ?? 'global'} />
       )}
@@ -615,29 +1190,31 @@ export function Dashboard({
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
           <form
             onSubmit={handleCreatePost}
-            className="lg:col-span-2 bg-white rounded-3xl p-6 border border-[#E6EBE8] space-y-4 h-fit"
+            className="lg:col-span-2 bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-4 h-fit"
           >
             <div>
-              <h2 className="text-base font-display font-bold text-[#1A1D1F]">
+              <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
                 Buat Postingan Turnamen
               </h2>
-              <p className="text-xs text-[#6F767E]">
+              <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
                 Postingan tampil langsung di Halaman Utama publik untuk informasi peserta
               </p>
             </div>
 
             {!targetSeason ? (
-              <p className="text-xs text-red-600 bg-red-50 p-3 rounded-2xl">
+              <p className="text-xs text-red-600 dark:text-red-300 bg-red-50 dark:bg-red-500/15 p-3 rounded-2xl">
                 Aktifkan Season terlebih dahulu sebelum membuat postingan.
               </p>
             ) : (
               <>
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold">Target Season</label>
+                  <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+                    Target Season
+                  </label>
                   <select
                     value={targetSeason.id}
                     onChange={(e) => setManageSeasonId(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] text-xs font-semibold outline-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] outline-none"
                   >
                     {seasons.map((s) => (
                       <option key={s.id} value={s.id}>
@@ -649,13 +1226,15 @@ export function Dashboard({
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold">Cabang Game</label>
+                    <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+                      Cabang Game
+                    </label>
                     <select
                       value={postGame}
                       onChange={(e) =>
                         setPostGame(e.target.value as GameSlug | 'all')
                       }
-                      className="w-full px-3 py-2.5 rounded-xl bg-[#F4F6F5] text-xs outline-none"
+                      className="w-full px-3 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
                     >
                       <option value="all">Semua Divisi</option>
                       <option value="pubgm">PUBG Mobile</option>
@@ -665,13 +1244,15 @@ export function Dashboard({
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold">Kategori</label>
+                    <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+                      Kategori
+                    </label>
                     <select
                       value={postCategory}
                       onChange={(e) =>
                         setPostCategory(e.target.value as PostCategory)
                       }
-                      className="w-full px-3 py-2.5 rounded-xl bg-[#F4F6F5] text-xs outline-none"
+                      className="w-full px-3 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
                     >
                       <option value="PENGUMUMAN">Pengumuman</option>
                       <option value="JADWAL">Jadwal Match</option>
@@ -682,7 +1263,9 @@ export function Dashboard({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold">Judul Postingan</label>
+                  <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+                    Judul Postingan
+                  </label>
                   <input
                     type="text"
                     required
@@ -690,12 +1273,14 @@ export function Dashboard({
                     value={postTitle}
                     onChange={(e) => setPostTitle(e.target.value)}
                     placeholder="Contoh: Jadwal Technical Meeting & Check-in"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] text-sm outline-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold">Isi Pengumuman</label>
+                  <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+                    Isi Pengumuman
+                  </label>
                   <textarea
                     required
                     rows={4}
@@ -703,12 +1288,12 @@ export function Dashboard({
                     value={postContent}
                     onChange={(e) => setPostContent(e.target.value)}
                     placeholder="Tulis informasi jadwal, aturan room, atau pengumuman resmi turnamen..."
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] text-xs leading-relaxed outline-none resize-y"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-xs text-[#12161F] dark:text-[#F1F5F9] leading-relaxed outline-none resize-y"
                   />
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold">
+                  <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
                     Gambar Sampul Preset (Opsional)
                   </label>
                   <div className="grid grid-cols-4 gap-2">
@@ -744,7 +1329,7 @@ export function Dashboard({
                 </div>
 
                 <FileUploader
-                  label="Atau Upload Foto Sampul Postingan (.png / .jpg / .webp)"
+                  label="Atau Upload Foto Sampul (.jpg / .jpeg / .png)"
                   category="post_image"
                   game={postGame}
                   seasonId={targetSeason.id}
@@ -758,7 +1343,7 @@ export function Dashboard({
                   onClear={() => setPostCoverMeta(null)}
                 />
 
-                <label className="flex items-center gap-2 text-xs font-medium text-[#12161F] cursor-pointer">
+                <label className="flex items-center gap-2 text-xs font-medium text-[#12161F] dark:text-[#F1F5F9] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={postPinned}
@@ -780,49 +1365,49 @@ export function Dashboard({
             )}
           </form>
 
-          <div className="lg:col-span-3 bg-white rounded-3xl p-6 border border-[#E2E7EF] space-y-4">
+          <div className="lg:col-span-3 bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-base font-display font-bold text-[#12161F]">
+                <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
                   Postingan Terpublikasi ({posts.length})
                 </h2>
-                <p className="text-xs text-[#64748B]">
+                <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
                   Daftar informasi resmi untuk {targetSeason?.name ?? 'Season ini'}
                 </p>
               </div>
-              <Megaphone className="w-5 h-5 text-[#1D4ED8]" />
+              <Megaphone className="w-5 h-5 text-[#1D4ED8] dark:text-[#60A5FA]" />
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-3 max-h-[540px] overflow-y-auto pr-1">
               {posts.length === 0 ? (
-                <p className="py-10 text-center text-xs text-[#64748B] bg-[#F8FAFC] rounded-2xl">
+                <p className="py-10 text-center text-xs text-[#64748B] dark:text-[#94A3B8] bg-[#F8FAFC] dark:bg-[#1A2430] rounded-2xl">
                   Belum ada postingan pada Season ini. Buat pengumuman baru di formulir sebelah kiri.
                 </p>
               ) : (
                 posts.map((post) => (
                   <div
                     key={post.id}
-                    className="p-4 rounded-2xl border border-[#E2E7EF] bg-[#F8FAFC] space-y-2"
+                    className="p-4 rounded-2xl border border-[#E2E7EF] dark:border-[#243242] bg-[#F8FAFC] dark:bg-[#1A2430] space-y-2"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="space-y-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="px-2.5 py-0.5 rounded-full bg-[#DBEAFE] text-[#1E40AF] text-[10px] font-bold">
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#DBEAFE] dark:bg-[#1D4ED8]/25 text-[#1E40AF] dark:text-[#93C5FD] text-[10px] font-bold">
                             {POST_CATEGORY_LABELS[post.category]}
                           </span>
-                          <span className="text-[11px] font-semibold text-[#1D4ED8]">
+                          <span className="text-[11px] font-semibold text-[#1D4ED8] dark:text-[#60A5FA]">
                             {post.game === 'all'
                               ? 'Semua Divisi'
                               : GAME_META[post.game].shortName}
                           </span>
                           {post.pinned && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/20 px-2 py-0.5 rounded-full">
                               <Pin className="w-2.5 h-2.5" />
                               Disematkan
                             </span>
                           )}
                         </div>
-                        <h3 className="text-sm font-bold text-[#1A1D1F]">
+                        <h3 className="text-sm font-bold text-[#12161F] dark:text-[#F1F5F9]">
                           {post.title}
                         </h3>
                       </div>
@@ -834,8 +1419,8 @@ export function Dashboard({
                           title={post.pinned ? 'Lepas sematan' : 'Sematkan postingan'}
                           className={`p-1.5 rounded-lg border text-xs cursor-pointer ${
                             post.pinned
-                              ? 'bg-amber-50 border-amber-200 text-amber-700'
-                              : 'bg-white border-[#E5EAE7] text-[#6F767E]'
+                              ? 'bg-amber-50 dark:bg-amber-500/20 border-amber-200 dark:border-amber-500/40 text-amber-700 dark:text-amber-300'
+                              : 'bg-white dark:bg-[#131C26] border-[#E5EAE7] dark:border-[#334155] text-[#6F767E] dark:text-[#94A3B8]'
                           }`}
                         >
                           <Pin className="w-3.5 h-3.5" />
@@ -844,14 +1429,14 @@ export function Dashboard({
                           type="button"
                           onClick={() => void handleDeletePost(post.id)}
                           aria-label="Hapus postingan"
-                          className="p-1.5 rounded-lg text-[#6F767E] hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                          className="p-1.5 rounded-lg text-[#6F767E] dark:text-[#94A3B8] hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/15 cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     </div>
 
-                    <p className="text-xs text-[#6F767E] leading-relaxed whitespace-pre-line">
+                    <p className="text-xs text-[#6F767E] dark:text-[#94A3B8] leading-relaxed whitespace-pre-line">
                       {post.content}
                     </p>
                   </div>
@@ -867,88 +1452,100 @@ export function Dashboard({
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
           <form
             onSubmit={handleCreateSeason}
-            className="lg:col-span-2 bg-white rounded-3xl p-6 border border-[#E6EBE8] space-y-4 h-fit"
+            className="lg:col-span-2 bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-4 h-fit"
           >
             <div>
-              <h2 className="text-base font-display font-bold text-[#1A1D1F]">
+              <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
                 Buat Season Baru
               </h2>
-              <p className="text-xs text-[#6F767E]">
+              <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
                 Season baru akan otomatis berstatus ACTIVE di Homepage
               </p>
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-semibold">Nama Turnamen / Season</label>
+              <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+                Nama Turnamen / Season
+              </label>
               <input
                 type="text"
                 required
                 value={seasonName}
                 onChange={(e) => setSeasonName(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] text-sm outline-none"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="text-xs font-semibold">Nomor Season</label>
+                <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+                  Nomor Season
+                </label>
                 <input
                   type="number"
                   min={1}
                   value={seasonNumber}
                   onChange={(e) => setSeasonNumber(Number(e.target.value))}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] text-sm font-mono-tabular outline-none"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-sm text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular outline-none"
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-xs font-semibold">Kuota Tim / Game</label>
+                <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+                  Kuota Tim / Game
+                </label>
                 <input
                   type="number"
                   min={4}
                   max={64}
                   value={maxTeams}
                   onChange={(e) => setMaxTeams(Number(e.target.value))}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] text-sm font-mono-tabular outline-none"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-sm text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular outline-none"
                 />
               </div>
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-semibold">Total Prize Pool</label>
+              <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+                Total Prize Pool
+              </label>
               <input
                 type="text"
                 required
                 value={prizePool}
                 onChange={(e) => setPrizePool(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] text-sm outline-none"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="text-xs font-semibold">Tanggal Mulai</label>
+                <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+                  Tanggal Mulai
+                </label>
                 <input
                   type="date"
                   required
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#F4F6F5] text-xs font-mono-tabular outline-none"
+                  className="w-full px-3 py-2 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-xs text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular outline-none"
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-xs font-semibold">Tanggal Selesai</label>
+                <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+                  Tanggal Selesai
+                </label>
                 <input
                   type="date"
                   required
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#F4F6F5] text-xs font-mono-tabular outline-none"
+                  className="w-full px-3 py-2 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-xs text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular outline-none"
                 />
               </div>
             </div>
 
             <FileUploader
-              label="Upload SK Kepanitiaan (.pdf / .jpg)"
+              label="Upload SK Kepanitiaan (.pdf / .jpg / .png)"
               category="sk"
               game="all"
               seasonId={`season_${seasonNumber}`}
@@ -968,39 +1565,39 @@ export function Dashboard({
             </button>
           </form>
 
-          <div className="lg:col-span-3 bg-white rounded-3xl p-6 border border-[#E2E7EF] space-y-4">
+          <div className="lg:col-span-3 bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-4">
             <div>
-              <h2 className="text-base font-display font-bold text-[#12161F]">
+              <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
                 Daftar Season ({seasons.length})
               </h2>
-              <p className="text-xs text-[#64748B]">
+              <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
                 Hanya satu Season yang berstatus ACTIVE untuk tayang utama di Homepage
               </p>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-3 max-h-[540px] overflow-y-auto pr-1">
               {seasons.map((s) => (
                 <div
                   key={s.id}
-                  className="p-4 rounded-2xl border border-[#E2E7EF] bg-[#F8FAFC] space-y-3"
+                  className="p-4 rounded-2xl border border-[#E2E7EF] dark:border-[#243242] bg-[#F8FAFC] dark:bg-[#1A2430] space-y-3"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-[#12161F]">
+                        <span className="text-sm font-bold text-[#12161F] dark:text-[#F1F5F9]">
                           {s.name}
                         </span>
                         <span
                           className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                             s.status === 'ACTIVE'
-                              ? 'bg-[#DBEAFE] text-[#1E40AF]'
-                              : 'bg-[#E2E8F0] text-[#475569]'
+                              ? 'bg-[#DBEAFE] dark:bg-[#1D4ED8]/25 text-[#1E40AF] dark:text-[#93C5FD]'
+                              : 'bg-[#E2E8F0] dark:bg-[#243242] text-[#475569] dark:text-[#CBD5E1]'
                           }`}
                         >
                           {s.status}
                         </span>
                       </div>
-                      <p className="text-xs text-[#64748B] font-mono-tabular mt-0.5">
+                      <p className="text-xs text-[#64748B] dark:text-[#94A3B8] font-mono-tabular mt-0.5">
                         {s.prizePool} · Kuota {s.maxTeamsPerGame} tim · {s.startDate} s/d {s.endDate}
                       </p>
                     </div>
@@ -1019,16 +1616,16 @@ export function Dashboard({
                         <button
                           type="button"
                           onClick={() => setPreviewFileId(s.skFileId!)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white border border-[#CBD5E1] text-xs font-semibold cursor-pointer"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white dark:bg-[#131C26] border border-[#CBD5E1] dark:border-[#334155] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer"
                         >
-                          <FileText className="w-3.5 h-3.5 text-[#1D4ED8]" />
+                          <FileText className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA]" />
                           Lihat SK
                         </button>
                       )}
                       <button
                         type="button"
                         onClick={() => void handleDeleteSeason(s)}
-                        className="p-1.5 rounded-lg text-[#6F767E] hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                        className="p-1.5 rounded-lg text-[#6F767E] dark:text-[#94A3B8] hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/15 cursor-pointer"
                         aria-label="Hapus season"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -1038,7 +1635,7 @@ export function Dashboard({
 
                   {!s.skFileId && (
                     <FileUploader
-                      label="Lampirkan / Perbarui SK Kepanitiaan"
+                      label="Lampirkan / Perbarui SK Kepanitiaan (.pdf / .jpg / .png)"
                       category="sk"
                       game="all"
                       seasonId={s.id}
@@ -1053,240 +1650,29 @@ export function Dashboard({
         </div>
       )}
 
-      {/* SECTION: ADMIN COMMITTEE RBAC */}
+      {/* SECTION: ADMIN COMMITTEE RBAC + SK PANITIA MANAGER */}
       {isAdmin && adminSection === 'committee' && (
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-          <form
-            onSubmit={handleAddCommitteeUser}
-            className="lg:col-span-2 bg-white rounded-3xl p-6 border border-[#E6EBE8] space-y-4 h-fit"
-          >
-            <div>
-              <h2 className="text-base font-display font-bold text-[#1A1D1F]">
-                Daftarkan Akun Panitia
-              </h2>
-              <p className="text-xs text-[#6F767E]">
-                Buat username/email dan password panitia sesuai Surat Keputusan (SK) resmi
-              </p>
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-xs font-semibold">Username Panitia</label>
-              <input
-                type="text"
-                required
-                value={commUsername}
-                onChange={(e) => setCommUsername(e.target.value)}
-                placeholder="panitia_pubgm"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] text-sm outline-none"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-xs font-semibold">Email Panitia (Opsional)</label>
-              <input
-                type="email"
-                value={commEmail}
-                onChange={(e) => setCommEmail(e.target.value)}
-                placeholder="panitia@esportpeninjauan.id"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] text-sm outline-none"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-xs font-semibold">
-                Password Awal (Min. 6 Karakter)
-              </label>
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={commPassword}
-                onChange={(e) => setCommPassword(e.target.value)}
-                placeholder="Password login panitia"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] text-sm outline-none"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-xs font-semibold">Nama Lengkap</label>
-              <input
-                type="text"
-                required
-                value={commName}
-                onChange={(e) => setCommName(e.target.value)}
-                placeholder="Nama Panitia"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] text-sm outline-none"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-xs font-semibold">Role / Cabang Game</label>
-              <select
-                value={commRole}
-                onChange={(e) => setCommRole(e.target.value as CommitteeRole)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] text-sm outline-none"
-              >
-                <option value="panitia_pubgm">Panitia PUBG Mobile</option>
-                <option value="panitia_ml">Panitia Mobile Legends</option>
-                <option value="panitia_ff">Panitia Free Fire</option>
-                <option value="super_admin">Super Admin</option>
-              </select>
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-xs font-semibold">Nomor SK Tugas</label>
-              <input
-                type="text"
-                required
-                value={commSkRef}
-                onChange={(e) => setCommSkRef(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] text-sm font-mono-tabular outline-none"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={creatingComm}
-              className="w-full py-3 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
-            >
-              <UserPlus className="w-4 h-4" />
-              {creatingComm ? 'Mendaftarkan...' : 'Simpan Hak Akses Panitia'}
-            </button>
-          </form>
-
-          <div className="lg:col-span-3 bg-white rounded-3xl p-6 border border-[#E2E7EF] space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-base font-display font-bold text-[#12161F]">
-                  Daftar Akun Panitia & Admin ({committeeUsers.length})
-                </h2>
-                <p className="text-xs text-[#64748B]">
-                  Isolasi akses diterapkan otomatis di level API & basis data
-                </p>
-              </div>
-              <Shield className="w-5 h-5 text-[#1D4ED8]" />
-            </div>
-
-            <div className="divide-y divide-[#F1F5F9]">
-              {committeeUsers.length === 0 ? (
-                <p className="py-8 text-center text-xs text-[#64748B]">
-                  Belum ada akun panitia tambahan yang didaftarkan.
-                </p>
-              ) : (
-                committeeUsers.map((cu) => {
-                  const isResetting = resetTargetId === cu.id;
-                  return (
-                    <div key={cu.id} className="py-3.5 space-y-3">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <UserAvatar
-                            name={cu.displayName}
-                            avatarUrl={cu.avatarUrl}
-                            avatarFileId={cu.avatarFileId}
-                            size="sm"
-                          />
-                          <div className="min-w-0">
-                            <p className="text-xs font-bold text-[#12161F] truncate">
-                              {cu.displayName} ·{' '}
-                              <span className="text-[#1D4ED8]">
-                                {ROLE_LABELS[cu.role]}
-                              </span>
-                            </p>
-                            <p className="text-[11px] text-[#64748B] font-mono-tabular truncate">
-                              @{cu.username} · {cu.email} · {cu.skReference}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (isResetting) {
-                                setResetTargetId(null);
-                              } else {
-                                setResetTargetId(cu.id);
-                                setResetCommEmail(cu.email);
-                                setResetCommPassword('');
-                              }
-                            }}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#F3F5F8] hover:bg-[#E2E7EF] text-xs font-semibold text-[#12161F] cursor-pointer"
-                          >
-                            <KeyRound className="w-3 h-3 text-[#EA580C]" />
-                            {isResetting ? 'Tutup Reset' : 'Reset Email/PW'}
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void handleToggleCommitteeActive(cu.id, !cu.active)
-                            }
-                            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${
-                              cu.active
-                                ? 'bg-[#DBEAFE] text-[#1E40AF]'
-                                : 'bg-red-50 text-red-700'
-                            }`}
-                          >
-                            {cu.active ? 'Aktif' : 'Non-Aktif'}
-                          </button>
-                        </div>
-                      </div>
-
-                      {isResetting && (
-                        <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-[#E2E7EF] grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
-                          <div className="space-y-1">
-                            <label className="text-[11px] font-semibold text-[#64748B]">
-                              Email Baru
-                            </label>
-                            <input
-                              type="email"
-                              value={resetCommEmail}
-                              onChange={(e) => setResetCommEmail(e.target.value)}
-                              placeholder="email@esportpeninjauan.id"
-                              className="w-full px-3 py-2 rounded-xl bg-white border border-[#E2E7EF] text-xs outline-none focus:border-[#2563EB]"
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <label className="text-[11px] font-semibold text-[#64748B]">
-                              Password Baru (Min. 6 Karakter)
-                            </label>
-                            <input
-                              type="password"
-                              value={resetCommPassword}
-                              onChange={(e) => setResetCommPassword(e.target.value)}
-                              placeholder="Kosongkan jika tetap"
-                              className="w-full px-3 py-2 rounded-xl bg-white border border-[#E2E7EF] text-xs outline-none focus:border-[#2563EB]"
-                            />
-                          </div>
-                          <button
-                            type="button"
-                            disabled={savingCommReset}
-                            onClick={() =>
-                              void handleResetCommitteeCredentials(
-                                cu.id,
-                                cu.displayName,
-                              )
-                            }
-                            className="py-2 px-4 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold disabled:opacity-60 cursor-pointer"
-                          >
-                            {savingCommReset ? 'Menyimpan...' : 'Simpan Reset Akun'}
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
-        </div>
+        <SkPanitiaManager
+          seasons={seasons}
+          activeSeason={targetSeason}
+          committeeUsers={committeeUsers}
+          onPreviewFile={(fileId) => setPreviewFileId(fileId)}
+          onStatusMessage={(msg) => {
+            setErrorMsg(null);
+            setStatusMsg(msg);
+          }}
+          onErrorMessage={(err) => {
+            setStatusMsg(null);
+            setErrorMsg(err);
+          }}
+        />
       )}
 
       {/* SECTION: DIVISION WORKSPACE (Teams, Scores, Bracket) */}
       {(!isAdmin || adminSection === 'divisions') && (
         <div className="space-y-6">
           {/* Division & Season Controls */}
-          <div className="bg-white rounded-3xl p-5 border border-[#E2E7EF] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="bg-white dark:bg-[#131C26] rounded-3xl p-5 border border-[#E2E7EF] dark:border-[#243242] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-2 flex-wrap">
               {allowedGames.map((g) => (
                 <button
@@ -1296,7 +1682,7 @@ export function Dashboard({
                   className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
                     selectedGame === g
                       ? GAME_THEME[g].activePill
-                      : 'bg-[#F1F4F8] text-[#64748B] hover:text-[#12161F]'
+                      : 'bg-[#F1F4F8] dark:bg-[#1A2430] text-[#64748B] dark:text-[#94A3B8] hover:text-[#12161F] dark:hover:text-[#F1F5F9]'
                   }`}
                 >
                   <GameLogo game={g} size="xs" className="rounded-md" />
@@ -1308,7 +1694,7 @@ export function Dashboard({
                 <select
                   value={targetSeason?.id ?? ''}
                   onChange={(e) => setManageSeasonId(e.target.value)}
-                  className="px-3.5 py-2 rounded-full bg-[#F1F4F8] text-xs font-semibold text-[#12161F] outline-none"
+                  className="px-3.5 py-2 rounded-full bg-[#F1F4F8] dark:bg-[#1A2430] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] outline-none"
                 >
                   {seasons.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -1332,44 +1718,50 @@ export function Dashboard({
           </div>
 
           {!targetSeason ? (
-            <div className="bg-white rounded-3xl p-10 border border-[#E6EBE8] text-center space-y-3">
-              <p className="text-sm font-bold text-[#1A1D1F]">
+            <div className="bg-white dark:bg-[#131C26] rounded-3xl p-10 border border-[#E2E7EF] dark:border-[#243242] text-center space-y-3">
+              <p className="text-sm font-bold text-[#12161F] dark:text-[#F1F5F9]">
                 Belum ada Season aktif.
               </p>
-              <p className="text-xs text-[#6F767E]">
+              <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
                 {isAdmin
-                  ? 'Buka tab "Manajemen Season & SK" atau klik "Muat Data Contoh Season 3" di kanan atas.'
+                  ? 'Buka tab "Manajemen Season & SK" atau klik "Seed Season 3" di kanan atas.'
                   : 'Hubungi Super Admin untuk mengaktifkan Season turnamen terbaru.'}
               </p>
             </div>
           ) : (
             <>
-              {/* Registered Teams & Documents Audit Grid */}
-              <div className="bg-white rounded-3xl p-6 border border-[#E2E7EF] space-y-4">
+              {/* Registered Teams & Documents Audit Grid (Locked-height scrollable container) */}
+              <div className="bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h2 className="text-base font-display font-bold text-[#12161F]">
+                    <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
                       Tim Terdaftar — {GAME_META[selectedGame].name} ({teams.length})
                     </h2>
-                    <p className="text-xs text-[#64748B]">
-                      Roster pemain lengkap dengan foto player & pemeriksaan dokumen
+                    <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+                      Roster pemain lengkap dengan foto player & pemeriksaan dokumen (PDF / JPEG / PNG)
                     </p>
                   </div>
-                  <Users className="w-5 h-5 text-[#1D4ED8]" />
+                  <Users className="w-5 h-5 text-[#1D4ED8] dark:text-[#60A5FA]" />
                 </div>
 
                 {teams.length === 0 ? (
-                  <p className="py-8 text-center text-xs text-[#64748B] bg-[#F8FAFC] rounded-2xl">
+                  <p className="py-8 text-center text-xs text-[#64748B] dark:text-[#94A3B8] bg-[#F8FAFC] dark:bg-[#1A2430] rounded-2xl">
                     Belum ada tim terdaftar untuk {GAME_META[selectedGame].name} pada Season ini.
                   </p>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 max-h-[480px] overflow-y-auto pr-1">
                     {teams.map((t) => {
                       const teamPlayers = players.filter((p) => p.teamId === t.id);
+                      const docFormatLabel =
+                        t.docMimeType === 'application/pdf'
+                          ? 'PDF'
+                          : t.docMimeType === 'image/png'
+                            ? 'PNG'
+                            : 'JPG';
                       return (
                         <div
                           key={t.id}
-                          className="p-4 rounded-2xl border border-[#E2E7EF] bg-[#F8FAFC] flex flex-col justify-between gap-3"
+                          className="p-4 rounded-2xl border border-[#E2E7EF] dark:border-[#243242] bg-[#F8FAFC] dark:bg-[#1A2430] flex flex-col justify-between gap-3"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-3 min-w-0">
@@ -1380,10 +1772,13 @@ export function Dashboard({
                                 size="md"
                               />
                               <div className="min-w-0">
-                                <p className="text-sm font-bold text-[#12161F] truncate">
+                                <p
+                                  title={t.name}
+                                  className="text-sm font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                                >
                                   {t.name}
                                 </p>
-                                <p className="text-[11px] font-mono-tabular text-[#64748B]">
+                                <p className="text-[11px] font-mono-tabular text-[#64748B] dark:text-[#94A3B8] truncate">
                                   {t.shortTag} · {t.status}
                                 </p>
                               </div>
@@ -1393,19 +1788,19 @@ export function Dashboard({
                               type="button"
                               onClick={() => void handleDeleteTeam(t.id)}
                               aria-label="Hapus tim"
-                              className="p-1.5 rounded-lg text-[#64748B] hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                              className="p-1.5 rounded-lg text-[#64748B] dark:text-[#94A3B8] hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/15 cursor-pointer shrink-0"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           </div>
 
                           {/* Player Roster with Photo & Quick Photo Update */}
-                          <div className="space-y-1.5">
+                          <div className="space-y-1.5 max-h-[190px] overflow-y-auto pr-0.5">
                             {teamPlayers.length > 0 ? (
                               teamPlayers.map((pl) => (
                                 <div
                                   key={pl.id}
-                                  className="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-xl border border-[#E2E7EF]"
+                                  className="flex items-center justify-between gap-2 bg-white dark:bg-[#131C26] px-2.5 py-1.5 rounded-xl border border-[#E2E7EF] dark:border-[#243242]"
                                 >
                                   <div className="flex items-center gap-2 min-w-0">
                                     <PlayerAvatar
@@ -1415,18 +1810,21 @@ export function Dashboard({
                                       size="sm"
                                     />
                                     <div className="min-w-0">
-                                      <p className="text-xs font-bold text-[#12161F] truncate">
+                                      <p
+                                        title={pl.nickname}
+                                        className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                                      >
                                         {pl.nickname}
                                       </p>
-                                      <p className="text-[10px] text-[#64748B] truncate">
+                                      <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8] truncate">
                                         {pl.roleInTeam}
                                       </p>
                                     </div>
                                   </div>
 
                                   <label
-                                    title="Ganti Foto Player (.png / .jpg / .webp)"
-                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[#F1F4F8] hover:bg-[#DBEAFE] text-[10px] font-semibold text-[#1D4ED8] shrink-0 cursor-pointer"
+                                    title="Ganti Foto Player (.jpg / .jpeg / .png)"
+                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[#F1F4F8] dark:bg-[#1A2430] hover:bg-[#DBEAFE] dark:hover:bg-[#1D4ED8]/25 text-[10px] font-semibold text-[#1D4ED8] dark:text-[#60A5FA] shrink-0 cursor-pointer"
                                   >
                                     <Camera className="w-3 h-3" />
                                     <span>
@@ -1436,7 +1834,7 @@ export function Dashboard({
                                     </span>
                                     <input
                                       type="file"
-                                      accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                                      accept=".png,.jpg,.jpeg,image/png,image/jpeg"
                                       className="hidden"
                                       onChange={(e) =>
                                         void handleUpdatePlayerPhoto(
@@ -1449,8 +1847,8 @@ export function Dashboard({
                                 </div>
                               ))
                             ) : (
-                              <div className="text-xs text-[#64748B]">
-                                <span className="font-semibold text-[#12161F]">
+                              <div className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+                                <span className="font-semibold text-[#12161F] dark:text-[#F1F5F9]">
                                   Roster:{' '}
                                 </span>
                                 {t.playerNames.join(', ')}
@@ -1458,19 +1856,24 @@ export function Dashboard({
                             )}
                           </div>
 
-                          <div className="flex items-center justify-between pt-1 border-t border-[#E2E7EF]">
+                          <div className="flex items-center justify-between pt-1 border-t border-[#E2E7EF] dark:border-[#243242]">
                             {t.docFileId ? (
                               <button
                                 type="button"
                                 onClick={() => setPreviewFileId(t.docFileId!)}
-                                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D4ED8] hover:underline cursor-pointer"
+                                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D4ED8] dark:text-[#60A5FA] hover:underline cursor-pointer"
                               >
                                 <Eye className="w-3.5 h-3.5" />
-                                Preview Berkas ({t.docMimeType === 'application/pdf' ? 'PDF' : 'JPG'})
+                                Preview Berkas ({docFormatLabel})
                               </button>
                             ) : (
-                              <span className="text-[11px] text-[#64748B]">
+                              <span className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
                                 Tanpa lampiran berkas
+                              </span>
+                            )}
+                            {isGoogleDriveFileId(t.docFileId) && (
+                              <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                                Drive
                               </span>
                             )}
                           </div>
@@ -1481,30 +1884,32 @@ export function Dashboard({
                 )}
               </div>
 
-              {/* Game-Specific Module */}
-              {selectedGame === 'ml' ? (
-                <div className="space-y-6">
-                  <MlBracketEditor
-                    key={targetSeason.id}
+              {/* Game-Specific Score Input Module */}
+              <div id="score-input-section">
+                {selectedGame === 'ml' ? (
+                  <div className="space-y-6">
+                    <MlBracketEditor
+                      key={targetSeason.id}
+                      seasonId={targetSeason.id}
+                      matches={mlMatches}
+                      teams={teams}
+                      actorRoleLabel={actorRoleLabel}
+                    />
+                    <MlBracketView matches={mlMatches} teams={teams} />
+                  </div>
+                ) : (
+                  <BattleRoyaleScoreForm
+                    key={`${selectedGame}-${targetSeason.id}`}
                     seasonId={targetSeason.id}
-                    matches={mlMatches}
+                    game={selectedGame}
                     teams={teams}
+                    players={players}
+                    results={selectedGame === 'pubgm' ? pubgmResults : ffResults}
+                    playerLogs={selectedGame === 'pubgm' ? pubgmLogs : ffLogs}
                     actorRoleLabel={actorRoleLabel}
                   />
-                  <MlBracketView matches={mlMatches} teams={teams} />
-                </div>
-              ) : (
-                <BattleRoyaleScoreForm
-                  key={`${selectedGame}-${targetSeason.id}`}
-                  seasonId={targetSeason.id}
-                  game={selectedGame}
-                  teams={teams}
-                  players={players}
-                  results={selectedGame === 'pubgm' ? pubgmResults : ffResults}
-                  playerLogs={selectedGame === 'pubgm' ? pubgmLogs : ffLogs}
-                  actorRoleLabel={actorRoleLabel}
-                />
-              )}
+                )}
+              </div>
             </>
           )}
         </div>

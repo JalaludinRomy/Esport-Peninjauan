@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
   CheckCircle2,
+  Cloud,
   Code2,
   Copy,
   Database,
@@ -10,6 +11,7 @@ import {
   ExternalLink,
   Image as ImageIcon,
   Loader2,
+  LogOut,
   RefreshCw,
   RotateCcw,
   Save,
@@ -20,6 +22,11 @@ import {
 import type { DocumentMimeType, GameSlug, SiteSettings } from '../../types/database.ts';
 import { apiGet, apiPatch, apiPost } from '../../lib/api.ts';
 import { FALCON_PRESET_LOGO_URL, GAME_META } from '../../lib/assets.ts';
+import {
+  signInWithGoogleDrive,
+  signOutGoogleDrive,
+  useGoogleDriveAuth,
+} from '../../lib/googleDrive.ts';
 import { SUPABASE_SCHEMA_SQL } from '../../lib/schemaSql.ts';
 import { useSiteSettingsRealtime } from '../../lib/tournamentHooks.ts';
 import { FileUploader } from '../shared/FileUploader.tsx';
@@ -65,6 +72,7 @@ ADMIN_PASSWORD=MASUKKAN_PASSWORD_ADMIN_ANDA`;
 export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
   const queryClient = useQueryClient();
   const { data: settings } = useSiteSettingsRealtime();
+  const driveAuth = useGoogleDriveAuth();
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
   // Logo & Branding form state
@@ -112,6 +120,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
   const [backupBusy, setBackupBusy] = useState(false);
   const [dbActionMsg, setDbActionMsg] = useState<string | null>(null);
   const [dbActionErr, setDbActionErr] = useState<string | null>(null);
+  const [driveErr, setDriveErr] = useState<string | null>(null);
 
   useEffect(() => {
     if (!settings) return;
@@ -248,7 +257,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
   ) => (
     <div
       key={game}
-      className="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E2E7EF] space-y-3"
+      className="p-4 rounded-2xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] space-y-3"
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -259,10 +268,10 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
             overrideFileId={fileId}
           />
           <div>
-            <p className="text-xs font-bold text-[#12161F]">
+            <p className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9]">
               Logo {GAME_META[game].name}
             </p>
-            <p className="text-[11px] text-[#64748B]">
+            <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
               {fileId || urlVal.trim()
                 ? 'Menggunakan Logo Kustom/Original'
                 : 'Menggunakan Emblem Bawaan'}
@@ -279,7 +288,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
               setFileName(null);
               setMime(null);
             }}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-[#E2E7EF] text-[11px] font-semibold text-[#64748B] hover:text-red-600 cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
           >
             <RotateCcw className="w-3 h-3" />
             Reset
@@ -288,7 +297,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
       </div>
 
       <FileUploader
-        label={`Upload Logo ${GAME_META[game].shortName} (.png / .jpg / .webp)`}
+        label={`Upload Logo ${GAME_META[game].shortName} (.jpg / .jpeg / .png)`}
         category="brand_logo"
         game={game}
         seasonId={seasonId}
@@ -321,28 +330,122 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
           }
         }}
         placeholder={`Atau tempel URL logo resmi ${GAME_META[game].shortName}...`}
-        className="w-full px-3 py-2 rounded-xl bg-white border border-[#E2E7EF] text-xs outline-none focus:border-[#2563EB]"
+        className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#2563EB]"
       />
     </div>
   );
 
   return (
     <div className="space-y-6">
+      {/* GOOGLE DRIVE OAUTH STATUS */}
+      <div className="bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div
+              className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
+                driveAuth.connected
+                  ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                  : 'bg-[#EFF6FF] dark:bg-[#1D4ED8]/20 text-[#1D4ED8] dark:text-[#60A5FA]'
+              }`}
+            >
+              <Cloud className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-[11px] font-semibold text-[#1D4ED8] dark:text-[#60A5FA]">
+                Penyimpanan Berkas Upload (Google Drive · PDF / JPEG / PNG)
+              </p>
+              <h2 className="text-base font-display font-extrabold text-[#12161F] dark:text-[#F1F5F9]">
+                {driveAuth.connected
+                  ? `Google Drive Aktif (${driveAuth.userEmail ?? 'Akun Terhubung'})`
+                  : 'Hubungkan Google Drive untuk Upload Berkas'}
+              </h2>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            {driveAuth.connected ? (
+              <button
+                type="button"
+                onClick={() => void signOutGoogleDrive()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#334155] text-xs font-semibold text-[#64748B] dark:text-[#94A3B8] hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                Putuskan Google Drive
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={driveAuth.loading}
+                onClick={async () => {
+                  setDriveErr(null);
+                  try {
+                    await signInWithGoogleDrive();
+                  } catch (err) {
+                    setDriveErr(
+                      err instanceof Error ? err.message : 'Gagal menghubungkan Google Drive.',
+                    );
+                  }
+                }}
+                className="gsi-material-button shrink-0 disabled:opacity-60"
+              >
+                <span className="gsi-material-button-content-wrapper">
+                  <span className="gsi-material-button-icon" aria-hidden="true">
+                    <svg viewBox="0 0 48 48" className="w-4 h-4">
+                      <path
+                        fill="#EA4335"
+                        d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+                      />
+                      <path
+                        fill="#4285F4"
+                        d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+                      />
+                      <path
+                        fill="#FBBC05"
+                        d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+                      />
+                      <path
+                        fill="#34A853"
+                        d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+                      />
+                    </svg>
+                  </span>
+                  <span className="gsi-material-button-contents">
+                    {driveAuth.loading
+                      ? 'Menghubungkan...'
+                      : 'Sign in with Google — Hubungkan Drive'}
+                  </span>
+                </span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        <p className="text-xs text-[#64748B] dark:text-[#94A3B8] leading-relaxed">
+          Seluruh berkas <span className="font-semibold">PDF, JPEG, dan PNG</span> (SK Kepanitiaan, berkas pendaftaran tim, foto player, dan logo) diunggah langsung ke Google Drive bila akun terhubung dan tautannya (<span className="font-mono-tabular">gdrive_*</span>) disimpan ke database Supabase. Jika Google Drive belum ditautkan, sistem otomatis memakai mode pratinjau aman lokal/server.
+        </p>
+
+        {(driveErr || driveAuth.error) && (
+          <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-xs text-amber-800 dark:text-amber-300">
+            {driveErr ?? driveAuth.error}
+          </div>
+        )}
+      </div>
+
       {/* PART A: BRANDING, LOGO WEB/FALCON & LOGO GAME ORIGINAL */}
       <form
         onSubmit={handleSaveSettings}
-        className="bg-white rounded-3xl p-6 border border-[#E2E7EF] space-y-6"
+        className="bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-6"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-2xl bg-[#EFF6FF] dark:bg-[#1D4ED8]/20 text-[#1D4ED8] dark:text-[#60A5FA] flex items-center justify-center shrink-0">
               <ImageIcon className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-display font-bold text-[#12161F]">
+              <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
                 Pengaturan Identitas Web, Logo Falcon & Logo Game
               </h2>
-              <p className="text-xs text-[#64748B]">
+              <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
                 Unggah logo Web/Falcon dan logo original PUBGM, Mobile Legends, serta Free Fire untuk tampil di seluruh halaman
               </p>
             </div>
@@ -363,19 +466,19 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
         </div>
 
         {settingsMsg && (
-          <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-800">
+          <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-xs font-medium text-emerald-800 dark:text-emerald-300">
             {settingsMsg}
           </div>
         )}
         {settingsErr && (
-          <div className="p-3 rounded-2xl bg-red-50 border border-red-200 text-xs font-medium text-red-700">
+          <div className="p-3 rounded-2xl bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 text-xs font-medium text-red-700 dark:text-red-300">
             {settingsErr}
           </div>
         )}
 
         {/* Web Name + Logo Web / Falcon */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <div className="p-5 rounded-2xl bg-[#F8FAFC] border border-[#E2E7EF] space-y-4">
+          <div className="p-5 rounded-2xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] space-y-4">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <WebBrandLogo
@@ -384,10 +487,10 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
                   overrideFileId={webLogoFileId}
                 />
                 <div>
-                  <p className="text-xs font-bold text-[#12161F]">
+                  <p className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9]">
                     Logo Web / Falcon Utama
                   </p>
-                  <p className="text-[11px] text-[#64748B]">
+                  <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
                     Tampil di navbar atas dan halaman login
                   </p>
                 </div>
@@ -415,7 +518,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
                       setWebLogoFileName(null);
                       setWebLogoMime(null);
                     }}
-                    className="p-1.5 rounded-full bg-white border border-[#E2E7EF] text-[#64748B] hover:text-red-600 cursor-pointer"
+                    className="p-1.5 rounded-full bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-[#64748B] dark:text-[#94A3B8] hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
                     title="Reset logo web"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
@@ -425,7 +528,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-[#12161F]">
+              <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
                 Nama Platform / Web
               </label>
               <input
@@ -434,12 +537,12 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
                 maxLength={60}
                 value={siteName}
                 onChange={(e) => setSiteName(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E2E7EF] text-sm font-semibold outline-none focus:border-[#2563EB]"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-sm font-semibold text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#2563EB]"
               />
             </div>
 
             <FileUploader
-              label="Unggah Logo Web / Falcon (.png / .jpg / .webp)"
+              label="Unggah Logo Web / Falcon (.jpg / .jpeg / .png)"
               category="brand_logo"
               game="all"
               seasonId={seasonId}
@@ -472,7 +575,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
                 }
               }}
               placeholder="Atau tempel URL gambar logo Falcon / Web..."
-              className="w-full px-3 py-2 rounded-xl bg-white border border-[#E2E7EF] text-xs outline-none focus:border-[#2563EB]"
+              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#2563EB]"
             />
           </div>
 
@@ -517,24 +620,24 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
         </div>
       </form>
 
-      {/* PART B: PENGATURAN DATABASE SUPABASE (SEPERTI GAMBAR REFERENSI) */}
-      <div className="bg-white rounded-3xl p-6 border border-[#E2E7EF] space-y-5">
+      {/* PART B: PENGATURAN DATABASE SUPABASE */}
+      <div className="bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <div
               className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
                 isSupabaseActive
-                  ? 'bg-emerald-50 text-emerald-700'
-                  : 'bg-amber-50 text-amber-700'
+                  ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                  : 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300'
               }`}
             >
               <Database className="w-5 h-5" />
             </div>
             <div>
-              <p className="text-[11px] font-semibold text-[#1D4ED8]">
+              <p className="text-[11px] font-semibold text-[#1D4ED8] dark:text-[#60A5FA]">
                 Integrasi Database Cloud & Sinkronisasi Lintas Perangkat
               </p>
-              <h2 className="text-lg font-display font-extrabold text-[#12161F]">
+              <h2 className="text-lg font-display font-extrabold text-[#12161F] dark:text-[#F1F5F9]">
                 {isSupabaseActive
                   ? 'Mode Cloud Supabase Aktif'
                   : 'Mode Memori Sementara (Supabase Belum Aktif)'}
@@ -547,7 +650,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
               type="button"
               disabled={backupBusy}
               onClick={() => void handleExportBackup()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-xs font-semibold text-[#12161F] cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-[#1A2430] hover:bg-[#F8FAFC] dark:hover:bg-[#243242] border border-[#CBD5E1] dark:border-[#334155] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer disabled:opacity-60"
             >
               <Download className="w-3.5 h-3.5" />
               Ekspor Cadangan (.json)
@@ -557,7 +660,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
               type="button"
               disabled={backupBusy}
               onClick={() => importInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-xs font-semibold text-[#12161F] cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-[#1A2430] hover:bg-[#F8FAFC] dark:hover:bg-[#243242] border border-[#CBD5E1] dark:border-[#334155] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer disabled:opacity-60"
             >
               <Upload className="w-3.5 h-3.5" />
               Impor Cadangan (.json)
@@ -573,8 +676,8 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
             <span
               className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border ${
                 isSupabaseActive
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                  : 'bg-amber-50 text-amber-800 border-amber-200'
+                  ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
+                  : 'bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-500/30'
               }`}
             >
               {isSupabaseActive ? (
@@ -588,12 +691,12 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
         </div>
 
         {/* Summary Strip */}
-        <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E2E7EF] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="p-4 rounded-2xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <p className="text-[11px] font-semibold text-[#64748B]">
+            <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
               Isi Database Saat Ini ({isSupabaseActive ? 'Cloud Supabase' : 'Memori Preview'})
             </p>
-            <p className="text-xs font-mono-tabular font-bold text-[#12161F]">
+            <p className="text-xs font-mono-tabular font-bold text-[#12161F] dark:text-[#F1F5F9]">
               {dbSummary
                 ? `${dbSummary.counts.seasons} Season · ${dbSummary.counts.teams} Tim · ${dbSummary.counts.players} Pemain · ${dbSummary.counts.matchResults} Match BR · ${dbSummary.counts.mlBrackets} Bracket ML · ${dbSummary.counts.posts} Postingan · ${dbSummary.counts.committeeAccounts} Akun Panitia`
                 : 'Memuat ringkasan data...'}
@@ -604,7 +707,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
             type="button"
             onClick={() => void refetchSummary()}
             disabled={loadingSummary}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#EFF6FF] border border-[#CBD5E1] text-xs font-bold text-[#12161F] cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-[#131C26] hover:bg-[#EFF6FF] dark:hover:bg-[#243242] border border-[#CBD5E1] dark:border-[#334155] text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer shrink-0"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loadingSummary ? 'animate-spin' : ''}`} />
             Cek Isi Cloud
@@ -614,8 +717,8 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
         <div
           className={`p-3.5 rounded-2xl border text-xs font-medium flex items-center gap-2 ${
             isSupabaseActive
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-              : 'bg-amber-50 border-amber-200 text-amber-900'
+              ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
+              : 'bg-amber-50 dark:bg-amber-500/15 border-amber-200 dark:border-amber-500/30 text-amber-900 dark:text-amber-200'
           }`}
         >
           {isSupabaseActive ? (
@@ -636,18 +739,18 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
         </div>
 
         {summaryError && (
-          <div className="p-3 rounded-2xl bg-red-50 border border-red-200 text-xs font-medium text-red-700">
+          <div className="p-3 rounded-2xl bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 text-xs font-medium text-red-700 dark:text-red-300">
             Gagal membaca ringkasan cloud:{' '}
             {summaryError instanceof Error ? summaryError.message : 'Coba uji koneksi di bawah.'}
           </div>
         )}
         {dbActionMsg && (
-          <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-800">
+          <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-xs font-medium text-emerald-800 dark:text-emerald-300">
             {dbActionMsg}
           </div>
         )}
         {dbActionErr && (
-          <div className="p-3 rounded-2xl bg-red-50 border border-red-200 text-xs font-medium text-red-700">
+          <div className="p-3 rounded-2xl bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 text-xs font-medium text-red-700 dark:text-red-300">
             {dbActionErr}
           </div>
         )}
@@ -656,27 +759,27 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
       {/* 2-COLUMN LOWER CARDS: KREDENSIAL & PANDUAN 3 MENIT */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Left: Kredensial Koneksi API & Status Environment */}
-        <div className="bg-white rounded-3xl p-6 border border-[#E2E7EF] space-y-4">
+        <div className="bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-4">
           <div>
-            <h3 className="text-base font-display font-bold text-[#12161F]">
+            <h3 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
               Kredensial Koneksi API & Environment Vercel
             </h3>
-            <p className="text-xs text-[#64748B]">
+            <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
               Status konfigurasi environment server (kunci rahasia tetap tersimpan aman di server)
             </p>
           </div>
 
           <div className="space-y-2 text-xs">
-            <div className="flex items-center justify-between p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E7EF]">
-              <span className="font-mono-tabular font-semibold text-[#12161F]">
+            <div className="flex items-center justify-between p-3 rounded-xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242]">
+              <span className="font-mono-tabular font-semibold text-[#12161F] dark:text-[#F1F5F9]">
                 SUPABASE_URL / VITE_SUPABASE_URL
               </span>
               <span
                 className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                   dbSummary?.envStatus.hasSupabaseUrl ||
                   dbSummary?.envStatus.hasViteSupabaseUrl
-                    ? 'bg-emerald-50 text-emerald-700'
-                    : 'bg-red-50 text-red-700'
+                    ? 'bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-red-50 dark:bg-red-500/20 text-red-700 dark:text-red-300'
                 }`}
               >
                 {dbSummary?.envStatus.hasSupabaseUrl ||
@@ -686,45 +789,45 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
               </span>
             </div>
 
-            <div className="flex items-center justify-between p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E7EF]">
-              <span className="font-mono-tabular font-semibold text-[#12161F]">
+            <div className="flex items-center justify-between p-3 rounded-xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242]">
+              <span className="font-mono-tabular font-semibold text-[#12161F] dark:text-[#F1F5F9]">
                 SUPABASE_SERVICE_ROLE_KEY
               </span>
               <span
                 className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                   dbSummary?.envStatus.hasServiceRoleKey
-                    ? 'bg-emerald-50 text-emerald-700'
-                    : 'bg-red-50 text-red-700'
+                    ? 'bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-red-50 dark:bg-red-500/20 text-red-700 dark:text-red-300'
                 }`}
               >
                 {dbSummary?.envStatus.hasServiceRoleKey ? 'Terpasang' : 'Wajib Diisi'}
               </span>
             </div>
 
-            <div className="flex items-center justify-between p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E7EF]">
-              <span className="font-mono-tabular font-semibold text-[#12161F]">
+            <div className="flex items-center justify-between p-3 rounded-xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242]">
+              <span className="font-mono-tabular font-semibold text-[#12161F] dark:text-[#F1F5F9]">
                 VITE_SUPABASE_ANON_KEY (Realtime)
               </span>
               <span
                 className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                   dbSummary?.envStatus.hasViteAnonKey
-                    ? 'bg-emerald-50 text-emerald-700'
-                    : 'bg-amber-50 text-amber-800'
+                    ? 'bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-amber-50 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300'
                 }`}
               >
                 {dbSummary?.envStatus.hasViteAnonKey ? 'Terpasang' : 'Opsional'}
               </span>
             </div>
 
-            <div className="flex items-center justify-between p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E7EF]">
-              <span className="font-mono-tabular font-semibold text-[#12161F]">
+            <div className="flex items-center justify-between p-3 rounded-xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242]">
+              <span className="font-mono-tabular font-semibold text-[#12161F] dark:text-[#F1F5F9]">
                 ADMIN_USERNAME & ADMIN_PASSWORD
               </span>
               <span
                 className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                   dbSummary?.envStatus.hasAdminPasswordEnv
-                    ? 'bg-emerald-50 text-emerald-700'
-                    : 'bg-[#EFF6FF] text-[#1D4ED8]'
+                    ? 'bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-[#EFF6FF] dark:bg-[#1D4ED8]/20 text-[#1D4ED8] dark:text-[#93C5FD]'
                 }`}
               >
                 {dbSummary?.envStatus.hasAdminPasswordEnv
@@ -752,7 +855,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
             <button
               type="button"
               onClick={() => void copyText(VERCEL_ENV_TEMPLATE, 'env')}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#F3F5F8] hover:bg-[#E2E7EF] text-[#12161F] text-xs font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#F3F5F8] dark:bg-[#1A2430] hover:bg-[#E2E7EF] dark:hover:bg-[#243242] text-[#12161F] dark:text-[#F1F5F9] text-xs font-bold cursor-pointer"
             >
               {copiedEnv ? (
                 <Check className="w-3.5 h-3.5 text-emerald-600" />
@@ -767,14 +870,14 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
             <div
               className={`p-4 rounded-2xl border space-y-3 text-xs ${
                 dbTestResult.connected
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                  : 'bg-amber-50 border-amber-200 text-amber-900'
+                  ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30 text-emerald-900 dark:text-emerald-200'
+                  : 'bg-amber-50 dark:bg-amber-500/15 border-amber-200 dark:border-amber-500/30 text-amber-900 dark:text-amber-200'
               }`}
             >
               <p className="font-bold">{dbTestResult.message}</p>
 
               {dbTestResult.diagnosticHint && (
-                <div className="p-3 rounded-xl bg-white/90 border border-amber-200 text-[#12161F] leading-relaxed space-y-2">
+                <div className="p-3 rounded-xl bg-white/90 dark:bg-[#131C26] border border-amber-200 dark:border-amber-500/30 text-[#12161F] dark:text-[#F1F5F9] leading-relaxed space-y-2">
                   <p className="font-semibold">{dbTestResult.diagnosticHint}</p>
                   {!dbTestResult.connected && (
                     <button
@@ -794,7 +897,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
               )}
 
               {dbTestResult.sampleError && (
-                <p className="px-2.5 py-1.5 rounded-lg bg-red-50 border border-red-200 font-mono-tabular text-[11px] text-red-800 break-words">
+                <p className="px-2.5 py-1.5 rounded-lg bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 font-mono-tabular text-[11px] text-red-800 dark:text-red-300 break-words">
                   Detail Error Supabase: {dbTestResult.sampleError}
                 </p>
               )}
@@ -807,8 +910,8 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
                       title={t.error ?? 'Tabel siap'}
                       className={`px-2 py-1 rounded-lg font-mono-tabular text-[11px] font-semibold ${
                         t.ok
-                          ? 'bg-white/80 text-emerald-800'
-                          : 'bg-red-100 text-red-800'
+                          ? 'bg-white/80 dark:bg-[#131C26] text-emerald-800 dark:text-emerald-300'
+                          : 'bg-red-100 dark:bg-red-500/20 text-red-800 dark:text-red-300'
                       }`}
                     >
                       {t.ok ? 'OK' : 'ERR'} · {t.name}
@@ -819,47 +922,55 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
             </div>
           )}
 
-          <div className="p-3.5 rounded-2xl bg-[#EFF6FF] border border-[#BFDBFE] text-[11px] text-[#1E3A8A] leading-relaxed space-y-1.5">
+          <div className="p-3.5 rounded-2xl bg-[#EFF6FF] dark:bg-[#1D4ED8]/15 border border-[#BFDBFE] dark:border-[#1D4ED8]/40 text-[11px] text-[#1E3A8A] dark:text-[#BFDBFE] leading-relaxed space-y-1.5">
             <p className="font-bold">Penting untuk Vercel / Hosting:</p>
             <p>
               Tambahkan variabel berikut di <strong>Vercel → Settings → Environment Variables</strong>, lalu klik <strong>Redeploy</strong>:
             </p>
-            <pre className="p-2.5 rounded-xl bg-white/80 text-[10px] font-mono-tabular overflow-x-auto text-[#12161F]">
+            <pre className="p-2.5 rounded-xl bg-white/80 dark:bg-[#0B1117] text-[10px] font-mono-tabular overflow-x-auto text-[#12161F] dark:text-[#E2E8F0]">
               {VERCEL_ENV_TEMPLATE}
             </pre>
           </div>
         </div>
 
         {/* Right: Panduan Setup 3 Menit & Kode SQL Anti Error */}
-        <div className="bg-white rounded-3xl p-6 border border-[#E2E7EF] space-y-4 flex flex-col justify-between">
+        <div className="bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-4 flex flex-col justify-between">
           <div className="space-y-4">
             <div>
-              <h3 className="text-base font-display font-bold text-[#12161F]">
+              <h3 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
                 Panduan Setup 3 Menit & SQL Anti-Error
               </h3>
-              <p className="text-xs text-[#64748B]">
+              <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
                 Langkah cepat menghubungkan database Supabase untuk turnamen Esport Peninjauan
               </p>
             </div>
 
-            <ol className="space-y-3 text-xs text-[#334155] leading-relaxed">
+            <ol className="space-y-3 text-xs text-[#334155] dark:text-[#CBD5E1] leading-relaxed">
               <li>
-                <strong className="text-[#12161F]">1. Buat Project Gratis</strong>
+                <strong className="text-[#12161F] dark:text-[#F1F5F9]">
+                  1. Buat Project Gratis
+                </strong>
                 <br />
                 Daftar atau login di supabase.com, klik <strong>New Project</strong> (contoh nama: <span className="font-mono-tabular">esport-peninjauan</span>).
               </li>
               <li>
-                <strong className="text-[#12161F]">2. Jalankan Skema SQL Anti-Error</strong>
+                <strong className="text-[#12161F] dark:text-[#F1F5F9]">
+                  2. Jalankan Skema SQL Anti-Error
+                </strong>
                 <br />
                 Buka menu <strong>SQL Editor → New Query</strong> di Supabase, klik tombol <strong>Salin Kode Skema SQL</strong> di bawah, tempel, lalu klik <strong>Run</strong>.
               </li>
               <li>
-                <strong className="text-[#12161F]">3. Salin Kunci API Project Settings</strong>
+                <strong className="text-[#12161F] dark:text-[#F1F5F9]">
+                  3. Salin Kunci API Project Settings
+                </strong>
                 <br />
                 Masuk ke <strong>Project Settings → API</strong>, salin <strong>Project URL</strong>, <strong>service_role key</strong>, dan <strong>anon public key</strong> ke Vercel Environment Variables.
               </li>
               <li>
-                <strong className="text-[#12161F]">4. Redeploy & Uji Koneksi</strong>
+                <strong className="text-[#12161F] dark:text-[#F1F5F9]">
+                  4. Redeploy & Uji Koneksi
+                </strong>
                 <br />
                 Setelah Redeploy di Vercel, klik <strong>Uji Koneksi Supabase</strong> di panel sebelah kiri hingga seluruh 11 tabel berstatus OK.
               </li>
@@ -884,7 +995,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
               <button
                 type="button"
                 onClick={() => setShowSqlModal((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#F3F5F8] hover:bg-[#E2E7EF] text-[#12161F] text-xs font-bold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#F3F5F8] dark:bg-[#1A2430] hover:bg-[#E2E7EF] dark:hover:bg-[#243242] text-[#12161F] dark:text-[#F1F5F9] text-xs font-bold cursor-pointer"
               >
                 <Code2 className="w-3.5 h-3.5" />
                 {showSqlModal ? 'Tutup SQL' : 'Lihat Skema SQL'}
@@ -894,7 +1005,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
                 href="https://supabase.com/dashboard"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#92400E] text-xs font-bold"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#FEF3C7] dark:bg-amber-500/20 hover:bg-[#FDE68A] dark:hover:bg-amber-500/30 text-[#92400E] dark:text-amber-300 text-xs font-bold"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 Buka Supabase
@@ -902,7 +1013,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
             </div>
 
             {showSqlModal && (
-              <pre className="max-h-72 overflow-auto p-3.5 rounded-2xl bg-[#12161F] text-[#E2E8F0] text-[11px] font-mono-tabular leading-relaxed">
+              <pre className="max-h-72 overflow-auto p-3.5 rounded-2xl bg-[#12161F] dark:bg-[#0B1117] border border-transparent dark:border-[#243242] text-[#E2E8F0] text-[11px] font-mono-tabular leading-relaxed">
                 {SUPABASE_SCHEMA_SQL}
               </pre>
             )}

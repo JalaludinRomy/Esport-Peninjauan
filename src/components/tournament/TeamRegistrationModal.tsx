@@ -122,6 +122,7 @@ export function TeamRegistrationModal({
         game,
         seasonId,
         imageOnly: true,
+        allowPng: true,
       });
       updatePlayer(idx, {
         photoFileId: res.fileId,
@@ -186,24 +187,24 @@ export function TeamRegistrationModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
     >
-      <div className="bg-white rounded-3xl w-full max-w-2xl max-h-[90vh] flex flex-col border border-[#E2E7EF] shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#E2E7EF]">
-          <div>
-            <h3 className="text-base font-display font-bold text-[#12161F]">
+      <div className="bg-white dark:bg-[#131C26] rounded-3xl w-full max-w-2xl max-h-[90vh] flex flex-col border border-[#E2E7EF] dark:border-[#243242] shadow-2xl overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#E2E7EF] dark:border-[#243242]">
+          <div className="min-w-0">
+            <h3 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
               Daftar Tim & Roster — {GAME_META[game].name}
             </h3>
-            <p className="text-xs text-[#64748B]">
-              Maksimal 5 pemain per tim lengkap dengan foto player & dokumen verifikasi
+            <p className="text-xs text-[#64748B] dark:text-[#94A3B8] truncate">
+              Maksimal 5 pemain per tim lengkap dengan foto player & dokumen verifikasi (PDF/JPEG/PNG via Google Drive)
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-full bg-[#F1F4F8] hover:bg-[#E2E7EF] cursor-pointer"
+            className="p-2 rounded-full bg-[#F1F4F8] dark:bg-[#1A2430] hover:bg-[#E2E7EF] dark:hover:bg-[#243242] text-[#12161F] dark:text-[#F1F5F9] cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -212,19 +213,23 @@ export function TeamRegistrationModal({
         <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="sm:col-span-2 space-y-1.5">
-              <label className="text-xs font-semibold text-[#12161F]">Nama Tim</label>
+              <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+                Nama Tim
+              </label>
               <input
                 type="text"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Contoh: Garuda Esport"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F1F4F8] border border-transparent focus:border-[#1D4ED8] focus:bg-white text-sm outline-none"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F1F4F8] dark:bg-[#1A2430] border border-transparent focus:border-[#1D4ED8] focus:bg-white dark:focus:bg-[#131C26] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-[#12161F]">Tag (2-6 Huruf)</label>
+              <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+                Tag (2-6 Huruf)
+              </label>
               <input
                 type="text"
                 required
@@ -232,14 +237,16 @@ export function TeamRegistrationModal({
                 value={shortTag}
                 onChange={(e) => setShortTag(e.target.value.toUpperCase())}
                 placeholder="GRDA"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F1F4F8] border border-transparent focus:border-[#1D4ED8] focus:bg-white text-sm font-mono-tabular uppercase outline-none"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F1F4F8] dark:bg-[#1A2430] border border-transparent focus:border-[#1D4ED8] focus:bg-white dark:focus:bg-[#131C26] text-sm text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular uppercase outline-none"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-[#12161F]">Pilih Emblem Tim</label>
+              <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+                Pilih Emblem Tim
+              </label>
               <div className="flex items-center gap-2 flex-wrap">
                 {TEAM_CREST_PRESETS.map((preset) => (
                   <button
@@ -248,8 +255,8 @@ export function TeamRegistrationModal({
                     onClick={() => setCrestUrl(preset.url)}
                     className={`p-1 rounded-2xl border-2 transition-colors cursor-pointer ${
                       crestUrl === preset.url
-                        ? 'border-[#1D4ED8] bg-[#DBEAFE]'
-                        : 'border-transparent bg-[#F1F4F8]'
+                        ? 'border-[#1D4ED8] bg-[#DBEAFE] dark:bg-[#1D4ED8]/20'
+                        : 'border-transparent bg-[#F1F4F8] dark:bg-[#1A2430]'
                     }`}
                     title={preset.label}
                   >
@@ -265,11 +272,13 @@ export function TeamRegistrationModal({
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-[#1A1D1F]">Status Berkas</label>
+              <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+                Status Berkas
+              </label>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as 'VERIFIED' | 'PENDING')}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] text-sm outline-none"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F1F4F8] dark:bg-[#1A2430] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none"
               >
                 <option value="VERIFIED">Terverifikasi (Siap Tanding)</option>
                 <option value="PENDING">Menunggu Verifikasi Berkas</option>
@@ -278,7 +287,7 @@ export function TeamRegistrationModal({
           </div>
 
           <FileUploader
-            label="Bukti Pembayaran / Identitas Tim (.jpg / .pdf)"
+            label="Bukti Pembayaran / Identitas Tim (.pdf / .jpg / .png)"
             category="team_doc"
             game={game}
             seasonId={seasonId}
@@ -292,14 +301,14 @@ export function TeamRegistrationModal({
 
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-[#1A1D1F]">
+              <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
                 Anggota Roster & Foto Player ({roster.length}/5 Pemain)
               </label>
               {roster.length < 5 && (
                 <button
                   type="button"
                   onClick={addPlayerRow}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] dark:text-[#60A5FA] hover:underline cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   Tambah Pemain
@@ -307,14 +316,15 @@ export function TeamRegistrationModal({
               )}
             </div>
 
-            <div className="space-y-2.5">
+            {/* Locked scrollable roster block */}
+            <div className="max-h-[290px] overflow-y-auto space-y-2.5 pr-1">
               {roster.map((player, idx) => (
                 <div
                   key={idx}
-                  className="bg-[#F8FAFC] p-3 rounded-2xl border border-[#E2E7EF] space-y-2"
+                  className="bg-[#F8FAFC] dark:bg-[#1A2430] p-3 rounded-2xl border border-[#E2E7EF] dark:border-[#243242] space-y-2"
                 >
                   <div className="grid grid-cols-12 gap-2 items-center">
-                    <div className="col-span-12 sm:col-span-5 flex items-center gap-2">
+                    <div className="col-span-12 sm:col-span-5 flex items-center gap-2 min-w-0">
                       <PlayerAvatar
                         nickname={player.nickname || `P${idx + 1}`}
                         photoUrl={player.photoUrl}
@@ -328,7 +338,7 @@ export function TeamRegistrationModal({
                         onChange={(e) =>
                           updatePlayer(idx, { nickname: e.target.value })
                         }
-                        className="w-full px-3 py-2 rounded-xl bg-white border border-[#E2E7EF] text-xs outline-none"
+                        className="w-full min-w-0 px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
                       />
                     </div>
                     <input
@@ -338,14 +348,14 @@ export function TeamRegistrationModal({
                       onChange={(e) =>
                         updatePlayer(idx, { inGameId: e.target.value })
                       }
-                      className="col-span-5 sm:col-span-3 px-3 py-2 rounded-xl bg-white border border-[#E2E7EF] text-xs font-mono-tabular outline-none"
+                      className="col-span-5 sm:col-span-3 px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular outline-none"
                     />
                     <select
                       value={player.roleInTeam}
                       onChange={(e) =>
                         updatePlayer(idx, { roleInTeam: e.target.value })
                       }
-                      className="col-span-5 sm:col-span-3 px-2.5 py-2 rounded-xl bg-white border border-[#E2E7EF] text-xs outline-none"
+                      className="col-span-5 sm:col-span-3 px-2.5 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
                     >
                       {GAME_META[game].roles.map((r) => (
                         <option key={r} value={r}>
@@ -357,16 +367,16 @@ export function TeamRegistrationModal({
                       type="button"
                       disabled={roster.length <= 1}
                       onClick={() => removePlayerRow(idx)}
-                      className="col-span-2 sm:col-span-1 flex items-center justify-center p-1.5 text-[#64748B] hover:text-red-600 disabled:opacity-30 cursor-pointer"
+                      className="col-span-2 sm:col-span-1 flex items-center justify-center p-1.5 text-[#64748B] dark:text-[#94A3B8] hover:text-red-600 disabled:opacity-30 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
 
-                  {/* Player Photo Picker / Upload */}
-                  <div className="flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-[#E2E7EF]">
+                  {/* Player Photo Picker / Upload (.jpg/.jpeg/.png) */}
+                  <div className="flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-[#E2E7EF] dark:border-[#243242]">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-[11px] font-medium text-[#64748B] mr-1">
+                      <span className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8] mr-1">
                         Foto Player:
                       </span>
                       {PLAYER_PORTRAIT_PRESETS.map((preset) => (
@@ -396,7 +406,7 @@ export function TeamRegistrationModal({
                       ))}
                     </div>
 
-                    <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-[#CBD5E1] hover:border-[#1D4ED8] text-[11px] font-semibold text-[#12161F] cursor-pointer">
+                    <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-[#131C26] border border-[#CBD5E1] dark:border-[#334155] hover:border-[#1D4ED8] text-[11px] font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer">
                       {uploadingPhotoIdx === idx ? (
                         <Loader2 className="w-3 h-3 animate-spin text-[#1D4ED8]" />
                       ) : (
@@ -407,11 +417,11 @@ export function TeamRegistrationModal({
                           ? 'Mengunggah...'
                           : player.photoFileId
                             ? 'Foto Terunggah (Ganti)'
-                            : 'Upload .JPG'}
+                            : 'Upload .JPG/.PNG'}
                       </span>
                       <input
                         type="file"
-                        accept=".jpg,.jpeg,image/jpeg"
+                        accept=".jpg,.jpeg,.png,image/jpeg,image/png"
                         className="hidden"
                         onChange={(e) =>
                           void handleUploadPlayerPhoto(idx, e.target.files?.[0])
@@ -425,7 +435,7 @@ export function TeamRegistrationModal({
           </div>
 
           {error && (
-            <div className="p-3 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
+            <div className="p-3 rounded-2xl bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 text-xs text-red-700 dark:text-red-300 font-medium">
               {error}
             </div>
           )}
@@ -434,7 +444,7 @@ export function TeamRegistrationModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-2.5 rounded-full bg-[#F1F4F8] hover:bg-[#E2E7EF] text-xs font-semibold text-[#12161F] cursor-pointer"
+              className="px-5 py-2.5 rounded-full bg-[#F1F4F8] dark:bg-[#1A2430] hover:bg-[#E2E7EF] dark:hover:bg-[#243242] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer"
             >
               Batal
             </button>

@@ -721,6 +721,12 @@ export function createApiApp(): express.Express {
       res.status(400).json({ error: 'ID dokumen tidak valid.' });
       return;
     }
+    if (docId.startsWith('gdrive_')) {
+      res.status(404).json({
+        error: 'Berkas ini disimpan di Google Drive. Gunakan modul Google Drive untuk pratinjau.',
+      });
+      return;
+    }
     try {
       const record = await dbStore.getDocument(docId);
       if (!record) {
@@ -900,7 +906,9 @@ export function createApiApp(): express.Express {
           skFileId: cleanId(req.body?.skFileId) || null,
           skFileName: req.body?.skFileName ? String(req.body.skFileName).slice(0, 200) : null,
           skMimeType:
-            req.body?.skMimeType === 'application/pdf' || req.body?.skMimeType === 'image/jpeg'
+            req.body?.skMimeType === 'application/pdf' ||
+            req.body?.skMimeType === 'image/jpeg' ||
+            req.body?.skMimeType === 'image/png'
               ? req.body.skMimeType
               : null,
           createdBy: req.authUser!.sub,
@@ -933,7 +941,9 @@ export function createApiApp(): express.Express {
           patch.skFileId = cleanId(req.body.skFileId) || null;
           patch.skFileName = req.body.skFileName ? String(req.body.skFileName).slice(0, 200) : null;
           patch.skMimeType =
-            req.body.skMimeType === 'application/pdf' || req.body.skMimeType === 'image/jpeg'
+            req.body.skMimeType === 'application/pdf' ||
+            req.body.skMimeType === 'image/jpeg' ||
+            req.body.skMimeType === 'image/png'
               ? req.body.skMimeType
               : null;
         }
@@ -1378,7 +1388,9 @@ export function createApiApp(): express.Express {
           docFileId: cleanId(req.body?.docFileId) || null,
           docFileName: req.body?.docFileName ? String(req.body.docFileName).slice(0, 200) : null,
           docMimeType:
-            req.body?.docMimeType === 'application/pdf' || req.body?.docMimeType === 'image/jpeg'
+            req.body?.docMimeType === 'application/pdf' ||
+            req.body?.docMimeType === 'image/jpeg' ||
+            req.body?.docMimeType === 'image/png'
               ? req.body.docMimeType
               : null,
           createdBy: req.authUser!.sub,

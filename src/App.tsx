@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { GameSlug } from './types/database.ts';
 import { clearAuthSession } from './lib/api.ts';
+import { ThemeProvider } from './lib/theme.tsx';
 import {
   useAuthSession,
   useNotificationsFeed,
@@ -45,7 +46,7 @@ function EsportPeninjauanShell() {
   const siteName = siteSettings?.siteName ?? 'Esport Peninjauan';
 
   return (
-    <div className="min-h-screen bg-[#F3F5F8] text-[#12161F] flex flex-col">
+    <div className="min-h-screen bg-[#F3F5F8] dark:bg-[#0B1117] text-[#12161F] dark:text-[#F1F5F9] flex flex-col transition-colors">
       <div className="h-1 w-full tri-game-bar" />
       <NavbarPill
         currentView={currentView}
@@ -108,10 +109,13 @@ function EsportPeninjauanShell() {
           ))}
       </div>
 
-      <footer className="border-t border-[#E2E7EF] bg-white/75">
-        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#64748B]">
-          <p className="font-semibold text-[#12161F]">
-            {siteName} <span className="font-normal text-[#64748B]">· Portal Resmi Klasemen & Bracket Turnamen</span>
+      <footer className="border-t border-[#E2E7EF] dark:border-[#243242] bg-white/75 dark:bg-[#131C26]/80 transition-colors">
+        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#64748B] dark:text-[#94A3B8]">
+          <p className="font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+            {siteName}{' '}
+            <span className="font-normal text-[#64748B] dark:text-[#94A3B8]">
+              · Portal Resmi Klasemen & Bracket Turnamen
+            </span>
           </p>
           <p>PUBG Mobile · Mobile Legends · Free Fire</p>
         </div>
@@ -129,9 +133,11 @@ function EsportPeninjauanShell() {
 export default function App() {
   return (
     <ErrorBoundary>
-      <QueryClientProvider client={queryClient}>
-        <EsportPeninjauanShell />
-      </QueryClientProvider>
+      <ThemeProvider>
+        <QueryClientProvider client={queryClient}>
+          <EsportPeninjauanShell />
+        </QueryClientProvider>
+      </ThemeProvider>
     </ErrorBoundary>
   );
 }

@@ -1,0 +1,508 @@
+import { useEffect, useState } from 'react';
+import { getApps, initializeApp, type FirebaseApp } from 'firebase/app';
+import {
+  getAuth,
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  type Auth,
+  type User,
+} from 'firebase/auth';
+import firebaseConfig from '../../firebase-applet-config.json';
+import type { DriveFileMetadata } from '../types/database.ts';
+
+export const GOOGLE_DRIVE_SCOPES = [
+  'https://www.googleapis.com/auth/drive.file',
+] as const;
+
+export const ALLOWED_DRIVE_MIME_TYPES = [
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+] as const;
+
+export type AllowedDriveMimeType = (typeof ALLOWED_DRIVE_MIME_TYPES)[number];
+
+export const MAX_DRIVE_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
+
+export interface GoogleDriveAuthState {
+  configured: boolean;
+  connected: boolean;
+  loading: boolean;
+  userEmail: string | null;
+  userName: string | null;
+  userPhotoUrl: string | null;
+  error: string | null;
+}
+
+// Keep Google OAuth access token strictly in JS module memory (never localStorage/sessionStorage)
+let memoryAccessToken: string | null = null;
+let memoryTokenExpiresAt = 0;
+let firebaseAppInstance: FirebaseApp | null = null;
+let firebaseAuthInstance: Auth | null = null;
+let currentFirebaseUser: User | null = null;
+let lastAuthError: string | null = null;
+let authConnecting = false;
+let authListenerInitialized = false;
+
+const listeners = new Set<() => void>();
+
+function notifyListeners() {
+  listeners.forEach((fn) => fn());
+}
+
+function getFirebaseConfigSafe() {
+  const hasApiKey = Boolean(firebaseConfig?.apiKey && firebaseConfig?.authDomain);
+  return { hasApiKey, config: firebaseConfig };
+}
+
+function ensureFirebaseAuth(): Auth | null {
+  const { hasApiKey, config } = getFirebaseConfigSafe();
+  if (!hasApiKey) return null;
+
+  if (!firebaseAppInstance) {
+    firebaseAppInstance =
+      getApps().length > 0 ? getApps()[0] : initializeApp(config);
+  }
+  if (!firebaseAuthInstance) {
+    firebaseAuthInstance = getAuth(firebaseAppInstance);
+  }
+  if (!authListenerInitialized) {
+    authListenerInitialized = true;
+    onAuthStateChanged(firebaseAuthInstance, (user) => {
+      currentFirebaseUser = user;
+      if (!user) {
+        memoryAccessToken = null;
+        memoryTokenExpiresAt = 0;
+      }
+      notifyListeners();
+    });
+  }
+  return firebaseAuthInstance;
+}
+
+export function getGoogleDriveAuthState(): GoogleDriveAuthState {
+  const { hasApiKey } = getFirebaseConfigSafe();
+  if (typeof window !== 'undefined' && hasApiKey) {
+    ensureFirebaseAuth();
+  }
+  const tokenValid =
+    Boolean(memoryAccessToken) && Date.now() < memoryTokenExpiresAt;
+  return {
+    configured: hasApiKey,
+    connected: Boolean(currentFirebaseUser && tokenValid),
+    loading: authConnecting,
+    userEmail: currentFirebaseUser?.email ?? null,
+    userName: currentFirebaseUser?.displayName ?? null,
+    userPhotoUrl: currentFirebaseUser?.photoURL ?? null,
+    error: lastAuthError,
+  };
+}
+
+export function subscribeGoogleDriveAuth(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function useGoogleDriveAuth(): GoogleDriveAuthState {
+  const [state, setState] = useState<GoogleDriveAuthState>(() =>
+    getGoogleDriveAuthState(),
+  );
+
+  useEffect(() => {
+    setState(getGoogleDriveAuthState());
+    return subscribeGoogleDriveAuth(() => {
+      setState(getGoogleDriveAuthState());
+    });
+  }, []);
+
+  return state;
+}
+
+export function hasActiveGoogleDriveToken(): boolean {
+  return Boolean(memoryAccessToken) && Date.now() < memoryTokenExpiresAt;
+}
+
+export async function signInWithGoogleDrive(): Promise<GoogleDriveAuthState> {
+  const auth = ensureFirebaseAuth();
+  if (!auth) {
+    lastAuthError =
+      'Konfigurasi OAuth Google Drive belum tersedia pada firebase-applet-config.json.';
+    notifyListeners();
+    throw new Error(lastAuthError);
+  }
+
+  authConnecting = true;
+  lastAuthError = null;
+  notifyListeners();
+
+  try {
+    const provider = new GoogleAuthProvider();
+    for (const scope of GOOGLE_DRIVE_SCOPES) {
+      provider.addScope(scope);
+    }
+    provider.setCustomParameters({
+      prompt: 'consent',
+      include_granted_scopes: 'true',
+    });
+
+    const result = await signInWithPopup(auth, provider);
+    const credential = GoogleAuthProvider.credentialFromResult(result);
+    const token = credential?.accessToken ?? null;
+
+    if (!token) {
+      throw new Error(
+        'Izin akses Google Drive tidak diberikan. Pastikan Anda mencentang akses Google Drive saat login.',
+      );
+    }
+
+    currentFirebaseUser = result.user;
+    memoryAccessToken = token;
+    memoryTokenExpiresAt = Date.now() + 50 * 60 * 1000;
+    lastAuthError = null;
+    notifyListeners();
+    return getGoogleDriveAuthState();
+  } catch (err) {
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: unknown }).code)
+        : '';
+
+    if (code === 'auth/unauthorized-domain') {
+      lastAuthError = `Domain "${window.location.hostname}" belum terdaftar di Firebase Authorized Domains. Tambahkan domain ini di Firebase Console atau gunakan mode pratinjau lokal.`;
+    } else if (code === 'auth/popup-blocked') {
+      lastAuthError =
+        'Popup login Google diblokir browser. Izinkan popup untuk situs ini lalu coba kembali.';
+    } else if (code === 'auth/popup-closed-by-user') {
+      lastAuthError = 'Login Google Drive dibatalkan.';
+    } else {
+      lastAuthError =
+        err instanceof Error
+          ? err.message
+          : 'Gagal menghubungkan akun Google Drive.';
+    }
+    notifyListeners();
+    throw new Error(lastAuthError);
+  } finally {
+    authConnecting = false;
+    notifyListeners();
+  }
+}
+
+export async function signOutGoogleDrive(): Promise<void> {
+  memoryAccessToken = null;
+  memoryTokenExpiresAt = 0;
+  currentFirebaseUser = null;
+  lastAuthError = null;
+  const auth = ensureFirebaseAuth();
+  if (auth) {
+    try {
+      await signOut(auth);
+    } catch {
+      // Ignore signOut errors
+    }
+  }
+  notifyListeners();
+}
+
+export function validateGoogleDriveFile(
+  file: File,
+  options?: { imageOnly?: boolean },
+): {
+  valid: boolean;
+  mimeType?: AllowedDriveMimeType;
+  error?: string;
+} {
+  const lower = file.name.toLowerCase();
+  const isJpg =
+    file.type === 'image/jpeg' ||
+    lower.endsWith('.jpg') ||
+    lower.endsWith('.jpeg');
+  const isPng = file.type === 'image/png' || lower.endsWith('.png');
+  const isPdf = file.type === 'application/pdf' || lower.endsWith('.pdf');
+
+  if (options?.imageOnly) {
+    if (!isJpg && !isPng) {
+      return {
+        valid: false,
+        error: 'Hanya menerima gambar format .jpg, .jpeg, atau .png.',
+      };
+    }
+  } else if (!isJpg && !isPng && !isPdf) {
+    return {
+      valid: false,
+      error:
+        'Format file tidak didukung. Hanya menerima file .pdf, .jpg/.jpeg, atau .png.',
+    };
+  }
+
+  if (file.size <= 0 || file.size > MAX_DRIVE_FILE_BYTES) {
+    return {
+      valid: false,
+      error: 'Ukuran file maksimal 10 MB untuk Google Drive.',
+    };
+  }
+
+  const mimeType: AllowedDriveMimeType = isPdf
+    ? 'application/pdf'
+    : isPng
+      ? 'image/png'
+      : 'image/jpeg';
+
+  return { valid: true, mimeType };
+}
+
+export function isGoogleDriveFileId(fileId: string | null | undefined): boolean {
+  return Boolean(fileId && fileId.startsWith('gdrive_'));
+}
+
+export function extractGoogleDriveId(fileId: string): string {
+  return fileId.startsWith('gdrive_') ? fileId.slice('gdrive_'.length) : fileId;
+}
+
+export function getGoogleDriveWebViewUrl(fileIdOrDriveId: string): string {
+  const driveId = extractGoogleDriveId(fileIdOrDriveId);
+  return `https://drive.google.com/file/d/${encodeURIComponent(driveId)}/view`;
+}
+
+export function getGoogleDriveEmbedUrl(fileIdOrDriveId: string): string {
+  const driveId = extractGoogleDriveId(fileIdOrDriveId);
+  return `https://drive.google.com/file/d/${encodeURIComponent(driveId)}/preview`;
+}
+
+export function getGoogleDriveThumbnailUrl(fileIdOrDriveId: string): string {
+  const driveId = extractGoogleDriveId(fileIdOrDriveId);
+  return `https://drive.google.com/thumbnail?id=${encodeURIComponent(driveId)}&sz=w1200`;
+}
+
+async function handleDriveApiResponse(res: Response): Promise<Response> {
+  if (res.status === 401) {
+    memoryAccessToken = null;
+    memoryTokenExpiresAt = 0;
+    notifyListeners();
+    throw new Error(
+      'Sesi Google Drive kedaluwarsa (401). Silakan klik Hubungkan Google Drive kembali.',
+    );
+  }
+  if (!res.ok) {
+    let detail = '';
+    try {
+      const json = (await res.json()) as { error?: { message?: string } };
+      detail = json?.error?.message ?? '';
+    } catch {
+      detail = '';
+    }
+    throw new Error(
+      detail || `Permintaan Google Drive gagal (HTTP ${res.status}).`,
+    );
+  }
+  return res;
+}
+
+export async function uploadFileToGoogleDrive(
+  file: File,
+  options?: {
+    category?: string;
+    game?: string;
+    seasonId?: string;
+    imageOnly?: boolean;
+    makePublicReadable?: boolean;
+  },
+): Promise<DriveFileMetadata> {
+  const validation = validateGoogleDriveFile(file, {
+    imageOnly: options?.imageOnly,
+  });
+  if (!validation.valid || !validation.mimeType) {
+    throw new Error(validation.error ?? 'Berkas tidak valid.');
+  }
+
+  if (!hasActiveGoogleDriveToken() || !memoryAccessToken) {
+    throw new Error(
+      'Akun Google Drive belum terhubung. Klik tombol "Hubungkan Google Drive" terlebih dahulu.',
+    );
+  }
+
+  const folderId = (import.meta.env.VITE_GOOGLE_DRIVE_FOLDER_ID ?? '')
+    .trim()
+    .replace(/^['"]+|['"]+$/g, '');
+
+  const safeName = file.name.slice(0, 180);
+  const metadata: Record<string, unknown> = {
+    name: safeName,
+    mimeType: validation.mimeType,
+    description: `Esport Peninjauan | category=${options?.category ?? 'doc'} | game=${options?.game ?? 'all'} | season=${options?.seasonId ?? 'active'}`,
+    ...(folderId ? { parents: [folderId] } : {}),
+  };
+
+  const boundary = `ep_drive_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  const metadataPart =
+    `--${boundary}\r\n` +
+    `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+    `${JSON.stringify(metadata)}\r\n` +
+    `--${boundary}\r\n` +
+    `Content-Type: ${validation.mimeType}\r\n\r\n`;
+  const closingPart = `\r\n--${boundary}--`;
+
+  const bodyBlob = new Blob([metadataPart, file, closingPart], {
+    type: `multipart/related; boundary=${boundary}`,
+  });
+
+  const uploadRes = await fetch(
+    'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType,size,webViewLink,webContentLink,thumbnailLink',
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${memoryAccessToken}`,
+      },
+      body: bodyBlob,
+    },
+  );
+
+  await handleDriveApiResponse(uploadRes);
+  const uploaded = (await uploadRes.json()) as {
+    id: string;
+    name?: string;
+    mimeType?: string;
+    size?: string;
+    webViewLink?: string;
+    thumbnailLink?: string;
+  };
+
+  if (options?.makePublicReadable !== false) {
+    try {
+      await fetch(
+        `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(uploaded.id)}/permissions`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${memoryAccessToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            role: 'reader',
+            type: 'anyone',
+          }),
+        },
+      );
+    } catch {
+      // Best-effort public read permission; authenticated preview still works via Bearer token
+    }
+  }
+
+  const storedFileId = `gdrive_${uploaded.id}`;
+  const resolvedMime = (uploaded.mimeType as AllowedDriveMimeType | undefined) ?? validation.mimeType;
+
+  return {
+    driveFileId: uploaded.id,
+    storedFileId,
+    fileName: uploaded.name ?? safeName,
+    mimeType: resolvedMime,
+    sizeBytes: Number(uploaded.size ?? file.size),
+    webViewLink: uploaded.webViewLink ?? getGoogleDriveWebViewUrl(uploaded.id),
+    previewUrl:
+      resolvedMime === 'application/pdf'
+        ? getGoogleDriveEmbedUrl(uploaded.id)
+        : getGoogleDriveThumbnailUrl(uploaded.id),
+    source: 'google_drive',
+  };
+}
+
+export async function fetchGoogleDrivePreview(fileId: string): Promise<{
+  driveFileId: string;
+  fileName: string;
+  mimeType: AllowedDriveMimeType;
+  fileSize: number;
+  webViewLink: string;
+  objectUrl: string | null;
+  embedUrl: string;
+  thumbnailUrl: string;
+}> {
+  const driveId = extractGoogleDriveId(fileId);
+  const webViewLink = getGoogleDriveWebViewUrl(driveId);
+  const embedUrl = getGoogleDriveEmbedUrl(driveId);
+  const thumbnailUrl = getGoogleDriveThumbnailUrl(driveId);
+
+  if (!hasActiveGoogleDriveToken() || !memoryAccessToken) {
+    return {
+      driveFileId: driveId,
+      fileName: `Berkas Google Drive (${driveId.slice(0, 8)}...)`,
+      mimeType: 'application/pdf',
+      fileSize: 0,
+      webViewLink,
+      objectUrl: null,
+      embedUrl,
+      thumbnailUrl,
+    };
+  }
+
+  const metaRes = await fetch(
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveId)}?fields=id,name,mimeType,size,webViewLink`,
+    {
+      headers: {
+        Authorization: `Bearer ${memoryAccessToken}`,
+      },
+    },
+  );
+  await handleDriveApiResponse(metaRes);
+  const metaJson = (await metaRes.json()) as {
+    id: string;
+    name?: string;
+    mimeType?: string;
+    size?: string;
+    webViewLink?: string;
+  };
+
+  const mediaRes = await fetch(
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveId)}?alt=media`,
+    {
+      headers: {
+        Authorization: `Bearer ${memoryAccessToken}`,
+      },
+    },
+  );
+  await handleDriveApiResponse(mediaRes);
+  const blob = await mediaRes.blob();
+  const objectUrl = URL.createObjectURL(blob);
+
+  const mimeType: AllowedDriveMimeType =
+    metaJson.mimeType === 'image/png'
+      ? 'image/png'
+      : metaJson.mimeType === 'image/jpeg'
+        ? 'image/jpeg'
+        : 'application/pdf';
+
+  return {
+    driveFileId: driveId,
+    fileName: metaJson.name ?? `gdrive-${driveId}`,
+    mimeType,
+    fileSize: Number(metaJson.size ?? blob.size),
+    webViewLink: metaJson.webViewLink ?? webViewLink,
+    objectUrl,
+    embedUrl,
+    thumbnailUrl,
+  };
+}
+
+/**
+ * Deletes a file on Google Drive. UI MUST request explicit user confirmation before calling this!
+ */
+export async function deleteGoogleDriveFile(fileId: string): Promise<void> {
+  if (!hasActiveGoogleDriveToken() || !memoryAccessToken) {
+    throw new Error('Hubungkan Google Drive untuk menghapus berkas di Drive.');
+  }
+  const driveId = extractGoogleDriveId(fileId);
+  const res = await fetch(
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveId)}`,
+    {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${memoryAccessToken}`,
+      },
+    },
+  );
+  if (res.status === 404) return;
+  await handleDriveApiResponse(res);
+}
