@@ -7,6 +7,7 @@ interface UserAvatarProps {
   avatarUrl?: string | null;
   avatarFileId?: string | null;
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+  shape?: 'circle' | 'portrait';
   className?: string;
 }
 
@@ -23,6 +24,7 @@ export function UserAvatar({
   avatarUrl,
   avatarFileId,
   size = 'sm',
+  shape = 'circle',
   className = '',
 }: UserAvatarProps) {
   const [resolvedUrl, setResolvedUrl] = useState<string | null>(avatarUrl ?? null);
@@ -59,6 +61,8 @@ export function UserAvatar({
     .join('')
     .toUpperCase();
 
+  const isPortrait = shape === 'portrait';
+
   if (resolvedUrl && !imgError) {
     return (
       <img
@@ -66,17 +70,25 @@ export function UserAvatar({
         alt={`Foto profil ${name}`}
         referrerPolicy="no-referrer"
         onError={() => setImgError(true)}
-        className={`${SIZE_MAP[size]} rounded-full object-cover bg-white dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#334155] shrink-0 ${className}`}
+        className={
+          isPortrait
+            ? `w-full h-full object-cover object-top bg-white dark:bg-[#1A2430] ${className}`
+            : `${SIZE_MAP[size]} rounded-full object-cover bg-white dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#334155] shrink-0 ${className}`
+        }
       />
     );
   }
 
   return (
     <span
-      className={`${SIZE_MAP[size]} rounded-full bg-gradient-to-br from-[#1D4ED8] to-[#12161F] text-[#FBBF24] border border-[#F2A900]/40 font-display font-bold flex items-center justify-center shrink-0 select-none ${className}`}
+      className={
+        isPortrait
+          ? `w-full h-full bg-gradient-to-br from-[#1D4ED8] via-[#1E3A8A] to-[#12161F] text-[#FBBF24] font-display font-extrabold text-4xl flex items-center justify-center select-none ${className}`
+          : `${SIZE_MAP[size]} rounded-full bg-gradient-to-br from-[#1D4ED8] to-[#12161F] text-[#FBBF24] border border-[#F2A900]/40 font-display font-bold flex items-center justify-center shrink-0 select-none ${className}`
+      }
       title={name}
     >
-      {initials || <User className="w-3.5 h-3.5" />}
+      {initials || <User className={isPortrait ? 'w-12 h-12' : 'w-3.5 h-3.5'} />}
     </span>
   );
 }

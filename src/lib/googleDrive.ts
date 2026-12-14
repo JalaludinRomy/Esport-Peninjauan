@@ -172,7 +172,7 @@ export async function signInWithGoogleDrive(): Promise<GoogleDriveAuthState> {
         : '';
 
     if (code === 'auth/unauthorized-domain') {
-      lastAuthError = `Domain "${window.location.hostname}" belum terdaftar di Firebase Authorized Domains. Tambahkan domain ini di Firebase Console atau gunakan mode pratinjau lokal.`;
+      lastAuthError = `Domain "${window.location.hostname}" belum terdaftar di Firebase Authorized Domains. Buka Firebase Console (gen-lang-client-0298937241) → Authentication → Settings → Authorized domains lalu tambahkan "${window.location.hostname}".`;
     } else if (code === 'auth/popup-blocked') {
       lastAuthError =
         'Popup login Google diblokir browser. Izinkan popup untuk situs ini lalu coba kembali.';

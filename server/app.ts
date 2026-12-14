@@ -1212,21 +1212,6 @@ export function createApiApp(): express.Express {
     },
   );
 
-  app.post(
-    '/api/seed-demo',
-    requireAuth,
-    requireAdmin,
-    async (req: AuthedRequest, res: Response) => {
-      try {
-        await dbStore.seedSampleSeason3(req.authUser!.sub);
-        res.json({ ok: true });
-      } catch (err) {
-        console.error('[POST /api/seed-demo]', err);
-        res.status(500).json({ error: 'Gagal memuat data contoh Season 3.' });
-      }
-    },
-  );
-
   // =========================================================================
   // PROTECTED PANITIA + ADMIN ROUTES
   // =========================================================================

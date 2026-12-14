@@ -10,7 +10,7 @@ import {
   LogOut,
   Megaphone,
   Moon,
-  ShieldCheck,
+  Settings,
   Sun,
   Trophy,
 } from 'lucide-react';
@@ -29,15 +29,18 @@ import { GameLogo, WebBrandLogo } from '../shared/GameLogo.tsx';
 import { UserAvatar } from '../shared/UserAvatar.tsx';
 
 export type AppView = 'public' | 'login' | 'dashboard';
+export type DashboardSection = 'overview' | 'pubgm' | 'ml' | 'ff' | 'settings';
 
 interface NavbarPillProps {
   currentView: AppView;
   activeGame: GameSlug;
+  dashboardSection: DashboardSection;
   isAuthorized: boolean;
   user: AuthUserProfile | null;
   notifications: NotificationItem[];
   siteName?: string;
   onSelectGame: (game: GameSlug) => void;
+  onSelectDashboardSection: (section: DashboardSection) => void;
   onNavigate: (view: AppView) => void;
   onOpenProfileModal: () => void;
   onLogout: () => void;
@@ -86,14 +89,23 @@ function formatRelativeTime(ts: string | null): string {
   return `${Math.floor(diffSec / 86400)}h lalu`;
 }
 
+function getAllowedGamesForUser(user: AuthUserProfile | null): GameSlug[] {
+  if (!user || user.role === 'super_admin') return ['pubgm', 'ml', 'ff'];
+  if (user.role === 'panitia_pubgm') return ['pubgm'];
+  if (user.role === 'panitia_ml') return ['ml'];
+  return ['ff'];
+}
+
 export function NavbarPill({
   currentView,
   activeGame,
+  dashboardSection,
   isAuthorized,
   user,
   notifications,
   siteName = 'Esport Peninjauan',
   onSelectGame,
+  onSelectDashboardSection,
   onNavigate,
   onOpenProfileModal,
   onLogout,
@@ -138,6 +150,15 @@ export function NavbarPill({
     }).length;
   }, [notifications, lastSeenMs]);
 
+  const allowedGames = useMemo(() => getAllowedGamesForUser(user), [user]);
+  const visibleGameTabs = useMemo(
+    () =>
+      isAuthorized
+        ? GAME_TABS.filter((tab) => allowedGames.includes(tab.id))
+        : GAME_TABS,
+    [isAuthorized, allowedGames],
+  );
+
   const markNotificationsRead = () => {
     const latestMs = notifications.reduce((max, item) => {
       const ms = parseTimestampMillis(item.createdAt);
@@ -158,12 +179,21 @@ export function NavbarPill({
     });
   };
 
+  const handleBrandClick = () => {
+    if (isAuthorized) {
+      onSelectDashboardSection('overview');
+      onNavigate('dashboard');
+    } else {
+      onNavigate('public');
+    }
+  };
+
   return (
     <header className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 pt-5 pb-3 flex items-center justify-between gap-3 sm:gap-5">
       {/* Zone 1: Brand logo & single-line wordmark */}
       <button
         type="button"
-        onClick={() => onNavigate('public')}
+        onClick={handleBrandClick}
         className="flex items-center gap-2.5 text-left cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-xl"
       >
         <WebBrandLogo size="lg" />
@@ -172,20 +202,45 @@ export function NavbarPill({
         </span>
       </button>
 
-      {/* Zone 2: Floating Pill Navigation Tabs with per-game esports colors */}
+      {/* Zone 2: Floating Pill Navigation Tabs */}
       <nav
-        aria-label="Navigasi Cabang Game"
+        aria-label="Navigasi Menu Utama"
         className="hidden md:flex items-center gap-1.5 p-1.5 bg-white dark:bg-[#131C26] rounded-full border border-[#E2E7EF] dark:border-[#243242]"
       >
-        {GAME_TABS.map((tab) => {
-          const isActive = currentView === 'public' && activeGame === tab.id;
+        {isAuthorized && (
+          <button
+            type="button"
+            onClick={() => {
+              onSelectDashboardSection('overview');
+              onNavigate('dashboard');
+            }}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+              currentView === 'dashboard' && dashboardSection === 'overview'
+                ? 'bg-[#1D4ED8] text-white shadow-sm'
+                : 'bg-[#F3F5F8] dark:bg-[#1A2430] text-[#64748B] dark:text-[#94A3B8] hover:text-[#12161F] dark:hover:text-[#F1F5F9] hover:bg-[#E7ECF3] dark:hover:bg-[#243242] border border-transparent'
+            }`}
+          >
+            <LayoutDashboard className="w-3.5 h-3.5" />
+            <span>Dashboard</span>
+          </button>
+        )}
+
+        {visibleGameTabs.map((tab) => {
+          const isActive = isAuthorized
+            ? currentView === 'dashboard' && dashboardSection === tab.id
+            : currentView === 'public' && activeGame === tab.id;
           return (
             <button
               key={tab.id}
               type="button"
               onClick={() => {
                 onSelectGame(tab.id);
-                onNavigate('public');
+                if (isAuthorized) {
+                  onSelectDashboardSection(tab.id);
+                  onNavigate('dashboard');
+                } else {
+                  onNavigate('public');
+                }
               }}
               className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
                 isActive
@@ -200,7 +255,7 @@ export function NavbarPill({
         })}
       </nav>
 
-      {/* Zone 3: Theme Toggle + Notification Bell + Google Drive + User Profile Menu */}
+      {/* Zone 3: Theme Toggle + Notification Bell + User Profile Menu */}
       <div
         ref={rightClusterRef}
         className="relative flex items-center gap-2 shrink-0"
@@ -267,10 +322,20 @@ export function NavbarPill({
                     key={item.id}
                     type="button"
                     onClick={() => {
-                      if (item.game !== 'all') {
-                        onSelectGame(item.game);
+                      if (isAuthorized) {
+                        if (item.game !== 'all' && allowedGames.includes(item.game)) {
+                          onSelectGame(item.game);
+                          onSelectDashboardSection(item.game);
+                        } else {
+                          onSelectDashboardSection('overview');
+                        }
+                        onNavigate('dashboard');
+                      } else {
+                        if (item.game !== 'all') {
+                          onSelectGame(item.game);
+                        }
+                        onNavigate('public');
                       }
-                      onNavigate('public');
                       setNotifOpen(false);
                     }}
                     className="w-full text-left px-4 py-3 hover:bg-[#F8FAFC] dark:hover:bg-[#1A2430] transition-colors flex items-start gap-3 cursor-pointer"
@@ -315,29 +380,9 @@ export function NavbarPill({
           </div>
         )}
 
-        {/* Authenticated User Switch & Profile Dropdown OR Login CTA */}
+        {/* Authenticated Profile Menu (Top-Right Only) OR Login CTA */}
         {isAuthorized && user ? (
           <>
-            <button
-              type="button"
-              onClick={() =>
-                onNavigate(currentView === 'dashboard' ? 'public' : 'dashboard')
-              }
-              className="hidden lg:inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              {currentView === 'dashboard' ? (
-                <>
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#FDE047]" />
-                  <span>Lihat Klasemen</span>
-                </>
-              ) : (
-                <>
-                  <LayoutDashboard className="w-3.5 h-3.5 text-[#FDE047]" />
-                  <span>Panel Panitia</span>
-                </>
-              )}
-            </button>
-
             <button
               type="button"
               onClick={() => {
@@ -426,24 +471,6 @@ export function NavbarPill({
                   <button
                     type="button"
                     onClick={() => {
-                      onNavigate(
-                        currentView === 'dashboard' ? 'public' : 'dashboard',
-                      );
-                      setProfileOpen(false);
-                    }}
-                    className="w-full px-3 py-2 rounded-xl hover:bg-[#F3F5F8] dark:hover:bg-[#1A2430] text-left text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] flex items-center gap-2.5 cursor-pointer"
-                  >
-                    <LayoutDashboard className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA]" />
-                    <span>
-                      {currentView === 'dashboard'
-                        ? 'Lihat Klasemen Publik'
-                        : 'Buka Panel Panitia'}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
                       setProfileOpen(false);
                       onOpenProfileModal();
                     }}
@@ -452,6 +479,25 @@ export function NavbarPill({
                     <KeyRound className="w-4 h-4 text-[#EA580C]" />
                     <span>Foto Profil, Reset Email & Password</span>
                   </button>
+
+                  {user.role === 'super_admin' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectDashboardSection('settings');
+                        onNavigate('dashboard');
+                        setProfileOpen(false);
+                      }}
+                      className={`w-full px-3 py-2 rounded-xl text-left text-xs font-semibold flex items-center gap-2.5 cursor-pointer ${
+                        currentView === 'dashboard' && dashboardSection === 'settings'
+                          ? 'bg-[#EFF6FF] dark:bg-[#1D4ED8]/25 text-[#1D4ED8] dark:text-[#93C5FD]'
+                          : 'hover:bg-[#EFF6FF] dark:hover:bg-[#1A2430] text-[#12161F] dark:text-[#F1F5F9]'
+                      }`}
+                    >
+                      <Settings className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA]" />
+                      <span>Pengaturan Web, Logo & Database</span>
+                    </button>
+                  )}
 
                   <button
                     type="button"

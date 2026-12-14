@@ -117,10 +117,16 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
   const [showSqlModal, setShowSqlModal] = useState(false);
   const [copiedSql, setCopiedSql] = useState(false);
   const [copiedEnv, setCopiedEnv] = useState(false);
+  const [copiedDomain, setCopiedDomain] = useState(false);
   const [backupBusy, setBackupBusy] = useState(false);
   const [dbActionMsg, setDbActionMsg] = useState<string | null>(null);
   const [dbActionErr, setDbActionErr] = useState<string | null>(null);
   const [driveErr, setDriveErr] = useState<string | null>(null);
+
+  const activeHostname =
+    typeof window !== 'undefined' && window.location.hostname
+      ? window.location.hostname
+      : 'esport-peninjauan.vercel.app';
 
   useEffect(() => {
     if (!settings) return;
@@ -227,15 +233,18 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
     }
   };
 
-  const copyText = async (val: string, kind: 'sql' | 'env') => {
+  const copyText = async (val: string, kind: 'sql' | 'env' | 'domain') => {
     try {
       await navigator.clipboard.writeText(val);
       if (kind === 'sql') {
         setCopiedSql(true);
         setTimeout(() => setCopiedSql(false), 2500);
-      } else {
+      } else if (kind === 'env') {
         setCopiedEnv(true);
         setTimeout(() => setCopiedEnv(false), 2500);
+      } else {
+        setCopiedDomain(true);
+        setTimeout(() => setCopiedDomain(false), 2500);
       }
     } catch {
       // Clipboard blocked
@@ -423,6 +432,69 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
         <p className="text-xs text-[#64748B] dark:text-[#94A3B8] leading-relaxed">
           Seluruh berkas <span className="font-semibold">PDF, JPEG, dan PNG</span> (SK Kepanitiaan, berkas pendaftaran tim, foto player, dan logo) diunggah langsung ke Google Drive bila akun terhubung dan tautannya (<span className="font-mono-tabular">gdrive_*</span>) disimpan ke database Supabase. Jika Google Drive belum ditautkan, sistem otomatis memakai mode pratinjau aman lokal/server.
         </p>
+
+        {/* 2-Column Drive Token & Firebase Authorized Domains Guide */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 p-4 rounded-2xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] text-xs">
+          <div className="space-y-1.5">
+            <p className="font-bold text-[#12161F] dark:text-[#F1F5F9]">
+              Model Akun Drive: 1 Akun Panitia vs. 1 User 1 Akun
+            </p>
+            <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] leading-relaxed">
+              Demi keamanan OAuth, token Google Drive hanya disimpan di memori sesi browser masing-masing pengguna (tidak disimpan di database Supabase). Anda dapat memakai{' '}
+              <strong className="text-[#12161F] dark:text-[#F1F5F9]">1 Akun Bersama Panitia</strong> atau tiap panitia menautkan akun Google masing-masing.
+            </p>
+          </div>
+
+          <div className="space-y-2.5 lg:border-l lg:border-[#E2E7EF] lg:dark:border-[#243242] lg:pl-4">
+            <p className="font-bold text-[#12161F] dark:text-[#F1F5F9]">
+              Jika Koneksi Google Drive Gagal (auth/unauthorized-domain atau Popup Diblokir)
+            </p>
+            <ol className="text-[11px] text-[#64748B] dark:text-[#94A3B8] space-y-1 leading-relaxed list-decimal pl-4">
+              <li>
+                Tambahkan domain aktif ini ke{' '}
+                <strong className="text-[#12161F] dark:text-[#F1F5F9]">
+                  Firebase Console (gen-lang-client-0298937241) → Authentication → Settings → Authorized domains
+                </strong>.
+              </li>
+              <li>
+                Jika membuka dari frame pratinjau, buka di tab baru dan izinkan popup browser.
+              </li>
+              <li>
+                Pastikan email Google terdaftar sebagai Test User bila OAuth Consent Screen berstatus Testing.
+              </li>
+            </ol>
+
+            <div className="flex items-center gap-2 flex-wrap pt-1">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-[11px] font-mono-tabular text-[#12161F] dark:text-[#F1F5F9]">
+                <span className="text-[#64748B] dark:text-[#94A3B8]">Domain Aktif:</span>
+                <strong>{activeHostname}</strong>
+              </span>
+
+              <button
+                type="button"
+                onClick={() => void copyText(activeHostname, 'domain')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-[#131C26] hover:bg-[#EFF6FF] dark:hover:bg-[#243242] border border-[#CBD5E1] dark:border-[#334155] text-[11px] font-bold text-[#1D4ED8] dark:text-[#60A5FA] cursor-pointer"
+              >
+                {copiedDomain ? (
+                  <Check className="w-3 h-3 text-emerald-600" />
+                ) : (
+                  <Copy className="w-3 h-3" />
+                )}
+                {copiedDomain ? 'Domain Tersalin' : 'Salin Domain'}
+              </button>
+
+              <a
+                href="https://console.firebase.google.com/project/gen-lang-client-0298937241/authentication/settings"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-[#131C26] hover:bg-[#EFF6FF] dark:hover:bg-[#243242] border border-[#CBD5E1] dark:border-[#334155] text-[11px] font-bold text-[#1D4ED8] dark:text-[#60A5FA]"
+              >
+                <ExternalLink className="w-3 h-3" />
+                Buka Authorized Domains Firebase
+              </a>
+            </div>
+          </div>
+        </div>
 
         {(driveErr || driveAuth.error) && (
           <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-xs text-amber-800 dark:text-amber-300">

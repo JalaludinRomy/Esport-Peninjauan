@@ -15,7 +15,6 @@ import type {
   StoredDocumentMeta,
   Team,
 } from '../src/types/database.ts';
-import { buildSampleDataset } from './seedData.ts';
 
 export interface StoredCommitteeRecord extends CommitteeUser {
   passwordHash: string;
@@ -95,17 +94,6 @@ class MemoryStore {
   activityFeed = new Map<string, ActivityFeedItem>();
   documents = new Map<string, StoredDocumentRecord>();
   siteSettings: SiteSettings = { ...DEFAULT_SITE_SETTINGS };
-
-  constructor() {
-    const sample = buildSampleDataset('system_showcase');
-    for (const s of sample.seasons) this.seasons.set(s.id, s);
-    for (const p of sample.posts) this.posts.set(p.id, p);
-    for (const t of sample.teams) this.teams.set(t.id, t);
-    for (const pl of sample.players) this.players.set(pl.id, pl);
-    for (const r of sample.matchResults) this.matchResults.set(r.id, r);
-    for (const b of sample.mlBrackets) this.mlBrackets.set(b.id, b);
-    for (const f of sample.activityFeed) this.activityFeed.set(f.id, f);
-  }
 }
 
 const mem = new MemoryStore();
@@ -1293,177 +1281,6 @@ export const dbStore = {
       return data ? mapDocument(data as Record<string, unknown>) : null;
     }
     return mem.documents.get(id) ?? null;
-  },
-
-  // ---- SEED SAMPLE ----
-  async seedSampleSeason3(actorId: string): Promise<void> {
-    const data = buildSampleDataset(actorId);
-    const now = new Date().toISOString();
-
-    if (supabase) {
-      // Archive any currently active seasons outside sample
-      await supabase
-        .from('seasons')
-        .update({ status: 'ARCHIVED', updated_at: now })
-        .eq('status', 'ACTIVE');
-
-      const { error: sErr } = await supabase.from('seasons').upsert(
-        data.seasons.map((s) => ({
-          id: s.id,
-          name: s.name,
-          season_number: s.seasonNumber,
-          status: s.status,
-          prize_pool: s.prizePool,
-          max_teams_per_game: s.maxTeamsPerGame,
-          start_date: s.startDate,
-          end_date: s.endDate,
-          sk_file_id: s.skFileId ?? null,
-          sk_file_name: s.skFileName ?? null,
-          sk_mime_type: s.skMimeType ?? null,
-          created_by: s.createdBy,
-          created_at: now,
-          updated_at: now,
-        })),
-      );
-      assertOk(sErr, 'seed.seasons');
-
-      const { error: postErr } = await supabase.from('posts').upsert(
-        data.posts.map((p) => ({
-          id: p.id,
-          season_id: p.seasonId,
-          game: p.game,
-          title: p.title,
-          content: p.content,
-          category: p.category,
-          cover_image_url: p.coverImageUrl ?? null,
-          cover_file_id: p.coverFileId ?? null,
-          pinned: p.pinned,
-          author_name: p.authorName,
-          created_by: p.createdBy,
-          created_at: now,
-          updated_at: now,
-        })),
-      );
-      assertOk(postErr, 'seed.posts');
-
-      const { error: tErr } = await supabase.from('teams').upsert(
-        data.teams.map((t) => ({
-          id: t.id,
-          season_id: t.seasonId,
-          game: t.game,
-          name: t.name,
-          short_tag: t.shortTag,
-          crest_url: t.crestUrl,
-          status: t.status,
-          player_names: t.playerNames,
-          doc_file_id: null,
-          doc_file_name: null,
-          doc_mime_type: null,
-          created_by: t.createdBy,
-          created_at: now,
-          updated_at: now,
-        })),
-      );
-      assertOk(tErr, 'seed.teams');
-
-      const { error: plErr } = await supabase.from('players').upsert(
-        data.players.map((p) => ({
-          id: p.id,
-          season_id: p.seasonId,
-          team_id: p.teamId,
-          team_name: p.teamName,
-          game: p.game,
-          nickname: p.nickname,
-          in_game_id: p.inGameId,
-          role_in_team: p.roleInTeam,
-          photo_url: p.photoUrl ?? null,
-          photo_file_id: p.photoFileId ?? null,
-          total_kills: p.totalKills,
-          matches_played: p.matchesPlayed,
-          created_by: p.createdBy,
-          created_at: now,
-          updated_at: now,
-        })),
-      );
-      assertOk(plErr, 'seed.players');
-
-      const { error: mrErr } = await supabase.from('match_results').upsert(
-        data.matchResults.map((r) => ({
-          id: r.id,
-          season_id: r.seasonId,
-          game: r.game,
-          match_number: r.matchNumber,
-          map_name: r.mapName,
-          team_id: r.teamId,
-          team_name: r.teamName,
-          placement: r.placement,
-          placement_points: r.placementPoints,
-          team_kills: r.teamKills,
-          total_points: r.totalPoints,
-          is_winner: r.isWinner,
-          status: r.status,
-          recorded_by: r.recordedBy,
-          created_at: now,
-          updated_at: now,
-        })),
-      );
-      assertOk(mrErr, 'seed.match_results');
-
-      const { error: mlErr } = await supabase.from('ml_brackets').upsert(
-        data.mlBrackets.map((m) => ({
-          id: m.id,
-          season_id: m.seasonId,
-          stage: m.stage,
-          round_order: m.roundOrder,
-          slot_index: m.slotIndex,
-          match_label: m.matchLabel,
-          best_of: m.bestOf,
-          schedule_time: m.scheduleTime,
-          team_a_id: m.teamAId ?? null,
-          team_a_name: m.teamAName,
-          team_b_id: m.teamBId ?? null,
-          team_b_name: m.teamBName,
-          score_a: m.scoreA,
-          score_b: m.scoreB,
-          winner_id: m.winnerId ?? null,
-          winner_name: m.winnerName ?? null,
-          next_match_id: m.nextMatchId ?? null,
-          next_slot: m.nextSlot ?? null,
-          status: m.status,
-          mvp_player_name: m.mvpPlayerName ?? null,
-          updated_by: m.updatedBy,
-          created_at: now,
-          updated_at: now,
-        })),
-      );
-      assertOk(mlErr, 'seed.ml_brackets');
-
-      const { error: fErr } = await supabase.from('activity_feed').upsert(
-        data.activityFeed.map((f) => ({
-          id: f.id,
-          season_id: f.seasonId,
-          game: f.game,
-          title: f.title,
-          subtitle: f.subtitle,
-          team_name: f.teamName,
-          crest_url: f.crestUrl,
-          status: f.status,
-          actor_role_label: f.actorRoleLabel,
-          created_by: f.createdBy,
-          created_at: now,
-        })),
-      );
-      assertOk(fErr, 'seed.activity_feed');
-      return;
-    }
-
-    for (const s of data.seasons) mem.seasons.set(s.id, s);
-    for (const p of data.posts) mem.posts.set(p.id, p);
-    for (const t of data.teams) mem.teams.set(t.id, t);
-    for (const pl of data.players) mem.players.set(pl.id, pl);
-    for (const r of data.matchResults) mem.matchResults.set(r.id, r);
-    for (const b of data.mlBrackets) mem.mlBrackets.set(b.id, b);
-    for (const f of data.activityFeed) mem.activityFeed.set(f.id, f);
   },
 
   // ---- SITE SETTINGS & LOGOS ----

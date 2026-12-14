@@ -9,7 +9,11 @@ import {
   useSeasonsRealtime,
   useSiteSettingsRealtime,
 } from './lib/tournamentHooks.ts';
-import { NavbarPill, type AppView } from './components/layout/NavbarPill.tsx';
+import {
+  NavbarPill,
+  type AppView,
+  type DashboardSection,
+} from './components/layout/NavbarPill.tsx';
 import { AccountProfileModal } from './components/shared/AccountProfileModal.tsx';
 import { ErrorBoundary } from './components/shared/ErrorBoundary.tsx';
 import { Dashboard } from './pages/Dashboard.tsx';
@@ -28,6 +32,7 @@ const queryClient = new QueryClient({
 function EsportPeninjauanShell() {
   const [currentView, setCurrentView] = useState<AppView>('public');
   const [activeGame, setActiveGame] = useState<GameSlug>('pubgm');
+  const [dashboardSection, setDashboardSection] = useState<DashboardSection>('overview');
   const [profileModalOpen, setProfileModalOpen] = useState(false);
 
   const authSession = useAuthSession();
@@ -37,6 +42,7 @@ function EsportPeninjauanShell() {
 
   const handleOpenInputAction = () => {
     if (authSession.isAuthorized) {
+      setDashboardSection('overview');
       setCurrentView('dashboard');
     } else {
       setCurrentView('login');
@@ -51,11 +57,13 @@ function EsportPeninjauanShell() {
       <NavbarPill
         currentView={currentView}
         activeGame={activeGame}
+        dashboardSection={dashboardSection}
         isAuthorized={authSession.isAuthorized}
         user={authSession.user}
         notifications={notifications}
         siteName={siteName}
         onSelectGame={setActiveGame}
+        onSelectDashboardSection={setDashboardSection}
         onNavigate={(nextView) => {
           if (nextView === 'dashboard' && !authSession.isAuthorized) {
             setCurrentView('login');
@@ -66,6 +74,7 @@ function EsportPeninjauanShell() {
         onOpenProfileModal={() => setProfileModalOpen(true)}
         onLogout={() => {
           clearAuthSession();
+          setDashboardSection('overview');
           setCurrentView('public');
         }}
       />
@@ -88,7 +97,10 @@ function EsportPeninjauanShell() {
           <Login
             authSession={authSession}
             onGoHome={() => setCurrentView('public')}
-            onGoDashboard={() => setCurrentView('dashboard')}
+            onGoDashboard={() => {
+              setDashboardSection('overview');
+              setCurrentView('dashboard');
+            }}
           />
         )}
 
@@ -97,14 +109,23 @@ function EsportPeninjauanShell() {
             <Dashboard
               authSession={authSession}
               seasons={seasons}
-              onGoHome={() => setCurrentView('public')}
+              activeSection={dashboardSection}
+              onChangeSection={(sec) => {
+                setDashboardSection(sec);
+                if (sec === 'pubgm' || sec === 'ml' || sec === 'ff') {
+                  setActiveGame(sec);
+                }
+              }}
               onOpenProfileModal={() => setProfileModalOpen(true)}
             />
           ) : (
             <Login
               authSession={authSession}
               onGoHome={() => setCurrentView('public')}
-              onGoDashboard={() => setCurrentView('dashboard')}
+              onGoDashboard={() => {
+                setDashboardSection('overview');
+                setCurrentView('dashboard');
+              }}
             />
           ))}
       </div>
