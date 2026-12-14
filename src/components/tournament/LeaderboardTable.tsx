@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Award, Crosshair, Search } from 'lucide-react';
 import type { Player, TeamStandingRow } from '../../types/database.ts';
 import { PlayerAvatar } from '../shared/PlayerAvatar.tsx';
+import { GameLogo } from '../shared/GameLogo.tsx';
 import { TeamAvatar } from '../shared/TeamAvatar.tsx';
 
 interface LeaderboardTableProps {
@@ -35,13 +36,16 @@ export function LeaderboardTable({
       {/* Main Team Standings Table */}
       <div className="xl:col-span-2 bg-white rounded-3xl p-6 border border-[#E6EBE8] space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-display font-bold text-[#1A1D1F]">
-              Klasemen Tim Real-Time
-            </h2>
-            <p className="text-xs text-[#6F767E]">
-              Total Poin = Placement Point + Kill Tim ({winLabel} tie-breaker)
-            </p>
+          <div className="flex items-center gap-3">
+            <GameLogo game={game} size="lg" />
+            <div>
+              <h2 className="text-base font-display font-bold text-[#1A1D1F]">
+                Klasemen Tim Real-Time
+              </h2>
+              <p className="text-xs text-[#6F767E]">
+                Total Poin = Placement Point + Kill Tim ({winLabel} tie-breaker)
+              </p>
+            </div>
           </div>
 
           <div className="relative w-full sm:w-56">

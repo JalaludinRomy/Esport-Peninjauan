@@ -1,5 +1,6 @@
 import { LayoutDashboard, LogIn, ShieldCheck } from 'lucide-react';
 import type { GameSlug } from '../../types/database.ts';
+import { GameLogo } from '../shared/GameLogo.tsx';
 
 export type AppView = 'public' | 'login' | 'dashboard';
 
@@ -57,13 +58,14 @@ export function NavbarPill({
                 onSelectGame(tab.id);
                 onNavigate('public');
               }}
-              className={`px-4 py-2 rounded-full text-xs font-semibold transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
                 isActive
                   ? 'bg-[#74C686] text-white'
                   : 'bg-[#F4F5F6] text-[#6F767E] hover:text-[#1A1D1F] hover:bg-[#EAECEB]'
               }`}
             >
-              {tab.label}
+              <GameLogo game={tab.id} size="xs" className="rounded-md" />
+              <span>{tab.label}</span>
             </button>
           );
         })}

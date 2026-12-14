@@ -23,7 +23,10 @@ export interface StoredDocumentRecord extends StoredDocumentMeta {
   dataBase64: string;
 }
 
-const supabaseUrl = process.env.SUPABASE_URL?.trim() || '';
+const supabaseUrl =
+  process.env.SUPABASE_URL?.trim() ||
+  process.env.VITE_SUPABASE_URL?.trim() ||
+  '';
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || '';
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseServiceKey);

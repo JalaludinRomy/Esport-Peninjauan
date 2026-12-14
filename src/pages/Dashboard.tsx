@@ -48,6 +48,7 @@ import {
 } from '../lib/tournamentHooks.ts';
 import { FilePreviewModal } from '../components/shared/FilePreviewModal.tsx';
 import { FileUploader } from '../components/shared/FileUploader.tsx';
+import { GameLogo } from '../components/shared/GameLogo.tsx';
 import { PlayerAvatar } from '../components/shared/PlayerAvatar.tsx';
 import { TeamAvatar } from '../components/shared/TeamAvatar.tsx';
 import { BattleRoyaleScoreForm } from '../components/tournament/BattleRoyaleScoreForm.tsx';
@@ -1132,13 +1133,14 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
                   key={g}
                   type="button"
                   onClick={() => setSelectedGame(g)}
-                  className={`px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
                     selectedGame === g
                       ? 'bg-[#385E72] text-white'
                       : 'bg-[#F4F6F5] text-[#6F767E] hover:text-[#1A1D1F]'
                   }`}
                 >
-                  {GAME_META[g].name}
+                  <GameLogo game={g} size="xs" className="rounded-md" />
+                  <span>{GAME_META[g].name}</span>
                 </button>
               ))}
 

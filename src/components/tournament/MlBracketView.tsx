@@ -1,6 +1,7 @@
 import { Calendar, Trophy } from 'lucide-react';
 import type { MlBracketMatch, Team } from '../../types/database.ts';
 import { StatusBadge } from '../shared/StatusBadge.tsx';
+import { GameLogo } from '../shared/GameLogo.tsx';
 import { TeamAvatar } from '../shared/TeamAvatar.tsx';
 
 interface MlBracketViewProps {
@@ -41,13 +42,16 @@ export function MlBracketView({ matches, teams }: MlBracketViewProps) {
   return (
     <div className="bg-white rounded-3xl p-6 border border-[#E6EBE8] space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-display font-bold text-[#1A1D1F]">
-            Sket & Bagan Turnamen Mobile Legends
-          </h2>
-          <p className="text-xs text-[#6F767E]">
-            Progres pertandingan real-time dengan kelolosan otomatis ke babak berikutnya
-          </p>
+        <div className="flex items-center gap-3">
+          <GameLogo game="ml" size="lg" />
+          <div>
+            <h2 className="text-base font-display font-bold text-[#1A1D1F]">
+              Sket & Bagan Turnamen Mobile Legends
+            </h2>
+            <p className="text-xs text-[#6F767E]">
+              Progres pertandingan real-time dengan kelolosan otomatis ke babak berikutnya
+            </p>
+          </div>
         </div>
 
         {finalWinner && (
