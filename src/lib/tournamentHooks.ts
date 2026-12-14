@@ -86,26 +86,69 @@ export function useSiteSettingsRealtime() {
   });
 }
 
+interface SharedRealtimeEntry {
+  channel: ReturnType<NonNullable<typeof supabaseBrowserClient>['channel']>;
+  refCount: number;
+  listeners: Set<() => void>;
+}
+
+const sharedRealtimeRegistry = new Map<string, SharedRealtimeEntry>();
+let realtimeChannelSeq = 0;
+
 export function useSupabaseTableSync(tableName: string, queryKey: unknown[]) {
   const queryClient = useQueryClient();
+  const serializedKey = JSON.stringify(queryKey);
 
   useEffect(() => {
-    if (!supabaseBrowserClient) return;
-    const channel = supabaseBrowserClient
-      .channel(`realtime-${tableName}-${JSON.stringify(queryKey)}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: tableName },
-        () => {
-          void queryClient.invalidateQueries({ queryKey });
-        },
-      )
-      .subscribe();
+    const client = supabaseBrowserClient;
+    if (!client) return;
 
-    return () => {
-      void supabaseBrowserClient?.removeChannel(channel);
+    const registryKey = `${tableName}::${serializedKey}`;
+    const invalidate = () => {
+      void queryClient.invalidateQueries({ queryKey: JSON.parse(serializedKey) as unknown[] });
     };
-  }, [queryClient, tableName, JSON.stringify(queryKey)]);
+
+    let entry = sharedRealtimeRegistry.get(registryKey);
+    if (!entry) {
+      try {
+        const uniqueTopic = `rt-${tableName}-${++realtimeChannelSeq}`;
+        const listeners = new Set<() => void>([invalidate]);
+        const channel = client
+          .channel(uniqueTopic)
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: tableName },
+            () => {
+              listeners.forEach((fn) => fn());
+            },
+          )
+          .subscribe();
+
+        entry = { channel, refCount: 1, listeners };
+        sharedRealtimeRegistry.set(registryKey, entry);
+      } catch {
+        // Fallback silently to TanStack Query refetchInterval if realtime fails
+        return;
+      }
+    } else {
+      entry.refCount += 1;
+      entry.listeners.add(invalidate);
+    }
+
+    const activeEntry = entry;
+    return () => {
+      activeEntry.listeners.delete(invalidate);
+      activeEntry.refCount -= 1;
+      if (activeEntry.refCount <= 0) {
+        sharedRealtimeRegistry.delete(registryKey);
+        try {
+          void client.removeChannel(activeEntry.channel);
+        } catch {
+          // Ignore cleanup errors
+        }
+      }
+    };
+  }, [queryClient, tableName, serializedKey]);
 }
 
 export function useSeasonsRealtime() {
