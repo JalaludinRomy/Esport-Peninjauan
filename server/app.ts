@@ -13,11 +13,23 @@ import { calculateMatchTotalPoints } from '../src/lib/scoring.ts';
 import type {
   BracketStage,
   CommitteeRole,
+  DocumentMimeType,
   GameSlug,
   MatchStatus,
   MlBracketMatch,
   PostCategory,
 } from '../src/types/database.ts';
+
+function stripEnvQuotes(val: string | undefined): string {
+  const s = val?.trim() ?? '';
+  if (
+    (s.startsWith('"') && s.endsWith('"')) ||
+    (s.startsWith("'") && s.endsWith("'"))
+  ) {
+    return s.slice(1, -1).trim();
+  }
+  return s;
+}
 
 interface AuthedRequest extends Request {
   authUser?: SessionPayload;
@@ -75,7 +87,7 @@ async function resolveBearerUser(req: Request): Promise<SessionPayload | null> {
   if (!payload) return null;
 
   if (payload.sub === 'env_super_admin') {
-    const envPass = process.env.ADMIN_PASSWORD?.trim();
+    const envPass = stripEnvQuotes(process.env.ADMIN_PASSWORD);
     if (!envPass) return null;
     return payload;
   }
@@ -142,13 +154,17 @@ export function createApiApp(): express.Express {
   const app = express();
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '10mb' }));
+  app.use('/api', (_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    next();
+  });
 
   // =========================================================================
   // AUTH ROUTES
   // =========================================================================
   app.get('/api/auth/status', async (_req: Request, res: Response) => {
     try {
-      const envPass = process.env.ADMIN_PASSWORD?.trim();
+      const envPass = stripEnvQuotes(process.env.ADMIN_PASSWORD);
       const hasAdmin = envPass ? true : await dbStore.hasAnySuperAdmin();
       res.json({
         needsAdminSetup: !hasAdmin,
@@ -165,7 +181,7 @@ export function createApiApp(): express.Express {
 
   app.post('/api/auth/bootstrap-admin', async (req: Request, res: Response) => {
     try {
-      const envPass = process.env.ADMIN_PASSWORD?.trim();
+      const envPass = stripEnvQuotes(process.env.ADMIN_PASSWORD);
       if (envPass || (await dbStore.hasAnySuperAdmin())) {
         res.status(409).json({
           error: 'Akun Admin awal sudah diaktifkan. Silakan login menggunakan form masuk.',
@@ -237,8 +253,8 @@ export function createApiApp(): express.Express {
         return;
       }
 
-      const envAdminPass = process.env.ADMIN_PASSWORD?.trim();
-      const envAdminUser = (process.env.ADMIN_USERNAME?.trim() || 'admin').toLowerCase();
+      const envAdminPass = stripEnvQuotes(process.env.ADMIN_PASSWORD);
+      const envAdminUser = (stripEnvQuotes(process.env.ADMIN_USERNAME) || 'admin').toLowerCase();
       if (
         envAdminPass &&
         (identifier === envAdminUser || identifier === `${envAdminUser}@esportpeninjauan.local`) &&
@@ -455,9 +471,117 @@ export function createApiApp(): express.Express {
     }
   });
 
+  app.get('/api/settings', async (_req: Request, res: Response) => {
+    try {
+      res.json(await dbStore.getSiteSettings());
+    } catch (err) {
+      console.error('[GET /api/settings]', err);
+      res.status(500).json({ error: 'Gagal memuat pengaturan web.' });
+    }
+  });
+
   // =========================================================================
   // PROTECTED ADMIN ROUTES
   // =========================================================================
+  app.patch(
+    '/api/admin/settings',
+    requireAuth,
+    requireAdmin,
+    async (req: AuthedRequest, res: Response) => {
+      try {
+        const siteName =
+          String(req.body?.siteName ?? 'Esport Peninjauan').trim().slice(0, 60) ||
+          'Esport Peninjauan';
+        const saved = await dbStore.updateSiteSettings({
+          siteName,
+          webLogoUrl: req.body?.webLogoFileId ? null : safeMediaUrl(req.body?.webLogoUrl),
+          webLogoFileId: cleanId(req.body?.webLogoFileId) || null,
+          pubgmLogoUrl: req.body?.pubgmLogoFileId ? null : safeMediaUrl(req.body?.pubgmLogoUrl),
+          pubgmLogoFileId: cleanId(req.body?.pubgmLogoFileId) || null,
+          mlLogoUrl: req.body?.mlLogoFileId ? null : safeMediaUrl(req.body?.mlLogoUrl),
+          mlLogoFileId: cleanId(req.body?.mlLogoFileId) || null,
+          ffLogoUrl: req.body?.ffLogoFileId ? null : safeMediaUrl(req.body?.ffLogoUrl),
+          ffLogoFileId: cleanId(req.body?.ffLogoFileId) || null,
+          updatedBy: req.authUser!.sub,
+        });
+        res.json(saved);
+      } catch (err) {
+        console.error('[PATCH /api/admin/settings]', err);
+        res.status(500).json({ error: 'Gagal menyimpan pengaturan web & logo.' });
+      }
+    },
+  );
+
+  app.get(
+    '/api/admin/db-summary',
+    requireAuth,
+    requireAdmin,
+    async (_req: AuthedRequest, res: Response) => {
+      try {
+        const summary = await dbStore.getDbSummary();
+        res.json({
+          ...summary,
+          envStatus: {
+            hasSupabaseUrl: Boolean(stripEnvQuotes(process.env.SUPABASE_URL)),
+            hasViteSupabaseUrl: Boolean(stripEnvQuotes(process.env.VITE_SUPABASE_URL)),
+            hasServiceRoleKey: Boolean(stripEnvQuotes(process.env.SUPABASE_SERVICE_ROLE_KEY)),
+            hasViteAnonKey: Boolean(stripEnvQuotes(process.env.VITE_SUPABASE_ANON_KEY)),
+            hasAdminPasswordEnv: Boolean(stripEnvQuotes(process.env.ADMIN_PASSWORD)),
+          },
+        });
+      } catch (err) {
+        console.error('[GET /api/admin/db-summary]', err);
+        res.status(500).json({ error: 'Gagal memuat ringkasan basis data.' });
+      }
+    },
+  );
+
+  app.post(
+    '/api/admin/test-supabase',
+    requireAuth,
+    requireAdmin,
+    async (_req: AuthedRequest, res: Response) => {
+      try {
+        res.json(await dbStore.testSupabaseConnection());
+      } catch (err) {
+        console.error('[POST /api/admin/test-supabase]', err);
+        res.status(500).json({ error: 'Gagal menguji koneksi Supabase.' });
+      }
+    },
+  );
+
+  app.get(
+    '/api/admin/backup',
+    requireAuth,
+    requireAdmin,
+    async (_req: AuthedRequest, res: Response) => {
+      try {
+        res.json(await dbStore.exportBackup());
+      } catch (err) {
+        console.error('[GET /api/admin/backup]', err);
+        res.status(500).json({ error: 'Gagal mengekspor cadangan data.' });
+      }
+    },
+  );
+
+  app.post(
+    '/api/admin/restore',
+    requireAuth,
+    requireAdmin,
+    async (req: AuthedRequest, res: Response) => {
+      try {
+        if (!req.body || typeof req.body !== 'object') {
+          res.status(400).json({ error: 'Format berkas cadangan JSON tidak valid.' });
+          return;
+        }
+        const result = await dbStore.importBackup(req.body);
+        res.json(result);
+      } catch (err) {
+        console.error('[POST /api/admin/restore]', err);
+        res.status(500).json({ error: 'Gagal mengimpor cadangan data.' });
+      }
+    },
+  );
   app.post(
     '/api/seasons',
     requireAuth,
@@ -779,7 +903,11 @@ export function createApiApp(): express.Express {
       const mimeType = String(req.body?.mimeType ?? '');
       const dataBase64 = String(req.body?.dataBase64 ?? '');
 
-      if (!['sk', 'team_doc', 'post_image', 'player_photo'].includes(category)) {
+      if (
+        !['sk', 'team_doc', 'post_image', 'player_photo', 'brand_logo'].includes(
+          category,
+        )
+      ) {
         res.status(400).json({ error: 'Kategori dokumen tidak valid.' });
         return;
       }
@@ -787,12 +915,20 @@ export function createApiApp(): express.Express {
         res.status(400).json({ error: 'Metadata dokumen tidak lengkap.' });
         return;
       }
-      if (mimeType !== 'image/jpeg' && mimeType !== 'application/pdf') {
-        res.status(400).json({ error: 'Hanya mendukung file .jpg, .jpeg, atau .pdf.' });
+      const allowedMimes = [
+        'image/jpeg',
+        'image/png',
+        'image/webp',
+        'application/pdf',
+      ];
+      if (!allowedMimes.includes(mimeType)) {
+        res.status(400).json({
+          error: 'Hanya mendukung file .jpg, .jpeg, .png, .webp, atau .pdf.',
+        });
         return;
       }
 
-      if (category === 'sk' || category === 'post_image') {
+      if (category === 'sk' || category === 'post_image' || category === 'brand_logo') {
         if (req.authUser!.role !== 'super_admin') {
           res.status(403).json({ error: 'Hanya Super Admin yang dapat mengunggah dokumen ini.' });
           return;
@@ -811,11 +947,11 @@ export function createApiApp(): express.Express {
       const id = `doc_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
       await dbStore.saveDocument({
         id,
-        category: category as 'sk' | 'team_doc' | 'post_image' | 'player_photo',
+        category: category as 'sk' | 'team_doc' | 'post_image' | 'player_photo' | 'brand_logo',
         game: game as GameSlug | 'all',
         seasonId,
         fileName,
-        mimeType: mimeType as 'image/jpeg' | 'application/pdf',
+        mimeType: mimeType as DocumentMimeType,
         fileSize: byteSize,
         dataBase64,
         uploadedBy: req.authUser!.sub,

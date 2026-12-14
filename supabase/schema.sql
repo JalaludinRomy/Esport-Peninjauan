@@ -1,5 +1,7 @@
--- Esport Peninjauan — Supabase PostgreSQL Schema
--- Jalankan seluruh script ini di Supabase Dashboard -> SQL Editor
+-- ============================================================================
+-- ESPORT PENINJAUAN — SUPABASE POSTGRESQL SCHEMA (ANTI-ERROR / IDEMPOTENT)
+-- Aman dijalankan berulang kali di Supabase Dashboard -> SQL Editor -> Run
+-- ============================================================================
 
 CREATE TABLE IF NOT EXISTS public.seasons (
   id TEXT PRIMARY KEY,
@@ -158,18 +160,49 @@ CREATE TABLE IF NOT EXISTS public.activity_feed (
 
 CREATE TABLE IF NOT EXISTS public.stored_documents (
   id TEXT PRIMARY KEY,
-  category TEXT NOT NULL CHECK (category IN ('sk', 'team_doc', 'post_image', 'player_photo')),
+  category TEXT NOT NULL CHECK (category IN ('sk', 'team_doc', 'post_image', 'player_photo', 'brand_logo')),
   game TEXT NOT NULL CHECK (game IN ('all', 'pubgm', 'ml', 'ff')),
   season_id TEXT NOT NULL,
   file_name TEXT NOT NULL,
-  mime_type TEXT NOT NULL CHECK (mime_type IN ('image/jpeg', 'application/pdf')),
+  mime_type TEXT NOT NULL CHECK (mime_type IN ('image/jpeg', 'image/png', 'image/webp', 'application/pdf')),
   file_size INTEGER NOT NULL,
   data_base64 TEXT NOT NULL,
   uploaded_by TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Indexes
+-- Update constraint safely jika stored_documents sudah dibuat dari versi sebelumnya
+DO $$
+BEGIN
+  ALTER TABLE public.stored_documents DROP CONSTRAINT IF EXISTS stored_documents_category_check;
+  ALTER TABLE public.stored_documents ADD CONSTRAINT stored_documents_category_check
+    CHECK (category IN ('sk', 'team_doc', 'post_image', 'player_photo', 'brand_logo'));
+  ALTER TABLE public.stored_documents DROP CONSTRAINT IF EXISTS stored_documents_mime_type_check;
+  ALTER TABLE public.stored_documents ADD CONSTRAINT stored_documents_mime_type_check
+    CHECK (mime_type IN ('image/jpeg', 'image/png', 'image/webp', 'application/pdf'));
+EXCEPTION WHEN OTHERS THEN NULL;
+END $$;
+
+CREATE TABLE IF NOT EXISTS public.site_settings (
+  id TEXT PRIMARY KEY DEFAULT 'default',
+  site_name TEXT NOT NULL DEFAULT 'Esport Peninjauan',
+  web_logo_url TEXT,
+  web_logo_file_id TEXT,
+  pubgm_logo_url TEXT,
+  pubgm_logo_file_id TEXT,
+  ml_logo_url TEXT,
+  ml_logo_file_id TEXT,
+  ff_logo_url TEXT,
+  ff_logo_file_id TEXT,
+  updated_by TEXT NOT NULL DEFAULT 'system',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO public.site_settings (id, site_name, updated_by)
+VALUES ('default', 'Esport Peninjauan', 'system')
+ON CONFLICT (id) DO NOTHING;
+
+-- Indexes (idempotent)
 CREATE INDEX IF NOT EXISTS idx_posts_season ON public.posts(season_id);
 CREATE INDEX IF NOT EXISTS idx_teams_season_game ON public.teams(season_id, game);
 CREATE INDEX IF NOT EXISTS idx_players_season_game ON public.players(season_id, game);
@@ -178,7 +211,7 @@ CREATE INDEX IF NOT EXISTS idx_logs_season_game ON public.match_player_logs(seas
 CREATE INDEX IF NOT EXISTS idx_ml_brackets_season ON public.ml_brackets(season_id);
 CREATE INDEX IF NOT EXISTS idx_activity_feed_season ON public.activity_feed(season_id);
 
--- Row Level Security (Server routes use service_role key; public tables readable for Realtime)
+-- Row Level Security
 ALTER TABLE public.seasons ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.committee_accounts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.posts ENABLE ROW LEVEL SECURITY;
@@ -189,8 +222,9 @@ ALTER TABLE public.match_player_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ml_brackets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.activity_feed ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.stored_documents ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.site_settings ENABLE ROW LEVEL SECURITY;
 
--- Public Read Policies for Live Homepage & Realtime Subscriptions
+-- Public Read Policies
 DROP POLICY IF EXISTS "Public read seasons" ON public.seasons;
 CREATE POLICY "Public read seasons" ON public.seasons FOR SELECT USING (true);
 
@@ -215,44 +249,19 @@ CREATE POLICY "Public read ml_brackets" ON public.ml_brackets FOR SELECT USING (
 DROP POLICY IF EXISTS "Public read activity_feed" ON public.activity_feed;
 CREATE POLICY "Public read activity_feed" ON public.activity_feed FOR SELECT USING (true);
 
--- Only public categories readable directly if needed; team_doc & committee_accounts stay server-only
+DROP POLICY IF EXISTS "Public read site_settings" ON public.site_settings;
+CREATE POLICY "Public read site_settings" ON public.site_settings FOR SELECT USING (true);
+
 DROP POLICY IF EXISTS "Public read public documents" ON public.stored_documents;
 CREATE POLICY "Public read public documents" ON public.stored_documents
-  FOR SELECT USING (category IN ('sk', 'post_image', 'player_photo'));
+  FOR SELECT USING (category IN ('sk', 'post_image', 'player_photo', 'brand_logo'));
 
--- Enable Supabase Realtime for live tournament tables
-DO $$
-BEGIN
-  ALTER PUBLICATION supabase_realtime ADD TABLE public.seasons;
-EXCEPTION WHEN duplicate_object THEN NULL;
-END $$;
-DO $$
-BEGIN
-  ALTER PUBLICATION supabase_realtime ADD TABLE public.posts;
-EXCEPTION WHEN duplicate_object THEN NULL;
-END $$;
-DO $$
-BEGIN
-  ALTER PUBLICATION supabase_realtime ADD TABLE public.teams;
-EXCEPTION WHEN duplicate_object THEN NULL;
-END $$;
-DO $$
-BEGIN
-  ALTER PUBLICATION supabase_realtime ADD TABLE public.players;
-EXCEPTION WHEN duplicate_object THEN NULL;
-END $$;
-DO $$
-BEGIN
-  ALTER PUBLICATION supabase_realtime ADD TABLE public.match_results;
-EXCEPTION WHEN duplicate_object THEN NULL;
-END $$;
-DO $$
-BEGIN
-  ALTER PUBLICATION supabase_realtime ADD TABLE public.ml_brackets;
-EXCEPTION WHEN duplicate_object THEN NULL;
-END $$;
-DO $$
-BEGIN
-  ALTER PUBLICATION supabase_realtime ADD TABLE public.activity_feed;
-EXCEPTION WHEN duplicate_object THEN NULL;
-END $$;
+-- Supabase Realtime Publication (Anti-Error: abaikan jika FOR ALL TABLES atau sudah terdaftar)
+DO $$ BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.seasons; EXCEPTION WHEN OTHERS THEN NULL; END $$;
+DO $$ BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.posts; EXCEPTION WHEN OTHERS THEN NULL; END $$;
+DO $$ BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.teams; EXCEPTION WHEN OTHERS THEN NULL; END $$;
+DO $$ BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.players; EXCEPTION WHEN OTHERS THEN NULL; END $$;
+DO $$ BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.match_results; EXCEPTION WHEN OTHERS THEN NULL; END $$;
+DO $$ BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.ml_brackets; EXCEPTION WHEN OTHERS THEN NULL; END $$;
+DO $$ BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.activity_feed; EXCEPTION WHEN OTHERS THEN NULL; END $$;
+DO $$ BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.site_settings; EXCEPTION WHEN OTHERS THEN NULL; END $$;

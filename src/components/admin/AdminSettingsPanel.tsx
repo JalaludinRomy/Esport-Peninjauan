@@ -1,0 +1,877 @@
+import { useEffect, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  Check,
+  CheckCircle2,
+  Code2,
+  Copy,
+  Database,
+  Download,
+  ExternalLink,
+  Image as ImageIcon,
+  Loader2,
+  RefreshCw,
+  RotateCcw,
+  Save,
+  ShieldAlert,
+  Sparkles,
+  Upload,
+} from 'lucide-react';
+import type { DocumentMimeType, GameSlug, SiteSettings } from '../../types/database.ts';
+import { apiGet, apiPatch, apiPost } from '../../lib/api.ts';
+import { FALCON_PRESET_LOGO_URL, GAME_META } from '../../lib/assets.ts';
+import { SUPABASE_SCHEMA_SQL } from '../../lib/schemaSql.ts';
+import { useSiteSettingsRealtime } from '../../lib/tournamentHooks.ts';
+import { FileUploader } from '../shared/FileUploader.tsx';
+import { GameLogo, WebBrandLogo } from '../shared/GameLogo.tsx';
+
+interface DbSummaryResponse {
+  mode: 'supabase' | 'memory';
+  counts: {
+    seasons: number;
+    committeeAccounts: number;
+    posts: number;
+    teams: number;
+    players: number;
+    matchResults: number;
+    mlBrackets: number;
+    documents: number;
+  };
+  envStatus: {
+    hasSupabaseUrl: boolean;
+    hasViteSupabaseUrl: boolean;
+    hasServiceRoleKey: boolean;
+    hasViteAnonKey: boolean;
+    hasAdminPasswordEnv: boolean;
+  };
+}
+
+interface SupabaseTestResponse {
+  configured: boolean;
+  connected: boolean;
+  message: string;
+  tables: { name: string; ok: boolean; error?: string }[];
+}
+
+const VERCEL_ENV_TEMPLATE = `SUPABASE_URL=https://PROJECT_REF.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=PASTE_SERVICE_ROLE_KEY_DARI_SUPABASE
+VITE_SUPABASE_URL=https://PROJECT_REF.supabase.co
+VITE_SUPABASE_ANON_KEY=PASTE_ANON_PUBLIC_KEY_DARI_SUPABASE
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=MASUKKAN_PASSWORD_ADMIN_ANDA`;
+
+export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
+  const queryClient = useQueryClient();
+  const { data: settings } = useSiteSettingsRealtime();
+  const importInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Logo & Branding form state
+  const [siteName, setSiteName] = useState('Esport Peninjauan');
+  const [webLogoUrl, setWebLogoUrl] = useState('');
+  const [webLogoFileId, setWebLogoFileId] = useState<string | null>(null);
+  const [webLogoFileName, setWebLogoFileName] = useState<string | null>(null);
+  const [webLogoMime, setWebLogoMime] = useState<DocumentMimeType | null>(null);
+
+  const [pubgmLogoUrl, setPubgmLogoUrl] = useState('');
+  const [pubgmLogoFileId, setPubgmLogoFileId] = useState<string | null>(null);
+  const [pubgmLogoFileName, setPubgmLogoFileName] = useState<string | null>(null);
+  const [pubgmLogoMime, setPubgmLogoMime] = useState<DocumentMimeType | null>(null);
+
+  const [mlLogoUrl, setMlLogoUrl] = useState('');
+  const [mlLogoFileId, setMlLogoFileId] = useState<string | null>(null);
+  const [mlLogoFileName, setMlLogoFileName] = useState<string | null>(null);
+  const [mlLogoMime, setMlLogoMime] = useState<DocumentMimeType | null>(null);
+
+  const [ffLogoUrl, setFfLogoUrl] = useState('');
+  const [ffLogoFileId, setFfLogoFileId] = useState<string | null>(null);
+  const [ffLogoFileName, setFfLogoFileName] = useState<string | null>(null);
+  const [ffLogoMime, setFfLogoMime] = useState<DocumentMimeType | null>(null);
+
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [settingsMsg, setSettingsMsg] = useState<string | null>(null);
+  const [settingsErr, setSettingsErr] = useState<string | null>(null);
+
+  // Database Panel State
+  const {
+    data: dbSummary,
+    isFetching: loadingSummary,
+    refetch: refetchSummary,
+  } = useQuery<DbSummaryResponse>({
+    queryKey: ['admin_db_summary'],
+    queryFn: () => apiGet<DbSummaryResponse>('/api/admin/db-summary'),
+  });
+
+  const [testingDb, setTestingDb] = useState(false);
+  const [dbTestResult, setDbTestResult] = useState<SupabaseTestResponse | null>(null);
+  const [showSqlModal, setShowSqlModal] = useState(false);
+  const [copiedSql, setCopiedSql] = useState(false);
+  const [copiedEnv, setCopiedEnv] = useState(false);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [dbActionMsg, setDbActionMsg] = useState<string | null>(null);
+  const [dbActionErr, setDbActionErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!settings) return;
+    setSiteName(settings.siteName || 'Esport Peninjauan');
+    setWebLogoUrl(settings.webLogoUrl ?? '');
+    setWebLogoFileId(settings.webLogoFileId ?? null);
+    setPubgmLogoUrl(settings.pubgmLogoUrl ?? '');
+    setPubgmLogoFileId(settings.pubgmLogoFileId ?? null);
+    setMlLogoUrl(settings.mlLogoUrl ?? '');
+    setMlLogoFileId(settings.mlLogoFileId ?? null);
+    setFfLogoUrl(settings.ffLogoUrl ?? '');
+    setFfLogoFileId(settings.ffLogoFileId ?? null);
+  }, [settings]);
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingSettings(true);
+    setSettingsMsg(null);
+    setSettingsErr(null);
+    try {
+      await apiPatch<SiteSettings>('/api/admin/settings', {
+        siteName: siteName.trim() || 'Esport Peninjauan',
+        webLogoUrl: webLogoFileId ? null : webLogoUrl.trim() || null,
+        webLogoFileId,
+        pubgmLogoUrl: pubgmLogoFileId ? null : pubgmLogoUrl.trim() || null,
+        pubgmLogoFileId,
+        mlLogoUrl: mlLogoFileId ? null : mlLogoUrl.trim() || null,
+        mlLogoFileId,
+        ffLogoUrl: ffLogoFileId ? null : ffLogoUrl.trim() || null,
+        ffLogoFileId,
+      });
+      await queryClient.invalidateQueries({ queryKey: ['site_settings'] });
+      setSettingsMsg('Pengaturan Web & Logo Game berhasil disimpan dan aktif di seluruh halaman.');
+    } catch (err) {
+      setSettingsErr(
+        err instanceof Error ? err.message : 'Gagal menyimpan pengaturan logo.',
+      );
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
+  const handleTestSupabase = async () => {
+    setTestingDb(true);
+    setDbActionErr(null);
+    try {
+      const res = await apiPost<SupabaseTestResponse>('/api/admin/test-supabase', {});
+      setDbTestResult(res);
+      await refetchSummary();
+    } catch (err) {
+      setDbActionErr(
+        err instanceof Error ? err.message : 'Gagal menguji koneksi Supabase.',
+      );
+    } finally {
+      setTestingDb(false);
+    }
+  };
+
+  const handleExportBackup = async () => {
+    setBackupBusy(true);
+    setDbActionErr(null);
+    setDbActionMsg(null);
+    try {
+      const data = await apiGet<Record<string, unknown>>('/api/admin/backup');
+      const blob = new Blob([JSON.stringify(data, null, 2)], {
+        type: 'application/json',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `esport-peninjauan-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setDbActionMsg('Cadangan data (.json) berhasil diunduh.');
+    } catch (err) {
+      setDbActionErr(
+        err instanceof Error ? err.message : 'Gagal mengekspor cadangan.',
+      );
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const handleImportBackup = async (file: File | undefined) => {
+    if (!file) return;
+    setBackupBusy(true);
+    setDbActionErr(null);
+    setDbActionMsg(null);
+    try {
+      const text = await file.text();
+      const json = JSON.parse(text) as Record<string, unknown>;
+      const res = await apiPost<{ importedCount: number }>('/api/admin/restore', json);
+      await queryClient.invalidateQueries();
+      setDbActionMsg(`Berhasil memulihkan ${res.importedCount} entri data dari cadangan JSON.`);
+    } catch (err) {
+      setDbActionErr(
+        err instanceof Error ? err.message : 'File JSON cadangan tidak valid.',
+      );
+    } finally {
+      setBackupBusy(false);
+      if (importInputRef.current) importInputRef.current.value = '';
+    }
+  };
+
+  const copyText = async (val: string, kind: 'sql' | 'env') => {
+    try {
+      await navigator.clipboard.writeText(val);
+      if (kind === 'sql') {
+        setCopiedSql(true);
+        setTimeout(() => setCopiedSql(false), 2500);
+      } else {
+        setCopiedEnv(true);
+        setTimeout(() => setCopiedEnv(false), 2500);
+      }
+    } catch {
+      // Clipboard blocked
+    }
+  };
+
+  const isSupabaseActive = dbSummary?.mode === 'supabase';
+
+  const renderGameLogoConfig = (
+    game: GameSlug,
+    urlVal: string,
+    setUrlVal: (v: string) => void,
+    fileId: string | null,
+    setFileId: (v: string | null) => void,
+    fileName: string | null,
+    setFileName: (v: string | null) => void,
+    mime: DocumentMimeType | null,
+    setMime: (v: DocumentMimeType | null) => void,
+  ) => (
+    <div
+      key={game}
+      className="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E2E7EF] space-y-3"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <GameLogo
+            game={game}
+            size="xl"
+            overrideUrl={fileId ? null : urlVal.trim() || null}
+            overrideFileId={fileId}
+          />
+          <div>
+            <p className="text-xs font-bold text-[#12161F]">
+              Logo {GAME_META[game].name}
+            </p>
+            <p className="text-[11px] text-[#64748B]">
+              {fileId || urlVal.trim()
+                ? 'Menggunakan Logo Kustom/Original'
+                : 'Menggunakan Emblem Bawaan'}
+            </p>
+          </div>
+        </div>
+
+        {(fileId || urlVal.trim()) && (
+          <button
+            type="button"
+            onClick={() => {
+              setUrlVal('');
+              setFileId(null);
+              setFileName(null);
+              setMime(null);
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-[#E2E7EF] text-[11px] font-semibold text-[#64748B] hover:text-red-600 cursor-pointer"
+          >
+            <RotateCcw className="w-3 h-3" />
+            Reset
+          </button>
+        )}
+      </div>
+
+      <FileUploader
+        label={`Upload Logo ${GAME_META[game].shortName} (.png / .jpg / .webp)`}
+        category="brand_logo"
+        game={game}
+        seasonId={seasonId}
+        imageOnly
+        allowPng
+        currentFileId={fileId}
+        currentFileName={fileName ?? (fileId ? `logo-${game}.png` : null)}
+        currentMimeType={mime ?? 'image/png'}
+        onUploaded={(meta) => {
+          setFileId(meta.fileId);
+          setFileName(meta.fileName);
+          setMime(meta.mimeType);
+          setUrlVal('');
+        }}
+        onClear={() => {
+          setFileId(null);
+          setFileName(null);
+          setMime(null);
+        }}
+      />
+
+      <input
+        type="url"
+        value={urlVal}
+        onChange={(e) => {
+          setUrlVal(e.target.value);
+          if (e.target.value.trim()) {
+            setFileId(null);
+            setFileName(null);
+          }
+        }}
+        placeholder={`Atau tempel URL logo resmi ${GAME_META[game].shortName}...`}
+        className="w-full px-3 py-2 rounded-xl bg-white border border-[#E2E7EF] text-xs outline-none focus:border-[#2563EB]"
+      />
+    </div>
+  );
+
+  return (
+    <div className="space-y-6">
+      {/* PART A: BRANDING, LOGO WEB/FALCON & LOGO GAME ORIGINAL */}
+      <form
+        onSubmit={handleSaveSettings}
+        className="bg-white rounded-3xl p-6 border border-[#E2E7EF] space-y-6"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center shrink-0">
+              <ImageIcon className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-display font-bold text-[#12161F]">
+                Pengaturan Identitas Web, Logo Falcon & Logo Game
+              </h2>
+              <p className="text-xs text-[#64748B]">
+                Unggah logo Web/Falcon dan logo original PUBGM, Mobile Legends, serta Free Fire untuk tampil di seluruh halaman
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={savingSettings}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold disabled:opacity-60 cursor-pointer shrink-0"
+          >
+            {savingSettings ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Save className="w-4 h-4" />
+            )}
+            <span>{savingSettings ? 'Menyimpan...' : 'Simpan Pengaturan Logo'}</span>
+          </button>
+        </div>
+
+        {settingsMsg && (
+          <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-800">
+            {settingsMsg}
+          </div>
+        )}
+        {settingsErr && (
+          <div className="p-3 rounded-2xl bg-red-50 border border-red-200 text-xs font-medium text-red-700">
+            {settingsErr}
+          </div>
+        )}
+
+        {/* Web Name + Logo Web / Falcon */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className="p-5 rounded-2xl bg-[#F8FAFC] border border-[#E2E7EF] space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <WebBrandLogo
+                  size="xl"
+                  overrideUrl={webLogoFileId ? null : webLogoUrl.trim() || null}
+                  overrideFileId={webLogoFileId}
+                />
+                <div>
+                  <p className="text-xs font-bold text-[#12161F]">
+                    Logo Web / Falcon Utama
+                  </p>
+                  <p className="text-[11px] text-[#64748B]">
+                    Tampil di navbar atas dan halaman login
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWebLogoFileId(null);
+                    setWebLogoFileName(null);
+                    setWebLogoUrl(FALCON_PRESET_LOGO_URL);
+                  }}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#181A1F] text-[#F2A900] text-[11px] font-bold cursor-pointer"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  Logo Falcon
+                </button>
+                {(webLogoFileId || webLogoUrl.trim()) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWebLogoUrl('');
+                      setWebLogoFileId(null);
+                      setWebLogoFileName(null);
+                      setWebLogoMime(null);
+                    }}
+                    className="p-1.5 rounded-full bg-white border border-[#E2E7EF] text-[#64748B] hover:text-red-600 cursor-pointer"
+                    title="Reset logo web"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[#12161F]">
+                Nama Platform / Web
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={60}
+                value={siteName}
+                onChange={(e) => setSiteName(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E2E7EF] text-sm font-semibold outline-none focus:border-[#2563EB]"
+              />
+            </div>
+
+            <FileUploader
+              label="Unggah Logo Web / Falcon (.png / .jpg / .webp)"
+              category="brand_logo"
+              game="all"
+              seasonId={seasonId}
+              imageOnly
+              allowPng
+              currentFileId={webLogoFileId}
+              currentFileName={webLogoFileName ?? (webLogoFileId ? 'logo-web.png' : null)}
+              currentMimeType={webLogoMime ?? 'image/png'}
+              onUploaded={(meta) => {
+                setWebLogoFileId(meta.fileId);
+                setWebLogoFileName(meta.fileName);
+                setWebLogoMime(meta.mimeType);
+                setWebLogoUrl('');
+              }}
+              onClear={() => {
+                setWebLogoFileId(null);
+                setWebLogoFileName(null);
+                setWebLogoMime(null);
+              }}
+            />
+
+            <input
+              type="url"
+              value={webLogoUrl}
+              onChange={(e) => {
+                setWebLogoUrl(e.target.value);
+                if (e.target.value.trim()) {
+                  setWebLogoFileId(null);
+                  setWebLogoFileName(null);
+                }
+              }}
+              placeholder="Atau tempel URL gambar logo Falcon / Web..."
+              className="w-full px-3 py-2 rounded-xl bg-white border border-[#E2E7EF] text-xs outline-none focus:border-[#2563EB]"
+            />
+          </div>
+
+          {/* Logo PUBGM */}
+          {renderGameLogoConfig(
+            'pubgm',
+            pubgmLogoUrl,
+            setPubgmLogoUrl,
+            pubgmLogoFileId,
+            setPubgmLogoFileId,
+            pubgmLogoFileName,
+            setPubgmLogoFileName,
+            pubgmLogoMime,
+            setPubgmLogoMime,
+          )}
+
+          {/* Logo Mobile Legends */}
+          {renderGameLogoConfig(
+            'ml',
+            mlLogoUrl,
+            setMlLogoUrl,
+            mlLogoFileId,
+            setMlLogoFileId,
+            mlLogoFileName,
+            setMlLogoFileName,
+            mlLogoMime,
+            setMlLogoMime,
+          )}
+
+          {/* Logo Free Fire */}
+          {renderGameLogoConfig(
+            'ff',
+            ffLogoUrl,
+            setFfLogoUrl,
+            ffLogoFileId,
+            setFfLogoFileId,
+            ffLogoFileName,
+            setFfLogoFileName,
+            ffLogoMime,
+            setFfLogoMime,
+          )}
+        </div>
+      </form>
+
+      {/* PART B: PENGATURAN DATABASE SUPABASE (SEPERTI GAMBAR REFERENSI) */}
+      <div className="bg-white rounded-3xl p-6 border border-[#E2E7EF] space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div
+              className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
+                isSupabaseActive
+                  ? 'bg-emerald-50 text-emerald-700'
+                  : 'bg-amber-50 text-amber-700'
+              }`}
+            >
+              <Database className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-[11px] font-semibold text-[#1D4ED8]">
+                Integrasi Database Cloud & Sinkronisasi Lintas Perangkat
+              </p>
+              <h2 className="text-lg font-display font-extrabold text-[#12161F]">
+                {isSupabaseActive
+                  ? 'Mode Cloud Supabase Aktif'
+                  : 'Mode Memori Sementara (Supabase Belum Aktif)'}
+              </h2>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              disabled={backupBusy}
+              onClick={() => void handleExportBackup()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-xs font-semibold text-[#12161F] cursor-pointer disabled:opacity-60"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Ekspor Cadangan (.json)
+            </button>
+
+            <button
+              type="button"
+              disabled={backupBusy}
+              onClick={() => importInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-xs font-semibold text-[#12161F] cursor-pointer disabled:opacity-60"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              Impor Cadangan (.json)
+            </button>
+            <input
+              ref={importInputRef}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              onChange={(e) => void handleImportBackup(e.target.files?.[0])}
+            />
+
+            <span
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border ${
+                isSupabaseActive
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-amber-50 text-amber-800 border-amber-200'
+              }`}
+            >
+              {isSupabaseActive ? (
+                <CheckCircle2 className="w-3.5 h-3.5" />
+              ) : (
+                <ShieldAlert className="w-3.5 h-3.5" />
+              )}
+              {isSupabaseActive ? 'Terhubung ke Supabase' : 'Belum Terhubung'}
+            </span>
+          </div>
+        </div>
+
+        {/* Summary Strip */}
+        <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E2E7EF] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <p className="text-[11px] font-semibold text-[#64748B]">
+              Isi Database Saat Ini ({isSupabaseActive ? 'Cloud Supabase' : 'Memori Preview'})
+            </p>
+            <p className="text-xs font-mono-tabular font-bold text-[#12161F]">
+              {dbSummary
+                ? `${dbSummary.counts.seasons} Season · ${dbSummary.counts.teams} Tim · ${dbSummary.counts.players} Pemain · ${dbSummary.counts.matchResults} Match BR · ${dbSummary.counts.mlBrackets} Bracket ML · ${dbSummary.counts.posts} Postingan · ${dbSummary.counts.committeeAccounts} Akun Panitia`
+                : 'Memuat ringkasan data...'}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void refetchSummary()}
+            disabled={loadingSummary}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#EFF6FF] border border-[#CBD5E1] text-xs font-bold text-[#12161F] cursor-pointer shrink-0"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loadingSummary ? 'animate-spin' : ''}`} />
+            Cek Isi Cloud
+          </button>
+        </div>
+
+        <div
+          className={`p-3.5 rounded-2xl border text-xs font-medium flex items-center gap-2 ${
+            isSupabaseActive
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-amber-50 border-amber-200 text-amber-900'
+          }`}
+        >
+          {isSupabaseActive ? (
+            <>
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>
+                Koneksi Cloud Global Aktif: Semua perangkat dan browser yang membuka website ini langsung membaca & menyimpan data ke Supabase PostgreSQL.
+              </span>
+            </>
+          ) : (
+            <>
+              <ShieldAlert className="w-4 h-4 shrink-0" />
+              <span>
+                Hosting masih menggunakan memori sementara. Tambahkan variabel environment <span className="font-mono-tabular font-bold">SUPABASE_URL</span> dan <span className="font-mono-tabular font-bold">SUPABASE_SERVICE_ROLE_KEY</span> di Vercel lalu Redeploy agar data permanen.
+              </span>
+            </>
+          )}
+        </div>
+
+        {dbActionMsg && (
+          <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-800">
+            {dbActionMsg}
+          </div>
+        )}
+        {dbActionErr && (
+          <div className="p-3 rounded-2xl bg-red-50 border border-red-200 text-xs font-medium text-red-700">
+            {dbActionErr}
+          </div>
+        )}
+      </div>
+
+      {/* 2-COLUMN LOWER CARDS: KREDENSIAL & PANDUAN 3 MENIT */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Left: Kredensial Koneksi API & Status Environment */}
+        <div className="bg-white rounded-3xl p-6 border border-[#E2E7EF] space-y-4">
+          <div>
+            <h3 className="text-base font-display font-bold text-[#12161F]">
+              Kredensial Koneksi API & Environment Vercel
+            </h3>
+            <p className="text-xs text-[#64748B]">
+              Status konfigurasi environment server (kunci rahasia tetap tersimpan aman di server)
+            </p>
+          </div>
+
+          <div className="space-y-2 text-xs">
+            <div className="flex items-center justify-between p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E7EF]">
+              <span className="font-mono-tabular font-semibold text-[#12161F]">
+                SUPABASE_URL / VITE_SUPABASE_URL
+              </span>
+              <span
+                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                  dbSummary?.envStatus.hasSupabaseUrl ||
+                  dbSummary?.envStatus.hasViteSupabaseUrl
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : 'bg-red-50 text-red-700'
+                }`}
+              >
+                {dbSummary?.envStatus.hasSupabaseUrl ||
+                dbSummary?.envStatus.hasViteSupabaseUrl
+                  ? 'Terpasang'
+                  : 'Belum Ada'}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E7EF]">
+              <span className="font-mono-tabular font-semibold text-[#12161F]">
+                SUPABASE_SERVICE_ROLE_KEY
+              </span>
+              <span
+                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                  dbSummary?.envStatus.hasServiceRoleKey
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : 'bg-red-50 text-red-700'
+                }`}
+              >
+                {dbSummary?.envStatus.hasServiceRoleKey ? 'Terpasang' : 'Wajib Diisi'}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E7EF]">
+              <span className="font-mono-tabular font-semibold text-[#12161F]">
+                VITE_SUPABASE_ANON_KEY (Realtime)
+              </span>
+              <span
+                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                  dbSummary?.envStatus.hasViteAnonKey
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : 'bg-amber-50 text-amber-800'
+                }`}
+              >
+                {dbSummary?.envStatus.hasViteAnonKey ? 'Terpasang' : 'Opsional'}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E7EF]">
+              <span className="font-mono-tabular font-semibold text-[#12161F]">
+                ADMIN_USERNAME & ADMIN_PASSWORD
+              </span>
+              <span
+                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                  dbSummary?.envStatus.hasAdminPasswordEnv
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : 'bg-[#EFF6FF] text-[#1D4ED8]'
+                }`}
+              >
+                {dbSummary?.envStatus.hasAdminPasswordEnv
+                  ? 'Aktif (Env)'
+                  : 'Via DB / Bootstrap'}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => void handleTestSupabase()}
+              disabled={testingDb}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+            >
+              {testingDb ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Database className="w-3.5 h-3.5" />
+              )}
+              Uji Koneksi Supabase
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void copyText(VERCEL_ENV_TEMPLATE, 'env')}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#F3F5F8] hover:bg-[#E2E7EF] text-[#12161F] text-xs font-bold cursor-pointer"
+            >
+              {copiedEnv ? (
+                <Check className="w-3.5 h-3.5 text-emerald-600" />
+              ) : (
+                <Copy className="w-3.5 h-3.5" />
+              )}
+              {copiedEnv ? 'Template .env Tersalin' : 'Salin Template .env Vercel'}
+            </button>
+          </div>
+
+          {dbTestResult && (
+            <div
+              className={`p-4 rounded-2xl border space-y-2.5 text-xs ${
+                dbTestResult.connected
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                  : 'bg-amber-50 border-amber-200 text-amber-900'
+              }`}
+            >
+              <p className="font-bold">{dbTestResult.message}</p>
+              {dbTestResult.tables.length > 0 && (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                  {dbTestResult.tables.map((t) => (
+                    <span
+                      key={t.name}
+                      className={`px-2 py-1 rounded-lg font-mono-tabular text-[11px] font-semibold ${
+                        t.ok
+                          ? 'bg-white/80 text-emerald-800'
+                          : 'bg-red-100 text-red-800'
+                      }`}
+                    >
+                      {t.ok ? 'OK' : 'ERR'} · {t.name}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="p-3.5 rounded-2xl bg-[#EFF6FF] border border-[#BFDBFE] text-[11px] text-[#1E3A8A] leading-relaxed space-y-1.5">
+            <p className="font-bold">Penting untuk Vercel / Hosting:</p>
+            <p>
+              Tambahkan variabel berikut di <strong>Vercel → Settings → Environment Variables</strong>, lalu klik <strong>Redeploy</strong>:
+            </p>
+            <pre className="p-2.5 rounded-xl bg-white/80 text-[10px] font-mono-tabular overflow-x-auto text-[#12161F]">
+              {VERCEL_ENV_TEMPLATE}
+            </pre>
+          </div>
+        </div>
+
+        {/* Right: Panduan Setup 3 Menit & Kode SQL Anti Error */}
+        <div className="bg-white rounded-3xl p-6 border border-[#E2E7EF] space-y-4 flex flex-col justify-between">
+          <div className="space-y-4">
+            <div>
+              <h3 className="text-base font-display font-bold text-[#12161F]">
+                Panduan Setup 3 Menit & SQL Anti-Error
+              </h3>
+              <p className="text-xs text-[#64748B]">
+                Langkah cepat menghubungkan database Supabase untuk turnamen Esport Peninjauan
+              </p>
+            </div>
+
+            <ol className="space-y-3 text-xs text-[#334155] leading-relaxed">
+              <li>
+                <strong className="text-[#12161F]">1. Buat Project Gratis</strong>
+                <br />
+                Daftar atau login di supabase.com, klik <strong>New Project</strong> (contoh nama: <span className="font-mono-tabular">esport-peninjauan</span>).
+              </li>
+              <li>
+                <strong className="text-[#12161F]">2. Jalankan Skema SQL Anti-Error</strong>
+                <br />
+                Buka menu <strong>SQL Editor → New Query</strong> di Supabase, klik tombol <strong>Salin Kode Skema SQL</strong> di bawah, tempel, lalu klik <strong>Run</strong>.
+              </li>
+              <li>
+                <strong className="text-[#12161F]">3. Salin Kunci API Project Settings</strong>
+                <br />
+                Masuk ke <strong>Project Settings → API</strong>, salin <strong>Project URL</strong>, <strong>service_role key</strong>, dan <strong>anon public key</strong> ke Vercel Environment Variables.
+              </li>
+              <li>
+                <strong className="text-[#12161F]">4. Redeploy & Uji Koneksi</strong>
+                <br />
+                Setelah Redeploy di Vercel, klik <strong>Uji Koneksi Supabase</strong> di panel sebelah kiri hingga seluruh 11 tabel berstatus OK.
+              </li>
+            </ol>
+          </div>
+
+          <div className="space-y-2.5 pt-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => void copyText(SUPABASE_SCHEMA_SQL, 'sql')}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold cursor-pointer"
+              >
+                {copiedSql ? (
+                  <Check className="w-3.5 h-3.5" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" />
+                )}
+                {copiedSql ? 'Kode SQL Tersalin!' : 'Salin Kode Skema SQL'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowSqlModal((v) => !v)}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#F3F5F8] hover:bg-[#E2E7EF] text-[#12161F] text-xs font-bold cursor-pointer"
+              >
+                <Code2 className="w-3.5 h-3.5" />
+                {showSqlModal ? 'Tutup SQL' : 'Lihat Skema SQL'}
+              </button>
+
+              <a
+                href="https://supabase.com/dashboard"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#92400E] text-xs font-bold"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                Buka Supabase
+              </a>
+            </div>
+
+            {showSqlModal && (
+              <pre className="max-h-72 overflow-auto p-3.5 rounded-2xl bg-[#12161F] text-[#E2E8F0] text-[11px] font-mono-tabular leading-relaxed">
+                {SUPABASE_SCHEMA_SQL}
+              </pre>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

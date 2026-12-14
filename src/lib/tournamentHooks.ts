@@ -11,6 +11,7 @@ import type {
   Player,
   Post,
   Season,
+  SiteSettings,
   Team,
 } from '../types/database.ts';
 import {
@@ -23,6 +24,7 @@ import { supabaseBrowserClient } from './supabaseClient.ts';
 
 export interface AuthSessionState {
   authReady: boolean;
+  authStatusLoading: boolean;
   user: AuthUserProfile | null;
   role: CommitteeRole | null;
   isAuthorized: boolean;
@@ -38,6 +40,7 @@ export function useAuthSession(): AuthSessionState {
   const {
     data: statusData,
     isSuccess,
+    isLoading,
     error: statusError,
   } = useQuery<{
     needsAdminSetup: boolean;
@@ -60,6 +63,7 @@ export function useAuthSession(): AuthSessionState {
 
   return {
     authReady: isSuccess || Boolean(user),
+    authStatusLoading: isLoading && !user,
     user,
     role: activeRole,
     isAuthorized: Boolean(user && activeRole !== null),
@@ -70,6 +74,16 @@ export function useAuthSession(): AuthSessionState {
     authStatusError:
       statusError instanceof Error ? statusError.message : null,
   };
+}
+
+export function useSiteSettingsRealtime() {
+  useSupabaseTableSync('site_settings', ['site_settings']);
+  return useQuery<SiteSettings>({
+    queryKey: ['site_settings'],
+    queryFn: () => apiGet<SiteSettings>('/api/settings'),
+    staleTime: 20_000,
+    refetchInterval: 15_000,
+  });
 }
 
 export function useSupabaseTableSync(tableName: string, queryKey: unknown[]) {

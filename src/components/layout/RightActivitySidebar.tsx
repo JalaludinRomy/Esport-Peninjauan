@@ -38,24 +38,24 @@ export function RightActivitySidebar({
   return (
     <aside className="flex flex-col gap-5">
       {/* Live Match Feed */}
-      <div className="bg-white rounded-3xl p-6 border border-[#E6EBE8] flex flex-col gap-4">
+      <div className="bg-white rounded-3xl p-6 border border-[#E2E7EF] flex flex-col gap-4">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-display font-bold text-[#1A1D1F]">
+            <h2 className="text-base font-display font-bold text-[#12161F]">
               Live Match Feed
             </h2>
-            <p className="text-xs text-[#6F767E]">
+            <p className="text-xs text-[#64748B]">
               Riwayat pembaruan skor panitia
             </p>
           </div>
-          <span className="text-xs font-mono-tabular font-semibold text-[#6F767E]">
+          <span className="text-xs font-mono-tabular font-semibold text-[#64748B]">
             {feedItems.length} entri
           </span>
         </div>
 
-        <div className="divide-y divide-[#F1F4F2]">
+        <div className="divide-y divide-[#F1F5F9]">
           {feedItems.length === 0 ? (
-            <div className="py-8 text-center text-xs text-[#6F767E]">
+            <div className="py-8 text-center text-xs text-[#64748B]">
               Belum ada aktivitas pertandingan untuk Season ini.
             </div>
           ) : (
@@ -71,13 +71,13 @@ export function RightActivitySidebar({
                     size="sm"
                   />
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-[#1A1D1F] leading-snug line-clamp-2">
+                    <p className="text-xs font-bold text-[#12161F] leading-snug line-clamp-2">
                       {item.title}
                     </p>
-                    <p className="text-[11px] text-[#6F767E] mt-0.5 truncate">
+                    <p className="text-[11px] text-[#64748B] mt-0.5 truncate">
                       {item.subtitle}
                     </p>
-                    <div className="flex items-center gap-1.5 text-[11px] text-[#6F767E] mt-1">
+                    <div className="flex items-center gap-1.5 text-[11px] text-[#64748B] mt-1">
                       <span>{item.actorRoleLabel}</span>
                       <span aria-hidden="true">·</span>
                       <span className="font-mono-tabular">
@@ -94,18 +94,18 @@ export function RightActivitySidebar({
         </div>
       </div>
 
-      {/* Dark Slate Blue Summary Card */}
-      <div className="bg-[#385E72] text-white rounded-3xl p-6 space-y-5">
+      {/* Dark Tri-Game Arena Summary Card */}
+      <div className="bg-gradient-to-br from-[#12161F] via-[#162235] to-[#1E3A8A] text-white rounded-3xl p-6 space-y-5 border border-[#F2A900]/20">
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs font-medium text-white/75 tracking-wide">
               Total Hadiah Turnamen
             </p>
-            <p className="text-2xl font-display font-extrabold font-mono-tabular mt-1">
+            <p className="text-2xl font-display font-extrabold font-mono-tabular text-[#F2A900] mt-1">
               {season?.prizePool ?? 'Rp 0'}
             </p>
           </div>
-          <div className="w-10 h-10 rounded-2xl bg-white/10 flex items-center justify-center text-[#82D193] shrink-0">
+          <div className="w-10 h-10 rounded-2xl bg-[#F2A900]/15 border border-[#F2A900]/30 flex items-center justify-center text-[#F2A900] shrink-0">
             <Trophy className="w-5 h-5" />
           </div>
         </div>
@@ -120,7 +120,7 @@ export function RightActivitySidebar({
           <div>
             <p className="text-[11px] text-white/70">Pemimpin Klasemen</p>
             <p className="text-sm font-bold truncate mt-1">{leaderName}</p>
-            <p className="text-[11px] font-mono-tabular text-[#82D193]">
+            <p className="text-[11px] font-mono-tabular text-[#FACC15]">
               {leaderPointsLabel}
             </p>
           </div>
@@ -130,7 +130,7 @@ export function RightActivitySidebar({
           <button
             type="button"
             onClick={() => onPreviewSk(season.skFileId!)}
-            className="w-full py-2.5 px-4 rounded-full bg-[#74C686] hover:bg-[#65B877] text-[#112217] text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            className="w-full py-2.5 px-4 rounded-full bg-[#F2A900] hover:bg-[#D99700] text-[#12161F] text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
             <FileText className="w-3.5 h-3.5" />
             Lihat SK Kepanitiaan Resmi

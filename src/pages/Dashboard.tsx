@@ -10,6 +10,7 @@ import {
   Megaphone,
   Pin,
   Plus,
+  Settings,
   Shield,
   Trash2,
   UserPlus,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react';
 import type {
   CommitteeRole,
+  DocumentMimeType,
   GameSlug,
   Player,
   Post,
@@ -32,6 +34,7 @@ import {
 import {
   GAME_HERO_IMAGES,
   GAME_META,
+  GAME_THEME,
   OG_SHARE_BANNER_URL,
 } from '../lib/assets.ts';
 import { seedSampleSeason3 } from '../lib/seed.ts';
@@ -46,6 +49,7 @@ import {
   useTeamsRealtime,
   type AuthSessionState,
 } from '../lib/tournamentHooks.ts';
+import { AdminSettingsPanel } from '../components/admin/AdminSettingsPanel.tsx';
 import { FilePreviewModal } from '../components/shared/FilePreviewModal.tsx';
 import { FileUploader } from '../components/shared/FileUploader.tsx';
 import { GameLogo } from '../components/shared/GameLogo.tsx';
@@ -89,7 +93,7 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
   }, [isAdmin, role]);
 
   const [adminSection, setAdminSection] = useState<
-    'divisions' | 'posts' | 'seasons' | 'committee'
+    'divisions' | 'posts' | 'seasons' | 'committee' | 'settings'
   >(isAdmin && seasons.length === 0 ? 'seasons' : 'divisions');
   const [selectedGame, setSelectedGame] = useState<GameSlug>(allowedGames[0]);
 
@@ -152,7 +156,7 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
   const [skMeta, setSkMeta] = useState<{
     fileId: string;
     fileName: string;
-    mimeType: 'image/jpeg' | 'application/pdf';
+    mimeType: DocumentMimeType;
   } | null>(null);
 
   // Committee User form state (Admin)
@@ -174,7 +178,7 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
   const [postCoverMeta, setPostCoverMeta] = useState<{
     fileId: string;
     fileName: string;
-    mimeType: 'image/jpeg' | 'application/pdf';
+    mimeType: DocumentMimeType;
   } | null>(null);
   const [savingPost, setSavingPost] = useState(false);
 
@@ -233,7 +237,7 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
 
   const handleAttachSkToSeason = async (
     target: Season,
-    meta: { fileId: string; fileName: string; mimeType: 'image/jpeg' | 'application/pdf' },
+    meta: { fileId: string; fileName: string; mimeType: DocumentMimeType },
   ) => {
     setStatusMsg(null);
     setErrorMsg(null);
@@ -413,16 +417,16 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
   return (
     <main className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 pb-16 pt-4 space-y-6">
       {/* Workspace Header */}
-      <div className="bg-white rounded-3xl p-6 border border-[#E6EBE8] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="bg-white rounded-3xl p-6 border border-[#E2E7EF] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-xs text-[#6F767E]">
+          <div className="flex items-center gap-2 text-xs text-[#64748B]">
             <span>{actorRoleLabel}</span>
             <span aria-hidden="true">·</span>
             <span className="font-mono-tabular">
               {authSession.user?.username ?? authSession.user?.email}
             </span>
           </div>
-          <h1 className="text-2xl font-display font-extrabold text-[#1A1D1F]">
+          <h1 className="text-2xl font-display font-extrabold text-[#12161F]">
             Workspace Manajemen Turnamen
           </h1>
         </div>
@@ -433,9 +437,9 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
               type="button"
               disabled={seeding}
               onClick={() => void handleSeedDemo()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#385E72] hover:bg-[#2F5062] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#12161F] hover:bg-[#1E293B] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
             >
-              <Database className="w-3.5 h-3.5 text-[#82D193]" />
+              <Database className="w-3.5 h-3.5 text-[#F2A900]" />
               {seeding ? 'Memuat Data...' : 'Muat Data Contoh Season 3'}
             </button>
           )}
@@ -443,7 +447,7 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
           <button
             type="button"
             onClick={onGoHome}
-            className="px-4 py-2 rounded-full bg-[#F4F6F5] hover:bg-[#E7ECE9] text-xs font-semibold text-[#1A1D1F] cursor-pointer"
+            className="px-4 py-2 rounded-full bg-[#F1F4F8] hover:bg-[#E2E7EF] text-xs font-semibold text-[#12161F] cursor-pointer"
           >
             Lihat Homepage Live
           </button>
@@ -460,7 +464,7 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
       </div>
 
       {statusMsg && (
-        <div className="px-5 py-3.5 rounded-2xl bg-[#EAF6ED] border border-[#CBE7D2] text-xs font-semibold text-[#2D7A42] flex items-center gap-2">
+        <div className="px-5 py-3.5 rounded-2xl bg-[#EFF6FF] border border-[#BFDBFE] text-xs font-semibold text-[#1D4ED8] flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{statusMsg}</span>
         </div>
@@ -480,8 +484,8 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
             onClick={() => setAdminSection('divisions')}
             className={`px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
               adminSection === 'divisions'
-                ? 'bg-[#74C686] text-white'
-                : 'bg-white text-[#6F767E] border border-[#E6EBE8]'
+                ? 'bg-[#1D4ED8] text-white'
+                : 'bg-white text-[#64748B] border border-[#E2E7EF] hover:text-[#12161F]'
             }`}
           >
             Kelola Cabang Game
@@ -491,8 +495,8 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
             onClick={() => setAdminSection('posts')}
             className={`px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
               adminSection === 'posts'
-                ? 'bg-[#74C686] text-white'
-                : 'bg-white text-[#6F767E] border border-[#E6EBE8]'
+                ? 'bg-[#1D4ED8] text-white'
+                : 'bg-white text-[#64748B] border border-[#E2E7EF] hover:text-[#12161F]'
             }`}
           >
             Postingan & Pengumuman ({posts.length})
@@ -502,8 +506,8 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
             onClick={() => setAdminSection('seasons')}
             className={`px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
               adminSection === 'seasons'
-                ? 'bg-[#74C686] text-white'
-                : 'bg-white text-[#6F767E] border border-[#E6EBE8]'
+                ? 'bg-[#1D4ED8] text-white'
+                : 'bg-white text-[#64748B] border border-[#E2E7EF] hover:text-[#12161F]'
             }`}
           >
             Manajemen Season & SK
@@ -513,13 +517,30 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
             onClick={() => setAdminSection('committee')}
             className={`px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
               adminSection === 'committee'
-                ? 'bg-[#74C686] text-white'
-                : 'bg-white text-[#6F767E] border border-[#E6EBE8]'
+                ? 'bg-[#1D4ED8] text-white'
+                : 'bg-white text-[#64748B] border border-[#E2E7EF] hover:text-[#12161F]'
             }`}
           >
             SK & Akses Panitia ({committeeUsers.length})
           </button>
+          <button
+            type="button"
+            onClick={() => setAdminSection('settings')}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+              adminSection === 'settings'
+                ? 'bg-[#12161F] text-[#F2A900] border border-[#F2A900]/40'
+                : 'bg-white text-[#64748B] border border-[#E2E7EF] hover:text-[#12161F]'
+            }`}
+          >
+            <Settings className="w-3.5 h-3.5" />
+            Pengaturan Logo & Database
+          </button>
         </div>
+      )}
+
+      {/* SECTION: ADMIN SETTINGS (WEB LOGO, GAME LOGOS, SUPABASE DB) */}
+      {isAdmin && adminSection === 'settings' && (
+        <AdminSettingsPanel seasonId={seasonId ?? 'global'} />
       )}
 
       {/* SECTION: ADMIN POSTS & ANNOUNCEMENTS */}
@@ -639,7 +660,7 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
                         }}
                         className={`rounded-xl overflow-hidden border-2 p-0.5 cursor-pointer ${
                           !postCoverMeta && postPresetCover === preset.url
-                            ? 'border-[#74C686]'
+                            ? 'border-[#1D4ED8]'
                             : 'border-transparent opacity-75 hover:opacity-100'
                         }`}
                         title={preset.label}
@@ -669,12 +690,12 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
                   onClear={() => setPostCoverMeta(null)}
                 />
 
-                <label className="flex items-center gap-2 text-xs font-medium text-[#1A1D1F] cursor-pointer">
+                <label className="flex items-center gap-2 text-xs font-medium text-[#12161F] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={postPinned}
                     onChange={(e) => setPostPinned(e.target.checked)}
-                    className="w-4 h-4 accent-[#74C686] rounded"
+                    className="w-4 h-4 accent-[#1D4ED8] rounded"
                   />
                   <span>Sematkan (Pin) di posisi paling atas Homepage</span>
                 </label>
@@ -682,7 +703,7 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
                 <button
                   type="submit"
                   disabled={savingPost}
-                  className="w-full py-3 rounded-full bg-[#74C686] hover:bg-[#63B675] text-white text-xs font-bold inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+                  className="w-full py-3 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
                 >
                   <Megaphone className="w-4 h-4" />
                   {savingPost ? 'Mempublikasikan...' : 'Publikasikan ke Halaman Utama'}
@@ -691,37 +712,37 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
             )}
           </form>
 
-          <div className="lg:col-span-3 bg-white rounded-3xl p-6 border border-[#E6EBE8] space-y-4">
+          <div className="lg:col-span-3 bg-white rounded-3xl p-6 border border-[#E2E7EF] space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-base font-display font-bold text-[#1A1D1F]">
+                <h2 className="text-base font-display font-bold text-[#12161F]">
                   Postingan Terpublikasi ({posts.length})
                 </h2>
-                <p className="text-xs text-[#6F767E]">
+                <p className="text-xs text-[#64748B]">
                   Daftar informasi resmi untuk {targetSeason?.name ?? 'Season ini'}
                 </p>
               </div>
-              <Megaphone className="w-5 h-5 text-[#385E72]" />
+              <Megaphone className="w-5 h-5 text-[#1D4ED8]" />
             </div>
 
             <div className="space-y-3">
               {posts.length === 0 ? (
-                <p className="py-10 text-center text-xs text-[#6F767E] bg-[#F8FAF9] rounded-2xl">
+                <p className="py-10 text-center text-xs text-[#64748B] bg-[#F8FAFC] rounded-2xl">
                   Belum ada postingan pada Season ini. Buat pengumuman baru di formulir sebelah kiri.
                 </p>
               ) : (
                 posts.map((post) => (
                   <div
                     key={post.id}
-                    className="p-4 rounded-2xl border border-[#E5EAE7] bg-[#F9FBFA] space-y-2"
+                    className="p-4 rounded-2xl border border-[#E2E7EF] bg-[#F8FAFC] space-y-2"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="space-y-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="px-2.5 py-0.5 rounded-full bg-[#EAF6ED] text-[#2D7A42] text-[10px] font-bold">
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#DBEAFE] text-[#1E40AF] text-[10px] font-bold">
                             {POST_CATEGORY_LABELS[post.category]}
                           </span>
-                          <span className="text-[11px] font-semibold text-[#385E72]">
+                          <span className="text-[11px] font-semibold text-[#1D4ED8]">
                             {post.game === 'all'
                               ? 'Semua Divisi'
                               : GAME_META[post.game].shortName}
@@ -873,18 +894,18 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
 
             <button
               type="submit"
-              className="w-full py-3 rounded-full bg-[#74C686] hover:bg-[#63B675] text-white text-xs font-bold cursor-pointer"
+              className="w-full py-3 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold cursor-pointer"
             >
               Simpan & Aktifkan Season
             </button>
           </form>
 
-          <div className="lg:col-span-3 bg-white rounded-3xl p-6 border border-[#E6EBE8] space-y-4">
+          <div className="lg:col-span-3 bg-white rounded-3xl p-6 border border-[#E2E7EF] space-y-4">
             <div>
-              <h2 className="text-base font-display font-bold text-[#1A1D1F]">
+              <h2 className="text-base font-display font-bold text-[#12161F]">
                 Daftar Season ({seasons.length})
               </h2>
-              <p className="text-xs text-[#6F767E]">
+              <p className="text-xs text-[#64748B]">
                 Hanya satu Season yang berstatus ACTIVE untuk tayang utama di Homepage
               </p>
             </div>
@@ -893,25 +914,25 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
               {seasons.map((s) => (
                 <div
                   key={s.id}
-                  className="p-4 rounded-2xl border border-[#E5EAE7] bg-[#F9FBFA] space-y-3"
+                  className="p-4 rounded-2xl border border-[#E2E7EF] bg-[#F8FAFC] space-y-3"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-[#1A1D1F]">
+                        <span className="text-sm font-bold text-[#12161F]">
                           {s.name}
                         </span>
                         <span
                           className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                             s.status === 'ACTIVE'
-                              ? 'bg-[#EAF6ED] text-[#2D7A42]'
-                              : 'bg-[#ECEFED] text-[#6F767E]'
+                              ? 'bg-[#DBEAFE] text-[#1E40AF]'
+                              : 'bg-[#E2E8F0] text-[#475569]'
                           }`}
                         >
                           {s.status}
                         </span>
                       </div>
-                      <p className="text-xs text-[#6F767E] font-mono-tabular mt-0.5">
+                      <p className="text-xs text-[#64748B] font-mono-tabular mt-0.5">
                         {s.prizePool} · Kuota {s.maxTeamsPerGame} tim · {s.startDate} s/d {s.endDate}
                       </p>
                     </div>
@@ -921,7 +942,7 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
                         <button
                           type="button"
                           onClick={() => void handleActivateSeason(s)}
-                          className="px-3.5 py-1.5 rounded-full bg-[#385E72] text-white text-xs font-semibold cursor-pointer"
+                          className="px-3.5 py-1.5 rounded-full bg-[#12161F] text-[#F2A900] text-xs font-semibold cursor-pointer"
                         >
                           Aktifkan
                         </button>
@@ -930,9 +951,9 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
                         <button
                           type="button"
                           onClick={() => setPreviewFileId(s.skFileId!)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white border border-[#D8E0DC] text-xs font-semibold cursor-pointer"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white border border-[#CBD5E1] text-xs font-semibold cursor-pointer"
                         >
-                          <FileText className="w-3.5 h-3.5 text-[#385E72]" />
+                          <FileText className="w-3.5 h-3.5 text-[#1D4ED8]" />
                           Lihat SK
                         </button>
                       )}
@@ -1058,29 +1079,29 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
             <button
               type="submit"
               disabled={creatingComm}
-              className="w-full py-3 rounded-full bg-[#74C686] hover:bg-[#63B675] text-white text-xs font-bold inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+              className="w-full py-3 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
             >
               <UserPlus className="w-4 h-4" />
               {creatingComm ? 'Mendaftarkan...' : 'Simpan Hak Akses Panitia'}
             </button>
           </form>
 
-          <div className="lg:col-span-3 bg-white rounded-3xl p-6 border border-[#E6EBE8] space-y-4">
+          <div className="lg:col-span-3 bg-white rounded-3xl p-6 border border-[#E2E7EF] space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-base font-display font-bold text-[#1A1D1F]">
+                <h2 className="text-base font-display font-bold text-[#12161F]">
                   Daftar Akun Panitia & Admin ({committeeUsers.length})
                 </h2>
-                <p className="text-xs text-[#6F767E]">
+                <p className="text-xs text-[#64748B]">
                   Isolasi akses diterapkan otomatis di level API & basis data
                 </p>
               </div>
-              <Shield className="w-5 h-5 text-[#385E72]" />
+              <Shield className="w-5 h-5 text-[#1D4ED8]" />
             </div>
 
-            <div className="divide-y divide-[#F1F4F2]">
+            <div className="divide-y divide-[#F1F5F9]">
               {committeeUsers.length === 0 ? (
-                <p className="py-8 text-center text-xs text-[#6F767E]">
+                <p className="py-8 text-center text-xs text-[#64748B]">
                   Belum ada akun panitia tambahan yang didaftarkan.
                 </p>
               ) : (
@@ -1090,13 +1111,13 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
                     className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div>
-                      <p className="text-xs font-bold text-[#1A1D1F]">
+                      <p className="text-xs font-bold text-[#12161F]">
                         {cu.displayName} ·{' '}
-                        <span className="text-[#2D7A42]">
+                        <span className="text-[#1D4ED8]">
                           {ROLE_LABELS[cu.role]}
                         </span>
                       </p>
-                      <p className="text-[11px] text-[#6F767E] font-mono-tabular">
+                      <p className="text-[11px] text-[#64748B] font-mono-tabular">
                         @{cu.username} · {cu.email} · {cu.skReference}
                       </p>
                     </div>
@@ -1108,7 +1129,7 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
                       }
                       className={`px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${
                         cu.active
-                          ? 'bg-[#EAF6ED] text-[#2D7A42]'
+                          ? 'bg-[#DBEAFE] text-[#1E40AF]'
                           : 'bg-red-50 text-red-700'
                       }`}
                     >
@@ -1126,7 +1147,7 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
       {(!isAdmin || adminSection === 'divisions') && (
         <div className="space-y-6">
           {/* Division & Season Controls */}
-          <div className="bg-white rounded-3xl p-5 border border-[#E6EBE8] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="bg-white rounded-3xl p-5 border border-[#E2E7EF] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-2 flex-wrap">
               {allowedGames.map((g) => (
                 <button
@@ -1135,8 +1156,8 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
                   onClick={() => setSelectedGame(g)}
                   className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
                     selectedGame === g
-                      ? 'bg-[#385E72] text-white'
-                      : 'bg-[#F4F6F5] text-[#6F767E] hover:text-[#1A1D1F]'
+                      ? GAME_THEME[g].activePill
+                      : 'bg-[#F1F4F8] text-[#64748B] hover:text-[#12161F]'
                   }`}
                 >
                   <GameLogo game={g} size="xs" className="rounded-md" />
@@ -1148,7 +1169,7 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
                 <select
                   value={targetSeason?.id ?? ''}
                   onChange={(e) => setManageSeasonId(e.target.value)}
-                  className="px-3.5 py-2 rounded-full bg-[#F4F6F5] text-xs font-semibold text-[#1A1D1F] outline-none"
+                  className="px-3.5 py-2 rounded-full bg-[#F1F4F8] text-xs font-semibold text-[#12161F] outline-none"
                 >
                   {seasons.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -1163,7 +1184,7 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
               <button
                 type="button"
                 onClick={() => setRegModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#74C686] hover:bg-[#63B675] text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Daftarkan Tim {GAME_META[selectedGame].shortName}
@@ -1185,21 +1206,21 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
           ) : (
             <>
               {/* Registered Teams & Documents Audit Grid */}
-              <div className="bg-white rounded-3xl p-6 border border-[#E6EBE8] space-y-4">
+              <div className="bg-white rounded-3xl p-6 border border-[#E2E7EF] space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h2 className="text-base font-display font-bold text-[#1A1D1F]">
+                    <h2 className="text-base font-display font-bold text-[#12161F]">
                       Tim Terdaftar — {GAME_META[selectedGame].name} ({teams.length})
                     </h2>
-                    <p className="text-xs text-[#6F767E]">
+                    <p className="text-xs text-[#64748B]">
                       Roster pemain lengkap dengan foto player & pemeriksaan dokumen
                     </p>
                   </div>
-                  <Users className="w-5 h-5 text-[#385E72]" />
+                  <Users className="w-5 h-5 text-[#1D4ED8]" />
                 </div>
 
                 {teams.length === 0 ? (
-                  <p className="py-8 text-center text-xs text-[#6F767E] bg-[#F8FAF9] rounded-2xl">
+                  <p className="py-8 text-center text-xs text-[#64748B] bg-[#F8FAFC] rounded-2xl">
                     Belum ada tim terdaftar untuk {GAME_META[selectedGame].name} pada Season ini.
                   </p>
                 ) : (
@@ -1209,7 +1230,7 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
                       return (
                         <div
                           key={t.id}
-                          className="p-4 rounded-2xl border border-[#E5EAE7] bg-[#F9FBFA] flex flex-col justify-between gap-3"
+                          className="p-4 rounded-2xl border border-[#E2E7EF] bg-[#F8FAFC] flex flex-col justify-between gap-3"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-3 min-w-0">
@@ -1220,10 +1241,10 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
                                 size="md"
                               />
                               <div className="min-w-0">
-                                <p className="text-sm font-bold text-[#1A1D1F] truncate">
+                                <p className="text-sm font-bold text-[#12161F] truncate">
                                   {t.name}
                                 </p>
-                                <p className="text-[11px] font-mono-tabular text-[#6F767E]">
+                                <p className="text-[11px] font-mono-tabular text-[#64748B]">
                                   {t.shortTag} · {t.status}
                                 </p>
                               </div>
@@ -1233,7 +1254,7 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
                               type="button"
                               onClick={() => void handleDeleteTeam(t.id)}
                               aria-label="Hapus tim"
-                              className="p-1.5 rounded-lg text-[#6F767E] hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                              className="p-1.5 rounded-lg text-[#64748B] hover:text-red-600 hover:bg-red-50 cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -1245,7 +1266,7 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
                               teamPlayers.map((pl) => (
                                 <div
                                   key={pl.id}
-                                  className="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-xl border border-[#ECEFED]"
+                                  className="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-xl border border-[#E2E7EF]"
                                 >
                                   <div className="flex items-center gap-2 min-w-0">
                                     <PlayerAvatar
@@ -1255,10 +1276,10 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
                                       size="sm"
                                     />
                                     <div className="min-w-0">
-                                      <p className="text-xs font-bold text-[#1A1D1F] truncate">
+                                      <p className="text-xs font-bold text-[#12161F] truncate">
                                         {pl.nickname}
                                       </p>
-                                      <p className="text-[10px] text-[#6F767E] truncate">
+                                      <p className="text-[10px] text-[#64748B] truncate">
                                         {pl.roleInTeam}
                                       </p>
                                     </div>
@@ -1266,7 +1287,7 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
 
                                   <label
                                     title="Ganti Foto Player (.jpg)"
-                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[#F4F6F5] hover:bg-[#EAF6ED] text-[10px] font-semibold text-[#385E72] shrink-0 cursor-pointer"
+                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[#F1F4F8] hover:bg-[#DBEAFE] text-[10px] font-semibold text-[#1D4ED8] shrink-0 cursor-pointer"
                                   >
                                     <Camera className="w-3 h-3" />
                                     <span>
@@ -1289,8 +1310,8 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
                                 </div>
                               ))
                             ) : (
-                              <div className="text-xs text-[#6F767E]">
-                                <span className="font-semibold text-[#1A1D1F]">
+                              <div className="text-xs text-[#64748B]">
+                                <span className="font-semibold text-[#12161F]">
                                   Roster:{' '}
                                 </span>
                                 {t.playerNames.join(', ')}
@@ -1298,18 +1319,18 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
                             )}
                           </div>
 
-                          <div className="flex items-center justify-between pt-1 border-t border-[#EAEFED]">
+                          <div className="flex items-center justify-between pt-1 border-t border-[#E2E7EF]">
                             {t.docFileId ? (
                               <button
                                 type="button"
                                 onClick={() => setPreviewFileId(t.docFileId!)}
-                                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2D7A42] hover:underline cursor-pointer"
+                                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D4ED8] hover:underline cursor-pointer"
                               >
                                 <Eye className="w-3.5 h-3.5" />
                                 Preview Berkas ({t.docMimeType === 'application/pdf' ? 'PDF' : 'JPG'})
                               </button>
                             ) : (
-                              <span className="text-[11px] text-[#6F767E]">
+                              <span className="text-[11px] text-[#64748B]">
                                 Tanpa lampiran berkas
                               </span>
                             )}

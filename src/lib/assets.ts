@@ -96,3 +96,35 @@ export const GAME_META: Record<
     roles: ['Rusher', 'Support', 'Sniper', 'Flanker', 'Shotcaller'],
   },
 };
+
+export const FALCON_PRESET_LOGO_URL =
+  '/src/assets/images/crest_team_viper_1797170231899.jpg';
+
+export const GAME_THEME: Record<
+  GameSlug,
+  {
+    activePill: string;
+    softBadge: string;
+    borderAccent: string;
+    ringColor: string;
+  }
+> = {
+  pubgm: {
+    activePill: 'bg-[#181A1F] text-[#F2A900] border border-[#F2A900]/40',
+    softBadge: 'bg-[#FEF3C7] text-[#92400E]',
+    borderAccent: 'border-[#F59E0B]/40',
+    ringColor: '#F2A900',
+  },
+  ml: {
+    activePill: 'bg-[#1D4ED8] text-white border border-[#FBBF24]/40',
+    softBadge: 'bg-[#DBEAFE] text-[#1E40AF]',
+    borderAccent: 'border-[#2563EB]/40',
+    ringColor: '#2563EB',
+  },
+  ff: {
+    activePill: 'bg-[#EA580C] text-white border border-[#FACC15]/40',
+    softBadge: 'bg-[#FFEDD5] text-[#9A3412]',
+    borderAccent: 'border-[#EA580C]/40',
+    ringColor: '#EA580C',
+  },
+};

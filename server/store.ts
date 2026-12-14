@@ -3,6 +3,7 @@ import type {
   ActivityFeedItem,
   CommitteeRole,
   CommitteeUser,
+  DocumentMimeType,
   GameSlug,
   MatchPlayerLog,
   MatchResult,
@@ -10,6 +11,7 @@ import type {
   Player,
   Post,
   Season,
+  SiteSettings,
   StoredDocumentMeta,
   Team,
 } from '../src/types/database.ts';
@@ -23,11 +25,21 @@ export interface StoredDocumentRecord extends StoredDocumentMeta {
   dataBase64: string;
 }
 
+function stripQuotes(val: string | undefined): string {
+  const s = val?.trim() ?? '';
+  if (
+    (s.startsWith('"') && s.endsWith('"')) ||
+    (s.startsWith("'") && s.endsWith("'"))
+  ) {
+    return s.slice(1, -1).trim();
+  }
+  return s;
+}
+
 const supabaseUrl =
-  process.env.SUPABASE_URL?.trim() ||
-  process.env.VITE_SUPABASE_URL?.trim() ||
-  '';
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || '';
+  stripQuotes(process.env.SUPABASE_URL) ||
+  stripQuotes(process.env.VITE_SUPABASE_URL);
+const supabaseServiceKey = stripQuotes(process.env.SUPABASE_SERVICE_ROLE_KEY);
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseServiceKey);
 
@@ -36,6 +48,21 @@ const supabase: SupabaseClient | null = isSupabaseConfigured
       auth: { persistSession: false, autoRefreshToken: false },
     })
   : null;
+
+const DEFAULT_SITE_SETTINGS: SiteSettings = {
+  id: 'default',
+  siteName: 'Esport Peninjauan',
+  webLogoUrl: null,
+  webLogoFileId: null,
+  pubgmLogoUrl: null,
+  pubgmLogoFileId: null,
+  mlLogoUrl: null,
+  mlLogoFileId: null,
+  ffLogoUrl: null,
+  ffLogoFileId: null,
+  updatedBy: 'system',
+  updatedAt: null,
+};
 
 // In-memory store used seamlessly in preview before Supabase Secrets are set
 class MemoryStore {
@@ -49,6 +76,7 @@ class MemoryStore {
   mlBrackets = new Map<string, MlBracketMatch>();
   activityFeed = new Map<string, ActivityFeedItem>();
   documents = new Map<string, StoredDocumentRecord>();
+  siteSettings: SiteSettings = { ...DEFAULT_SITE_SETTINGS };
 
   constructor() {
     const sample = buildSampleDataset('system_showcase');
@@ -63,6 +91,23 @@ class MemoryStore {
 }
 
 const mem = new MemoryStore();
+
+function mapSiteSettings(row: Record<string, unknown>): SiteSettings {
+  return {
+    id: String(row.id ?? 'default'),
+    siteName: String(row.site_name ?? 'Esport Peninjauan'),
+    webLogoUrl: (row.web_logo_url as string | null) ?? null,
+    webLogoFileId: (row.web_logo_file_id as string | null) ?? null,
+    pubgmLogoUrl: (row.pubgm_logo_url as string | null) ?? null,
+    pubgmLogoFileId: (row.pubgm_logo_file_id as string | null) ?? null,
+    mlLogoUrl: (row.ml_logo_url as string | null) ?? null,
+    mlLogoFileId: (row.ml_logo_file_id as string | null) ?? null,
+    ffLogoUrl: (row.ff_logo_url as string | null) ?? null,
+    ffLogoFileId: (row.ff_logo_file_id as string | null) ?? null,
+    updatedBy: String(row.updated_by ?? 'system'),
+    updatedAt: (row.updated_at as string | null) ?? null,
+  };
+}
 
 function mapSeason(row: Record<string, unknown>): Season {
   return {
@@ -246,7 +291,7 @@ function mapDocument(row: Record<string, unknown>): StoredDocumentRecord {
     game: row.game as StoredDocumentMeta['game'],
     seasonId: String(row.season_id),
     fileName: String(row.file_name),
-    mimeType: row.mime_type as StoredDocumentMeta['mimeType'],
+    mimeType: row.mime_type as DocumentMimeType,
     fileSize: Number(row.file_size),
     dataBase64: String(row.data_base64),
     uploadedBy: String(row.uploaded_by),
@@ -1329,5 +1374,478 @@ export const dbStore = {
     for (const r of data.matchResults) mem.matchResults.set(r.id, r);
     for (const b of data.mlBrackets) mem.mlBrackets.set(b.id, b);
     for (const f of data.activityFeed) mem.activityFeed.set(f.id, f);
+  },
+
+  // ---- SITE SETTINGS & LOGOS ----
+  async getSiteSettings(): Promise<SiteSettings> {
+    if (supabase) {
+      const { data, error } = await supabase
+        .from('site_settings')
+        .select('*')
+        .eq('id', 'default')
+        .maybeSingle();
+      if (error) {
+        console.warn('[site_settings.get fallback]', error.message);
+        return mem.siteSettings;
+      }
+      return data ? mapSiteSettings(data as Record<string, unknown>) : mem.siteSettings;
+    }
+    return mem.siteSettings;
+  },
+
+  async updateSiteSettings(
+    patch: Omit<SiteSettings, 'id' | 'updatedAt'>,
+  ): Promise<SiteSettings> {
+    const now = new Date().toISOString();
+    const full: SiteSettings = {
+      id: 'default',
+      ...patch,
+      updatedAt: now,
+    };
+    if (supabase) {
+      const { error } = await supabase.from('site_settings').upsert({
+        id: 'default',
+        site_name: full.siteName,
+        web_logo_url: full.webLogoUrl ?? null,
+        web_logo_file_id: full.webLogoFileId ?? null,
+        pubgm_logo_url: full.pubgmLogoUrl ?? null,
+        pubgm_logo_file_id: full.pubgmLogoFileId ?? null,
+        ml_logo_url: full.mlLogoUrl ?? null,
+        ml_logo_file_id: full.mlLogoFileId ?? null,
+        ff_logo_url: full.ffLogoUrl ?? null,
+        ff_logo_file_id: full.ffLogoFileId ?? null,
+        updated_by: full.updatedBy,
+        updated_at: now,
+      });
+      assertOk(error, 'site_settings.upsert');
+      return full;
+    }
+    mem.siteSettings = full;
+    return full;
+  },
+
+  // ---- ADMIN DB SUMMARY, TEST & BACKUP ----
+  async getDbSummary(): Promise<{
+    mode: 'supabase' | 'memory';
+    counts: {
+      seasons: number;
+      committeeAccounts: number;
+      posts: number;
+      teams: number;
+      players: number;
+      matchResults: number;
+      mlBrackets: number;
+      documents: number;
+    };
+  }> {
+    if (supabase) {
+      const tableCount = async (table: string): Promise<number> => {
+        const { count, error } = await supabase
+          .from(table)
+          .select('id', { count: 'exact', head: true });
+        if (error) return 0;
+        return count ?? 0;
+      };
+      const [
+        seasons,
+        committeeAccounts,
+        posts,
+        teams,
+        players,
+        matchResults,
+        mlBrackets,
+        documents,
+      ] = await Promise.all([
+        tableCount('seasons'),
+        tableCount('committee_accounts'),
+        tableCount('posts'),
+        tableCount('teams'),
+        tableCount('players'),
+        tableCount('match_results'),
+        tableCount('ml_brackets'),
+        tableCount('stored_documents'),
+      ]);
+      return {
+        mode: 'supabase',
+        counts: {
+          seasons,
+          committeeAccounts,
+          posts,
+          teams,
+          players,
+          matchResults,
+          mlBrackets,
+          documents,
+        },
+      };
+    }
+
+    return {
+      mode: 'memory',
+      counts: {
+        seasons: mem.seasons.size,
+        committeeAccounts: mem.committeeAccounts.size,
+        posts: mem.posts.size,
+        teams: mem.teams.size,
+        players: mem.players.size,
+        matchResults: mem.matchResults.size,
+        mlBrackets: mem.mlBrackets.size,
+        documents: mem.documents.size,
+      },
+    };
+  },
+
+  async testSupabaseConnection(): Promise<{
+    configured: boolean;
+    connected: boolean;
+    message: string;
+    tables: { name: string; ok: boolean; error?: string }[];
+  }> {
+    if (!supabase) {
+      return {
+        configured: false,
+        connected: false,
+        message:
+          'Variabel SUPABASE_URL dan SUPABASE_SERVICE_ROLE_KEY belum dikonfigurasi di environment server.',
+        tables: [],
+      };
+    }
+
+    const requiredTables = [
+      'seasons',
+      'committee_accounts',
+      'posts',
+      'teams',
+      'players',
+      'match_results',
+      'match_player_logs',
+      'ml_brackets',
+      'activity_feed',
+      'stored_documents',
+      'site_settings',
+    ];
+
+    const checks = await Promise.all(
+      requiredTables.map(async (name) => {
+        const { error } = await supabase.from(name).select('id').limit(1);
+        return error
+          ? { name, ok: false, error: error.message }
+          : { name, ok: true };
+      }),
+    );
+
+    const allOk = checks.every((c) => c.ok);
+    const failedCount = checks.filter((c) => !c.ok).length;
+
+    return {
+      configured: true,
+      connected: allOk,
+      message: allOk
+        ? 'Koneksi Supabase aktif & seluruh 11 tabel SQL siap digunakan.'
+        : `${failedCount} tabel belum siap di Supabase. Jalankan ulang Skema SQL Anti-Error di SQL Editor.`,
+      tables: checks,
+    };
+  },
+
+  async exportBackup(): Promise<Record<string, unknown>> {
+    if (supabase) {
+      const [
+        seasons,
+        posts,
+        teams,
+        players,
+        matchResults,
+        matchPlayerLogs,
+        mlBrackets,
+        activityFeed,
+        siteSettings,
+      ] = await Promise.all([
+        supabase.from('seasons').select('*'),
+        supabase.from('posts').select('*'),
+        supabase.from('teams').select('*'),
+        supabase.from('players').select('*'),
+        supabase.from('match_results').select('*'),
+        supabase.from('match_player_logs').select('*'),
+        supabase.from('ml_brackets').select('*'),
+        supabase.from('activity_feed').select('*'),
+        this.getSiteSettings(),
+      ]);
+      return {
+        exportedAt: new Date().toISOString(),
+        source: 'supabase',
+        seasons: (seasons.data ?? []).map((r) => mapSeason(r as Record<string, unknown>)),
+        posts: (posts.data ?? []).map((r) => mapPost(r as Record<string, unknown>)),
+        teams: (teams.data ?? []).map((r) => mapTeam(r as Record<string, unknown>)),
+        players: (players.data ?? []).map((r) => mapPlayer(r as Record<string, unknown>)),
+        matchResults: (matchResults.data ?? []).map((r) =>
+          mapMatchResult(r as Record<string, unknown>),
+        ),
+        matchPlayerLogs: (matchPlayerLogs.data ?? []).map((r) =>
+          mapPlayerLog(r as Record<string, unknown>),
+        ),
+        mlBrackets: (mlBrackets.data ?? []).map((r) =>
+          mapMlBracket(r as Record<string, unknown>),
+        ),
+        activityFeed: (activityFeed.data ?? []).map((r) =>
+          mapFeed(r as Record<string, unknown>),
+        ),
+        siteSettings,
+      };
+    }
+
+    return {
+      exportedAt: new Date().toISOString(),
+      source: 'memory',
+      seasons: Array.from(mem.seasons.values()),
+      posts: Array.from(mem.posts.values()),
+      teams: Array.from(mem.teams.values()),
+      players: Array.from(mem.players.values()),
+      matchResults: Array.from(mem.matchResults.values()),
+      matchPlayerLogs: Array.from(mem.matchPlayerLogs.values()),
+      mlBrackets: Array.from(mem.mlBrackets.values()),
+      activityFeed: Array.from(mem.activityFeed.values()),
+      siteSettings: mem.siteSettings,
+    };
+  },
+
+  async importBackup(payload: {
+    seasons?: Season[];
+    posts?: Post[];
+    teams?: Team[];
+    players?: Player[];
+    matchResults?: MatchResult[];
+    matchPlayerLogs?: MatchPlayerLog[];
+    mlBrackets?: MlBracketMatch[];
+    activityFeed?: ActivityFeedItem[];
+    siteSettings?: SiteSettings;
+  }): Promise<{ importedCount: number }> {
+    let count = 0;
+    const seasons = Array.isArray(payload.seasons) ? payload.seasons : [];
+    const posts = Array.isArray(payload.posts) ? payload.posts : [];
+    const teams = Array.isArray(payload.teams) ? payload.teams : [];
+    const players = Array.isArray(payload.players) ? payload.players : [];
+    const matchResults = Array.isArray(payload.matchResults)
+      ? payload.matchResults
+      : [];
+    const matchPlayerLogs = Array.isArray(payload.matchPlayerLogs)
+      ? payload.matchPlayerLogs
+      : [];
+    const mlBrackets = Array.isArray(payload.mlBrackets) ? payload.mlBrackets : [];
+    const activityFeed = Array.isArray(payload.activityFeed)
+      ? payload.activityFeed
+      : [];
+
+    if (supabase) {
+      const now = new Date().toISOString();
+      if (seasons.length > 0) {
+        const { error } = await supabase.from('seasons').upsert(
+          seasons.map((s) => ({
+            id: s.id,
+            name: s.name,
+            season_number: s.seasonNumber,
+            status: s.status,
+            prize_pool: s.prizePool,
+            max_teams_per_game: s.maxTeamsPerGame,
+            start_date: s.startDate,
+            end_date: s.endDate,
+            sk_file_id: s.skFileId ?? null,
+            sk_file_name: s.skFileName ?? null,
+            sk_mime_type: s.skMimeType ?? null,
+            created_by: s.createdBy,
+            created_at: s.createdAt ?? now,
+            updated_at: now,
+          })),
+        );
+        assertOk(error, 'backup.seasons');
+        count += seasons.length;
+      }
+      if (teams.length > 0) {
+        const { error } = await supabase.from('teams').upsert(
+          teams.map((t) => ({
+            id: t.id,
+            season_id: t.seasonId,
+            game: t.game,
+            name: t.name,
+            short_tag: t.shortTag,
+            crest_url: t.crestUrl,
+            status: t.status,
+            player_names: t.playerNames,
+            doc_file_id: t.docFileId ?? null,
+            doc_file_name: t.docFileName ?? null,
+            doc_mime_type: t.docMimeType ?? null,
+            created_by: t.createdBy,
+            created_at: t.createdAt ?? now,
+            updated_at: now,
+          })),
+        );
+        assertOk(error, 'backup.teams');
+        count += teams.length;
+      }
+      if (players.length > 0) {
+        const { error } = await supabase.from('players').upsert(
+          players.map((p) => ({
+            id: p.id,
+            season_id: p.seasonId,
+            team_id: p.teamId,
+            team_name: p.teamName,
+            game: p.game,
+            nickname: p.nickname,
+            in_game_id: p.inGameId,
+            role_in_team: p.roleInTeam,
+            photo_url: p.photoUrl ?? null,
+            photo_file_id: p.photoFileId ?? null,
+            total_kills: p.totalKills,
+            matches_played: p.matchesPlayed,
+            created_by: p.createdBy,
+            created_at: p.createdAt ?? now,
+            updated_at: now,
+          })),
+        );
+        assertOk(error, 'backup.players');
+        count += players.length;
+      }
+      if (posts.length > 0) {
+        const { error } = await supabase.from('posts').upsert(
+          posts.map((p) => ({
+            id: p.id,
+            season_id: p.seasonId,
+            game: p.game,
+            title: p.title,
+            content: p.content,
+            category: p.category,
+            cover_image_url: p.coverImageUrl ?? null,
+            cover_file_id: p.coverFileId ?? null,
+            pinned: p.pinned,
+            author_name: p.authorName,
+            created_by: p.createdBy,
+            created_at: p.createdAt ?? now,
+            updated_at: now,
+          })),
+        );
+        assertOk(error, 'backup.posts');
+        count += posts.length;
+      }
+      if (matchResults.length > 0) {
+        const { error } = await supabase.from('match_results').upsert(
+          matchResults.map((r) => ({
+            id: r.id,
+            season_id: r.seasonId,
+            game: r.game,
+            match_number: r.matchNumber,
+            map_name: r.mapName,
+            team_id: r.teamId,
+            team_name: r.teamName,
+            placement: r.placement,
+            placement_points: r.placementPoints,
+            team_kills: r.teamKills,
+            total_points: r.totalPoints,
+            is_winner: r.isWinner,
+            status: r.status,
+            recorded_by: r.recordedBy,
+            created_at: r.createdAt ?? now,
+            updated_at: now,
+          })),
+        );
+        assertOk(error, 'backup.match_results');
+        count += matchResults.length;
+      }
+      if (matchPlayerLogs.length > 0) {
+        const { error } = await supabase.from('match_player_logs').upsert(
+          matchPlayerLogs.map((l) => ({
+            id: l.id,
+            match_result_id: l.matchResultId,
+            season_id: l.seasonId,
+            game: l.game,
+            match_number: l.matchNumber,
+            team_id: l.teamId,
+            player_id: l.playerId,
+            nickname: l.nickname,
+            kills: l.kills,
+            recorded_by: l.recordedBy,
+            created_at: l.createdAt ?? now,
+          })),
+        );
+        assertOk(error, 'backup.match_player_logs');
+        count += matchPlayerLogs.length;
+      }
+      if (mlBrackets.length > 0) {
+        const { error } = await supabase.from('ml_brackets').upsert(
+          mlBrackets.map((m) => ({
+            id: m.id,
+            season_id: m.seasonId,
+            stage: m.stage,
+            round_order: m.roundOrder,
+            slot_index: m.slotIndex,
+            match_label: m.matchLabel,
+            best_of: m.bestOf,
+            schedule_time: m.scheduleTime,
+            team_a_id: m.teamAId ?? null,
+            team_a_name: m.teamAName,
+            team_b_id: m.teamBId ?? null,
+            team_b_name: m.teamBName,
+            score_a: m.scoreA,
+            score_b: m.scoreB,
+            winner_id: m.winnerId ?? null,
+            winner_name: m.winnerName ?? null,
+            next_match_id: m.nextMatchId ?? null,
+            next_slot: m.nextSlot ?? null,
+            status: m.status,
+            mvp_player_name: m.mvpPlayerName ?? null,
+            updated_by: m.updatedBy,
+            created_at: m.createdAt ?? now,
+            updated_at: now,
+          })),
+        );
+        assertOk(error, 'backup.ml_brackets');
+        count += mlBrackets.length;
+      }
+      if (activityFeed.length > 0) {
+        const { error } = await supabase.from('activity_feed').upsert(
+          activityFeed.map((f) => ({
+            id: f.id,
+            season_id: f.seasonId,
+            game: f.game,
+            title: f.title,
+            subtitle: f.subtitle,
+            team_name: f.teamName,
+            crest_url: f.crestUrl,
+            status: f.status,
+            actor_role_label: f.actorRoleLabel,
+            created_by: f.createdBy,
+            created_at: f.createdAt ?? now,
+          })),
+        );
+        assertOk(error, 'backup.activity_feed');
+        count += activityFeed.length;
+      }
+      if (payload.siteSettings) {
+        await this.updateSiteSettings({
+          siteName: payload.siteSettings.siteName || 'Esport Peninjauan',
+          webLogoUrl: payload.siteSettings.webLogoUrl ?? null,
+          webLogoFileId: payload.siteSettings.webLogoFileId ?? null,
+          pubgmLogoUrl: payload.siteSettings.pubgmLogoUrl ?? null,
+          pubgmLogoFileId: payload.siteSettings.pubgmLogoFileId ?? null,
+          mlLogoUrl: payload.siteSettings.mlLogoUrl ?? null,
+          mlLogoFileId: payload.siteSettings.mlLogoFileId ?? null,
+          ffLogoUrl: payload.siteSettings.ffLogoUrl ?? null,
+          ffLogoFileId: payload.siteSettings.ffLogoFileId ?? null,
+          updatedBy: payload.siteSettings.updatedBy || 'backup_import',
+        });
+      }
+      return { importedCount: count };
+    }
+
+    for (const s of seasons) { mem.seasons.set(s.id, s); count += 1; }
+    for (const t of teams) { mem.teams.set(t.id, t); count += 1; }
+    for (const p of players) { mem.players.set(p.id, p); count += 1; }
+    for (const po of posts) { mem.posts.set(po.id, po); count += 1; }
+    for (const r of matchResults) { mem.matchResults.set(r.id, r); count += 1; }
+    for (const l of matchPlayerLogs) { mem.matchPlayerLogs.set(l.id, l); count += 1; }
+    for (const m of mlBrackets) { mem.mlBrackets.set(m.id, m); count += 1; }
+    for (const f of activityFeed) { mem.activityFeed.set(f.id, f); count += 1; }
+    if (payload.siteSettings) {
+      mem.siteSettings = { ...mem.siteSettings, ...payload.siteSettings };
+    }
+    return { importedCount: count };
   },
 };

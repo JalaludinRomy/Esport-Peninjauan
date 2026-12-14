@@ -1,102 +1,273 @@
+import { useEffect, useState } from 'react';
 import type { GameSlug } from '../../types/database.ts';
+import { fetchCachedImageUrl } from '../../lib/storage.ts';
+import { useSiteSettingsRealtime } from '../../lib/tournamentHooks.ts';
 
 interface GameLogoProps {
   game: GameSlug;
-  size?: 'xs' | 'sm' | 'md' | 'lg';
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   className?: string;
+  overrideUrl?: string | null;
+  overrideFileId?: string | null;
 }
 
 const SIZE_MAP = {
   xs: 'w-4 h-4',
   sm: 'w-5 h-5',
   md: 'w-6 h-6',
-  lg: 'w-8 h-8',
+  lg: 'w-9 h-9',
+  xl: 'w-12 h-12',
 };
 
-export function GameLogo({ game, size = 'sm', className = '' }: GameLogoProps) {
+function useResolvedMedia(url?: string | null, fileId?: string | null) {
+  const [resolved, setResolved] = useState<string | null>(url ?? null);
+
+  useEffect(() => {
+    if (url) {
+      setResolved(url);
+      return;
+    }
+    if (!fileId) {
+      setResolved(null);
+      return;
+    }
+    let active = true;
+    fetchCachedImageUrl(fileId)
+      .then((objectUrl) => {
+        if (active) setResolved(objectUrl);
+      })
+      .catch(() => {
+        if (active) setResolved(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [url, fileId]);
+
+  return resolved;
+}
+
+export function GameLogo({
+  game,
+  size = 'sm',
+  className = '',
+  overrideUrl,
+  overrideFileId,
+}: GameLogoProps) {
+  const { data: settings } = useSiteSettingsRealtime();
   const dim = SIZE_MAP[size];
 
+  const targetUrl =
+    overrideUrl !== undefined
+      ? overrideUrl
+      : game === 'pubgm'
+        ? settings?.pubgmLogoUrl
+        : game === 'ml'
+          ? settings?.mlLogoUrl
+          : settings?.ffLogoUrl;
+
+  const targetFileId =
+    overrideFileId !== undefined
+      ? overrideFileId
+      : game === 'pubgm'
+        ? settings?.pubgmLogoFileId
+        : game === 'ml'
+          ? settings?.mlLogoFileId
+          : settings?.ffLogoFileId;
+
+  const customSrc = useResolvedMedia(targetUrl, targetFileId);
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [customSrc]);
+
+  if (customSrc && !imgError) {
+    return (
+      <img
+        src={customSrc}
+        alt={`Logo ${game.toUpperCase()}`}
+        referrerPolicy="no-referrer"
+        onError={() => setImgError(true)}
+        className={`${dim} rounded-lg object-cover bg-white shrink-0 ${className}`}
+      />
+    );
+  }
+
   if (game === 'pubgm') {
-    // PUBG Mobile — Iconic Level-3 Spetsnaz Helmet Crest
+    // PUBG Mobile — Battleground Gold & Gunmetal Helmet + PUBGM Emblem
     return (
       <svg
-        viewBox="0 0 32 32"
+        viewBox="0 0 40 40"
         className={`${dim} shrink-0 ${className}`}
         aria-hidden="true"
       >
-        <rect width="32" height="32" rx="8" fill="#1A1D1F" />
+        <defs>
+          <linearGradient id="pubgGold" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#FBBF24" />
+            <stop offset="100%" stopColor="#D97706" />
+          </linearGradient>
+        </defs>
+        <rect width="40" height="40" rx="10" fill="#121417" />
+        <rect
+          x="1.2"
+          y="1.2"
+          width="37.6"
+          height="37.6"
+          rx="8.8"
+          fill="none"
+          stroke="url(#pubgGold)"
+          strokeWidth="1.4"
+        />
         <path
-          d="M8.5 14.5C8.5 9.8 11.8 6.5 16 6.5C20.2 6.5 23.5 9.8 23.5 14.5V22.5C23.5 23.9 22.4 25 21 25H11C9.6 25 8.5 23.9 8.5 22.5V14.5Z"
-          fill="#2D3236"
-          stroke="#F59E0B"
+          d="M11 16.5C11 11 14.9 7.5 20 7.5C25.1 7.5 29 11 29 16.5V26.2C29 27.6 27.9 28.6 26.5 28.6H13.5C12.1 28.6 11 27.6 11 26.2V16.5Z"
+          fill="#23272D"
+          stroke="url(#pubgGold)"
           strokeWidth="1.6"
         />
         <rect
-          x="10.2"
-          y="13.2"
-          width="11.6"
-          height="5.2"
-          rx="1.8"
-          fill="#111315"
-          stroke="#FBBF24"
+          x="13"
+          y="14.5"
+          width="14"
+          height="5.8"
+          rx="2"
+          fill="#0B0D10"
+          stroke="#F2A900"
           strokeWidth="1.2"
         />
-        <rect x="12" y="15.1" width="8" height="1.4" rx="0.7" fill="#F59E0B" />
-        <path d="M16 6.5V13.2" stroke="#F59E0B" strokeWidth="1.4" />
-        <path d="M12.5 21.3H19.5" stroke="#9CA3AF" strokeWidth="1.3" strokeLinecap="round" />
+        <rect x="15.2" y="16.7" width="9.6" height="1.5" rx="0.75" fill="#F2A900" />
+        <path d="M20 7.5V14.5" stroke="#F2A900" strokeWidth="1.4" />
+        <text
+          x="20"
+          y="35"
+          textAnchor="middle"
+          fill="#F2A900"
+          fontSize="6.5"
+          fontWeight="900"
+          fontFamily="sans-serif"
+          letterSpacing="0.6"
+        >
+          PUBGM
+        </text>
       </svg>
     );
   }
 
   if (game === 'ml') {
-    // Mobile Legends — Iconic Royal Shield & Diamond Crest
+    // Mobile Legends: Bang Bang — Royal Blue, Celestial Gold & Crimson Shield Emblem
     return (
       <svg
-        viewBox="0 0 32 32"
+        viewBox="0 0 40 40"
         className={`${dim} shrink-0 ${className}`}
         aria-hidden="true"
       >
-        <rect width="32" height="32" rx="8" fill="#1E3A8A" />
+        <defs>
+          <linearGradient id="mlBlue" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#1E3A8A" />
+            <stop offset="100%" stopColor="#1D4ED8" />
+          </linearGradient>
+          <linearGradient id="mlGold" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#FDE047" />
+            <stop offset="100%" stopColor="#D97706" />
+          </linearGradient>
+        </defs>
+        <rect width="40" height="40" rx="10" fill="url(#mlBlue)" />
         <path
-          d="M16 5.2L24.8 9.2V16.4C24.8 21.3 21.1 25 16 26.8C10.9 25 7.2 21.3 7.2 16.4V9.2L16 5.2Z"
-          fill="#2563EB"
-          stroke="#FBBF24"
-          strokeWidth="1.6"
+          d="M20 5.5L31.5 10.5V19.2C31.5 25.8 26.8 30.8 20 33.2C13.2 30.8 8.5 25.8 8.5 19.2V10.5L20 5.5Z"
+          fill="#0F2557"
+          stroke="url(#mlGold)"
+          strokeWidth="1.8"
         />
         <path
-          d="M16 9.5L20 15.8L16 22.2L12 15.8L16 9.5Z"
-          fill="#FDE047"
+          d="M12.5 23.5V13.8L17.2 18.8L20 13.4L22.8 18.8L27.5 13.8V23.5"
+          fill="none"
+          stroke="#FDE047"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
         />
-        <path
-          d="M16 9.5L20 15.8H16V9.5Z"
-          fill="#F59E0B"
-        />
-        <circle cx="16" cy="15.8" r="1.4" fill="#1E3A8A" />
+        <path d="M20 22.2L22.6 26L20 29.8L17.4 26L20 22.2Z" fill="#38BDF8" />
       </svg>
     );
   }
 
-  // Free Fire — Iconic Tactical Flame & Dagger Emblem
+  // Free Fire — Blazing Flame Orange & Tactical Knife-Cut FF Emblem
   return (
     <svg
-      viewBox="0 0 32 32"
+      viewBox="0 0 40 40"
       className={`${dim} shrink-0 ${className}`}
       aria-hidden="true"
     >
-      <rect width="32" height="32" rx="8" fill="#1F1410" />
-      <path
-        d="M16.8 5.5C19.6 8.8 22.8 11.7 22.8 16.2C22.8 20.8 19.7 24.8 15.6 25.5C11.4 24.9 9.2 21.6 9.2 17.6C9.2 14.3 11 11.8 12.6 10.2C12.7 12.3 13.7 13.4 14.6 14C14.3 10.7 15.2 7.8 16.8 5.5Z"
-        fill="#EA580C"
+      <defs>
+        <linearGradient id="ffFlame" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#FF6B00" />
+          <stop offset="100%" stopColor="#DC2626" />
+        </linearGradient>
+      </defs>
+      <rect width="40" height="40" rx="10" fill="#181210" />
+      <rect
+        x="1.2"
+        y="1.2"
+        width="37.6"
+        height="37.6"
+        rx="8.8"
+        fill="none"
+        stroke="url(#ffFlame)"
+        strokeWidth="1.4"
       />
       <path
-        d="M16.2 12.2C18.1 14.3 19.3 16.1 19.3 18.6C19.3 21.1 17.7 23.2 15.6 23.8C13.7 23.2 12.6 21.4 12.6 19.2C12.6 17.4 13.6 16 14.5 15.1C14.7 16.2 15.3 16.8 15.8 17.1C15.6 15.3 15.8 13.6 16.2 12.2Z"
+        d="M21 6C24.8 10 28.5 13.6 28.5 19.4C28.5 25.2 24.4 30.2 19.4 31C14.1 30.2 11.5 26 11.5 21C11.5 17.2 13.6 14 15.8 12C16 14.6 17.2 15.8 18.3 16.5C18 12.6 19.1 9 21 6Z"
+        fill="url(#ffFlame)"
+      />
+      <path
+        d="M20 14.5C22.4 17 24 19.3 24 22.2C24 25.2 22 27.8 19.5 28.5C17.1 27.8 15.8 25.6 15.8 23C15.8 20.8 17 19.1 18.2 18C18.4 19.4 19.1 20.1 19.8 20.5C19.5 18.4 19.7 16.4 20 14.5Z"
         fill="#FACC15"
       />
-      <path
-        d="M16 7.5L17.4 24.2H14.6L16 7.5Z"
-        fill="#FFFFFF"
-        fillOpacity="0.22"
-      />
+      <path d="M19.8 8.5L21.6 31.2H18L19.8 8.5Z" fill="#FFFFFF" fillOpacity="0.28" />
     </svg>
+  );
+}
+
+export function WebBrandLogo({
+  size = 'md',
+  className = '',
+  overrideUrl,
+  overrideFileId,
+}: {
+  size?: 'sm' | 'md' | 'lg' | 'xl';
+  className?: string;
+  overrideUrl?: string | null;
+  overrideFileId?: string | null;
+}) {
+  const { data: settings } = useSiteSettingsRealtime();
+  const dim = SIZE_MAP[size];
+  const url = overrideUrl !== undefined ? overrideUrl : settings?.webLogoUrl;
+  const fileId =
+    overrideFileId !== undefined ? overrideFileId : settings?.webLogoFileId;
+  const customSrc = useResolvedMedia(url, fileId);
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [customSrc]);
+
+  if (customSrc && !imgError) {
+    return (
+      <img
+        src={customSrc}
+        alt={settings?.siteName ?? 'Logo Web'}
+        referrerPolicy="no-referrer"
+        onError={() => setImgError(true)}
+        className={`${dim} rounded-2xl object-cover border border-[#E2E7EF] bg-white shrink-0 ${className}`}
+      />
+    );
+  }
+
+  return (
+    <span
+      className={`${dim} rounded-2xl bg-gradient-to-br from-[#1E3A8A] via-[#12161F] to-[#EA580C] text-white flex items-center justify-center font-display font-extrabold text-sm border border-[#F2A900]/50 shrink-0 ${className}`}
+    >
+      EP
+    </span>
   );
 }

@@ -159,17 +159,38 @@ export interface ActivityFeedItem {
   createdAt?: string | null;
 }
 
+export type DocumentMimeType =
+  | 'image/jpeg'
+  | 'image/png'
+  | 'image/webp'
+  | 'application/pdf';
+
 export interface StoredDocumentMeta {
   id: string;
-  category: 'sk' | 'team_doc' | 'post_image' | 'player_photo';
+  category: 'sk' | 'team_doc' | 'post_image' | 'player_photo' | 'brand_logo';
   game: GameSlug | 'all';
   seasonId: string;
   fileName: string;
-  mimeType: 'image/jpeg' | 'application/pdf';
+  mimeType: DocumentMimeType;
   fileSize: number;
   chunkCount?: number;
   uploadedBy: string;
   createdAt?: string | null;
+}
+
+export interface SiteSettings {
+  id: string;
+  siteName: string;
+  webLogoUrl?: string | null;
+  webLogoFileId?: string | null;
+  pubgmLogoUrl?: string | null;
+  pubgmLogoFileId?: string | null;
+  mlLogoUrl?: string | null;
+  mlLogoFileId?: string | null;
+  ffLogoUrl?: string | null;
+  ffLogoFileId?: string | null;
+  updatedBy: string;
+  updatedAt?: string | null;
 }
 
 export interface TeamStandingRow {

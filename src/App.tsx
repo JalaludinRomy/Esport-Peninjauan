@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { GameSlug } from './types/database.ts';
-import { useAuthSession, useSeasonsRealtime } from './lib/tournamentHooks.ts';
+import {
+  useAuthSession,
+  useSeasonsRealtime,
+  useSiteSettingsRealtime,
+} from './lib/tournamentHooks.ts';
 import { NavbarPill, type AppView } from './components/layout/NavbarPill.tsx';
 import { ErrorBoundary } from './components/shared/ErrorBoundary.tsx';
 import { Dashboard } from './pages/Dashboard.tsx';
@@ -23,6 +27,7 @@ function EsportPeninjauanShell() {
 
   const authSession = useAuthSession();
   const { data: seasons = [] } = useSeasonsRealtime();
+  const { data: siteSettings } = useSiteSettingsRealtime();
 
   const handleOpenInputAction = () => {
     if (authSession.isAuthorized) {
@@ -33,12 +38,14 @@ function EsportPeninjauanShell() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F6F5] text-[#1A1D1F] flex flex-col">
+    <div className="min-h-screen bg-[#F3F5F8] text-[#12161F] flex flex-col">
+      <div className="h-1 w-full tri-game-bar" />
       <NavbarPill
         currentView={currentView}
         activeGame={activeGame}
         isAuthorized={authSession.isAuthorized}
         userEmail={authSession.user?.email ?? null}
+        siteName={siteSettings?.siteName ?? 'Esport Peninjauan'}
         onSelectGame={setActiveGame}
         onNavigate={(nextView) => {
           if (nextView === 'dashboard' && !authSession.isAuthorized) {

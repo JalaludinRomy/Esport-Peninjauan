@@ -15,7 +15,7 @@ import {
   Users,
 } from 'lucide-react';
 import type { GameSlug, PostCategory, Season } from '../types/database.ts';
-import { GAME_META } from '../lib/assets.ts';
+import { GAME_META, GAME_THEME } from '../lib/assets.ts';
 import { parseTimestampMillis } from '../lib/date.ts';
 import { aggregateStandings } from '../lib/scoring.ts';
 import { fetchCachedImageUrl } from '../lib/storage.ts';
@@ -43,10 +43,10 @@ interface PublicHomeProps {
 }
 
 const POST_CATEGORY_STYLE: Record<PostCategory, { label: string; badge: string }> = {
-  PENGUMUMAN: { label: 'Pengumuman', badge: 'bg-[#EAF6ED] text-[#2D7A42]' },
-  JADWAL: { label: 'Jadwal Match', badge: 'bg-[#E9F1F5] text-[#385E72]' },
-  HASIL: { label: 'Rekap Hasil', badge: 'bg-amber-50 text-amber-800' },
-  ATURAN: { label: 'Regulasi', badge: 'bg-[#F4F6F5] text-[#1A1D1F]' },
+  PENGUMUMAN: { label: 'Pengumuman', badge: 'bg-[#FEF3C7] text-[#92400E]' },
+  JADWAL: { label: 'Jadwal Match', badge: 'bg-[#DBEAFE] text-[#1E40AF]' },
+  HASIL: { label: 'Rekap Hasil', badge: 'bg-[#FFEDD5] text-[#9A3412]' },
+  ATURAN: { label: 'Regulasi', badge: 'bg-[#F1F4F8] text-[#12161F]' },
 };
 
 function PostCoverImage({
@@ -141,6 +141,7 @@ export function PublicHome({
   const { data: feedItems = [] } = useActivityFeedRealtime(seasonId);
 
   const gameMeta = GAME_META[activeGame];
+  const gameTheme = GAME_THEME[activeGame];
   const brResults = activeGame === 'pubgm' ? pubgmResults : ffResults;
 
   const standings = useMemo(() => {
@@ -258,7 +259,7 @@ export function PublicHome({
 
         <div className="flex items-center gap-2.5 flex-wrap">
           {/* Mobile Game Switcher */}
-          <div className="flex md:hidden items-center gap-1 p-1 bg-white rounded-full border border-[#E6EBE8]">
+          <div className="flex md:hidden items-center gap-1 p-1 bg-white rounded-full border border-[#E2E7EF]">
             {(['pubgm', 'ml', 'ff'] as GameSlug[]).map((slug) => (
               <button
                 key={slug}
@@ -266,8 +267,8 @@ export function PublicHome({
                 onClick={() => onSelectGame(slug)}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 ${
                   activeGame === slug
-                    ? 'bg-[#74C686] text-white'
-                    : 'text-[#6F767E]'
+                    ? GAME_THEME[slug].activePill
+                    : 'text-[#64748B]'
                 }`}
               >
                 <GameLogo game={slug} size="xs" className="rounded" />
@@ -279,12 +280,12 @@ export function PublicHome({
           {/* Archive Season Dropdown */}
           {seasons.length > 0 && (
             <div className="relative">
-              <Calendar className="w-3.5 h-3.5 text-[#6F767E] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Calendar className="w-3.5 h-3.5 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <select
                 aria-label="Pilih Season"
                 value={currentSeason?.id ?? ''}
                 onChange={(e) => setSelectedSeasonId(e.target.value)}
-                className="appearance-none pl-9 pr-9 py-2.5 rounded-full bg-white border border-[#E6EBE8] hover:border-[#CFD8D3] text-xs font-semibold text-[#1A1D1F] outline-none cursor-pointer"
+                className="appearance-none pl-9 pr-9 py-2.5 rounded-full bg-white border border-[#E2E7EF] hover:border-[#CBD5E1] text-xs font-semibold text-[#12161F] outline-none cursor-pointer"
               >
                 {seasons.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -292,7 +293,7 @@ export function PublicHome({
                   </option>
                 ))}
               </select>
-              <ChevronDown className="w-3.5 h-3.5 text-[#6F767E] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <ChevronDown className="w-3.5 h-3.5 text-[#64748B] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
           )}
 
@@ -300,9 +301,9 @@ export function PublicHome({
             <button
               type="button"
               onClick={() => setPreviewFileId(currentSeason.skFileId!)}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white hover:bg-[#F8FAF9] border border-[#E6EBE8] text-xs font-semibold text-[#1A1D1F] whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white hover:bg-[#F8FAFC] border border-[#E2E7EF] text-xs font-semibold text-[#12161F] whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <FileText className="w-3.5 h-3.5 text-[#385E72]" />
+              <FileText className="w-3.5 h-3.5 text-[#1D4ED8]" />
               <span>SK Panitia</span>
             </button>
           )}
@@ -310,12 +311,12 @@ export function PublicHome({
           <button
             type="button"
             onClick={() => void handleSharePage()}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white hover:bg-[#F8FAF9] border border-[#E6EBE8] text-xs font-semibold text-[#1A1D1F] whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white hover:bg-[#F8FAFC] border border-[#E2E7EF] text-xs font-semibold text-[#12161F] whitespace-nowrap shrink-0 cursor-pointer"
           >
             {shareCopied ? (
-              <Check className="w-3.5 h-3.5 text-[#2D7A42]" />
+              <Check className="w-3.5 h-3.5 text-[#1D4ED8]" />
             ) : (
-              <Share2 className="w-3.5 h-3.5 text-[#385E72]" />
+              <Share2 className="w-3.5 h-3.5 text-[#EA580C]" />
             )}
             <span>{shareCopied ? 'Link Tersalin' : 'Bagikan Link'}</span>
           </button>
@@ -323,9 +324,9 @@ export function PublicHome({
           <button
             type="button"
             onClick={onOpenInputAction}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#74C686] hover:bg-[#63B675] text-white text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5 text-[#FBBF24]" />
             <span>{isAuthorized ? 'Input Data' : 'Portal Panitia'}</span>
           </button>
         </div>
@@ -333,22 +334,22 @@ export function PublicHome({
 
       {/* Empty State if no seasons created yet */}
       {seasons.length === 0 ? (
-        <div className="bg-white rounded-3xl p-10 border border-[#E6EBE8] text-center space-y-4">
-          <div className="w-12 h-12 rounded-2xl bg-[#EAF6ED] text-[#2D7A42] flex items-center justify-center mx-auto">
+        <div className="bg-white rounded-3xl p-10 border border-[#E2E7EF] text-center space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-[#FEF3C7] text-[#92400E] flex items-center justify-center mx-auto">
             <ShieldAlert className="w-6 h-6" />
           </div>
           <div className="max-w-md mx-auto space-y-1.5">
-            <h2 className="text-lg font-display font-bold text-[#1A1D1F]">
+            <h2 className="text-lg font-display font-bold text-[#12161F]">
               Belum Ada Season Turnamen Aktif
             </h2>
-            <p className="text-xs text-[#6F767E] leading-relaxed">
+            <p className="text-xs text-[#64748B] leading-relaxed">
               Admin belum mengaktifkan Season turnamen di platform ini. Silakan login sebagai Admin atau Panitia untuk membuat Season baru dan mempublikasikan jadwal serta klasemen.
             </p>
           </div>
           <button
             type="button"
             onClick={onOpenInputAction}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#385E72] hover:bg-[#2F5062] text-white text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#12161F] hover:bg-[#1E293B] text-[#F2A900] text-xs font-bold cursor-pointer"
           >
             Login Admin / Panitia
           </button>
@@ -358,55 +359,55 @@ export function PublicHome({
           {/* Informasi Turnamen Summary Strip */}
           {currentSeason && (
             <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-white rounded-3xl p-5 border border-[#E6EBE8] flex items-center gap-3.5">
-                <div className="w-10 h-10 rounded-2xl bg-[#EAF6ED] text-[#2D7A42] flex items-center justify-center shrink-0">
+              <div className="bg-white rounded-3xl p-5 border border-[#E2E7EF] flex items-center gap-3.5">
+                <div className="w-10 h-10 rounded-2xl bg-[#FEF3C7] text-[#B45309] flex items-center justify-center shrink-0">
                   <Trophy className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[11px] font-medium text-[#6F767E]">
+                  <p className="text-[11px] font-medium text-[#64748B]">
                     Total Prize Pool
                   </p>
-                  <p className="text-sm font-display font-bold font-mono-tabular text-[#1A1D1F] truncate">
+                  <p className="text-sm font-display font-bold font-mono-tabular text-[#12161F] truncate">
                     {currentSeason.prizePool}
                   </p>
                 </div>
               </div>
 
-              <div className="bg-white rounded-3xl p-5 border border-[#E6EBE8] flex items-center gap-3.5">
-                <div className="w-10 h-10 rounded-2xl bg-[#E9F1F5] text-[#385E72] flex items-center justify-center shrink-0">
+              <div className="bg-white rounded-3xl p-5 border border-[#E2E7EF] flex items-center gap-3.5">
+                <div className="w-10 h-10 rounded-2xl bg-[#DBEAFE] text-[#1D4ED8] flex items-center justify-center shrink-0">
                   <Calendar className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[11px] font-medium text-[#6F767E]">
+                  <p className="text-[11px] font-medium text-[#64748B]">
                     Periode Turnamen
                   </p>
-                  <p className="text-sm font-display font-bold font-mono-tabular text-[#1A1D1F] truncate">
+                  <p className="text-sm font-display font-bold font-mono-tabular text-[#12161F] truncate">
                     {currentSeason.startDate} — {currentSeason.endDate}
                   </p>
                 </div>
               </div>
 
-              <div className="bg-white rounded-3xl p-5 border border-[#E6EBE8] flex items-center gap-3.5">
-                <div className="w-10 h-10 rounded-2xl bg-[#EAF6ED] text-[#2D7A42] flex items-center justify-center shrink-0">
+              <div className="bg-white rounded-3xl p-5 border border-[#E2E7EF] flex items-center gap-3.5">
+                <div className="w-10 h-10 rounded-2xl bg-[#FFEDD5] text-[#EA580C] flex items-center justify-center shrink-0">
                   <Users className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[11px] font-medium text-[#6F767E]">
+                  <p className="text-[11px] font-medium text-[#64748B]">
                     Tim {gameMeta.shortName}
                   </p>
-                  <p className="text-sm font-display font-bold font-mono-tabular text-[#1A1D1F] truncate">
+                  <p className="text-sm font-display font-bold font-mono-tabular text-[#12161F] truncate">
                     {teams.length} / {currentSeason.maxTeamsPerGame} Slot Terisi
                   </p>
                 </div>
               </div>
 
-              <div className="bg-white rounded-3xl p-5 border border-[#E6EBE8] flex items-center gap-3.5">
+              <div className="bg-white rounded-3xl p-5 border border-[#E2E7EF] flex items-center gap-3.5">
                 <GameLogo game={activeGame} size="lg" className="rounded-xl" />
                 <div className="min-w-0">
-                  <p className="text-[11px] font-medium text-[#6F767E]">
+                  <p className="text-[11px] font-medium text-[#64748B]">
                     Format {gameMeta.shortName}
                   </p>
-                  <p className="text-sm font-display font-bold text-[#1A1D1F] truncate">
+                  <p className="text-sm font-display font-bold text-[#12161F] truncate">
                     {activeGame === 'ml'
                       ? 'Eliminasi Bracket (BO3/BO5)'
                       : `Klasemen Poin (${gameMeta.winLabel})`}
@@ -421,22 +422,22 @@ export function PublicHome({
             <div className="xl:col-span-8 space-y-5">
               {/* Sorotan MVP & Foto Player Grid */}
               {topMvpPlayers.length > 0 && (
-                <div className="bg-white rounded-3xl p-6 border border-[#E6EBE8] space-y-4">
+                <div className={`bg-white rounded-3xl p-6 border ${gameTheme.borderAccent} space-y-4`}>
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-3">
                       <GameLogo game={activeGame} size="lg" />
                       <div>
-                        <h2 className="text-base font-display font-bold text-[#1A1D1F]">
+                        <h2 className="text-base font-display font-bold text-[#12161F]">
                           Kandidat MVP & Foto Roster — {gameMeta.name}
                         </h2>
-                        <p className="text-xs text-[#6F767E]">
+                        <p className="text-xs text-[#64748B]">
                           {activeGame === 'ml'
                             ? 'Pemain kunci dan MVP pertandingan pada Bracket Mobile Legends'
                             : 'Top pemain berdasarkan akumulasi eliminasi real-time Season ini'}
                         </p>
                       </div>
                     </div>
-                    <Award className="w-5 h-5 text-[#74C686] shrink-0" />
+                    <Award className="w-5 h-5 text-[#F2A900] shrink-0" />
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -446,13 +447,14 @@ export function PublicHome({
                         mlLiveOrDoneWinner?.mvpPlayerName &&
                         player.nickname.toLowerCase() ===
                           mlLiveOrDoneWinner.mvpPlayerName.toLowerCase();
+                      const isHighlight = idx === 0 || isMlMatchMvp;
                       return (
                         <div
                           key={player.id}
                           className={`p-4 rounded-2xl border flex items-center gap-3.5 ${
-                            idx === 0 || isMlMatchMvp
-                              ? 'bg-[#F4FAF5] border-[#CBE7D2]'
-                              : 'bg-[#F9FBFA] border-[#E8ECEA]'
+                            isHighlight
+                              ? `${gameTheme.borderAccent} bg-[#F8FAFC]`
+                              : 'bg-[#F8FAFC] border-[#E2E7EF]'
                           }`}
                         >
                           <PlayerAvatar
@@ -465,24 +467,24 @@ export function PublicHome({
                             <div className="flex items-center gap-1.5">
                               <span
                                 className={`px-2 py-0.5 rounded-md text-[10px] font-bold font-mono-tabular ${
-                                  idx === 0 || isMlMatchMvp
-                                    ? 'bg-[#74C686] text-white'
-                                    : 'bg-[#E9ECEA] text-[#6F767E]'
+                                  isHighlight
+                                    ? gameTheme.activePill
+                                    : 'bg-[#E2E8F0] text-[#475569]'
                                 }`}
                               >
                                 {isMlMatchMvp ? 'MVP' : `#${idx + 1}`}
                               </span>
-                              <p className="text-sm font-bold text-[#1A1D1F] truncate">
+                              <p className="text-sm font-bold text-[#12161F] truncate">
                                 {player.nickname}
                               </p>
                             </div>
-                            <p className="text-xs text-[#6F767E] truncate">
+                            <p className="text-xs text-[#64748B] truncate">
                               {player.teamName}
                             </p>
                             <div className="flex items-center justify-between text-[11px] font-medium pt-0.5">
-                              <span className="text-[#385E72]">{player.roleInTeam}</span>
+                              <span className="text-[#1D4ED8]">{player.roleInTeam}</span>
                               {activeGame !== 'ml' && (
-                                <span className="inline-flex items-center gap-1 font-mono-tabular font-bold text-[#2D7A42]">
+                                <span className="inline-flex items-center gap-1 font-mono-tabular font-bold text-[#EA580C]">
                                   <Crosshair className="w-3 h-3" />
                                   {player.totalKills} Kills
                                 </span>
@@ -497,23 +499,23 @@ export function PublicHome({
               )}
 
               {/* Postingan & Informasi Resmi Admin */}
-              <div className="bg-white rounded-3xl p-6 border border-[#E6EBE8] space-y-5">
+              <div className="bg-white rounded-3xl p-6 border border-[#E2E7EF] space-y-5">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <h2 className="text-base font-display font-bold text-[#1A1D1F]">
+                    <h2 className="text-base font-display font-bold text-[#12161F]">
                       Postingan & Informasi Turnamen Resmi
                     </h2>
-                    <p className="text-xs text-[#6F767E]">
+                    <p className="text-xs text-[#64748B]">
                       Pengumuman jadwal pertandingan, aturan room, dan berita terbaru dari Admin
                     </p>
                   </div>
-                  <div className="w-9 h-9 rounded-xl bg-[#EAF6ED] text-[#2D7A42] flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-xl bg-[#FFEDD5] text-[#EA580C] flex items-center justify-center shrink-0">
                     <Megaphone className="w-4 h-4" />
                   </div>
                 </div>
 
                 {visiblePosts.length === 0 ? (
-                  <div className="py-10 text-center text-xs text-[#6F767E] bg-[#F8FAF9] rounded-2xl">
+                  <div className="py-10 text-center text-xs text-[#64748B] bg-[#F8FAFC] rounded-2xl">
                     Belum ada postingan pengumuman untuk Season ini.
                   </div>
                 ) : (
@@ -523,7 +525,7 @@ export function PublicHome({
                       return (
                         <article
                           key={post.id}
-                          className="rounded-2xl border border-[#E5EAE7] bg-[#F9FBFA] p-4 flex flex-col justify-between gap-3.5"
+                          className="rounded-2xl border border-[#E2E7EF] bg-[#F8FAFC] p-4 flex flex-col justify-between gap-3.5"
                         >
                           <div className="space-y-3">
                             <PostCoverImage
@@ -538,7 +540,7 @@ export function PublicHome({
                               >
                                 {catStyle.label}
                               </span>
-                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#385E72]">
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4ED8]">
                                 {post.game !== 'all' && (
                                   <GameLogo game={post.game} size="xs" className="rounded" />
                                 )}
@@ -554,17 +556,17 @@ export function PublicHome({
                               )}
                             </div>
 
-                            <h3 className="text-sm font-display font-bold text-[#1A1D1F] leading-snug">
+                            <h3 className="text-sm font-display font-bold text-[#12161F] leading-snug">
                               {post.title}
                             </h3>
 
-                            <p className="text-xs text-[#6F767E] leading-relaxed whitespace-pre-line">
+                            <p className="text-xs text-[#64748B] leading-relaxed whitespace-pre-line">
                               {post.content}
                             </p>
                           </div>
 
-                          <div className="pt-3 border-t border-[#EAEFED] flex items-center justify-between text-[11px] text-[#6F767E]">
-                            <span className="font-semibold text-[#1A1D1F]">
+                          <div className="pt-3 border-t border-[#E2E7EF] flex items-center justify-between text-[11px] text-[#64748B]">
+                            <span className="font-semibold text-[#12161F]">
                               {post.authorName}
                             </span>
                             <span className="font-mono-tabular">

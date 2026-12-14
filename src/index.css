@@ -8,8 +8,8 @@
 
   body {
     font-family: var(--font-sans);
-    background-color: #F4F6F5;
-    color: #1A1D1F;
+    background-color: #F3F5F8;
+    color: #12161F;
   }
 
   h1, h2, h3, h4, .font-display {
@@ -23,6 +23,10 @@
   }
 }
 
+.tri-game-bar {
+  background: linear-gradient(90deg, #F2A900 0%, #2563EB 50%, #EA580C 100%);
+}
+
 /* Custom thin scrollbars for bracket and tables */
 ::-webkit-scrollbar {
   width: 6px;
@@ -34,10 +38,10 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #D6DDD9;
+  background: #CBD5E1;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #B8C4BE;
+  background: #94A3B8;
 }

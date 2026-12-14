@@ -5,6 +5,7 @@ import {
   Eye,
   EyeOff,
   KeyRound,
+  Loader2,
   LogOut,
   ShieldCheck,
   UserCheck,
@@ -16,6 +17,7 @@ import {
   type AuthUserProfile,
 } from '../lib/api.ts';
 import type { AuthSessionState } from '../lib/tournamentHooks.ts';
+import { WebBrandLogo } from '../components/shared/GameLogo.tsx';
 
 interface LoginProps {
   authSession: AuthSessionState;
@@ -26,12 +28,10 @@ interface LoginProps {
 export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
   const queryClient = useQueryClient();
 
-  // Standard login state
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  // First-run admin setup state (shown only when no admin credential exists yet)
   const [setupUsername, setSetupUsername] = useState('admin');
   const [setupDisplayName, setSetupDisplayName] = useState('Super Admin');
   const [setupPassword, setSetupPassword] = useState('');
@@ -103,16 +103,16 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
   };
 
   return (
-    <main className="min-h-[calc(100vh-88px)] flex items-center justify-center p-6">
-      <div className="w-full max-w-md bg-white rounded-3xl p-8 border border-[#E6EBE8] space-y-6">
+    <main className="min-h-[calc(100vh-92px)] flex items-center justify-center p-6">
+      <div className="w-full max-w-md bg-white rounded-3xl p-8 border border-[#E2E7EF] space-y-6">
         <div className="space-y-2 text-center">
-          <div className="w-12 h-12 rounded-2xl bg-[#385E72] text-white font-display font-extrabold text-lg flex items-center justify-center mx-auto">
-            EP
+          <div className="flex justify-center">
+            <WebBrandLogo size="xl" />
           </div>
-          <h1 className="text-2xl font-display font-extrabold text-[#1A1D1F]">
+          <h1 className="text-2xl font-display font-extrabold text-[#12161F]">
             Portal Panitia & Admin
           </h1>
-          <p className="text-xs text-[#6F767E] leading-relaxed">
+          <p className="text-xs text-[#64748B] leading-relaxed">
             Masuk menggunakan Username atau Email dan Password resmi yang telah ditetapkan pada SK Kepanitiaan.
           </p>
         </div>
@@ -125,21 +125,21 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
         )}
 
         {authSession.ephemeralStorageWarning && (
-          <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-800 leading-relaxed">
-            <p className="font-bold">Database Supabase Belum Terhubung</p>
-            <p className="mt-0.5">
-              Tambahkan <span className="font-mono-tabular font-semibold">SUPABASE_URL</span> dan <span className="font-mono-tabular font-semibold">SUPABASE_SERVICE_ROLE_KEY</span> di Vercel Environment Variables serta jalankan <span className="font-mono-tabular font-semibold">supabase/schema.sql</span> agar akun login tersimpan permanen.
+          <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed space-y-1">
+            <p className="font-bold">Database Supabase Belum Terhubung di Vercel</p>
+            <p>
+              Di Vercel Environment Variables Anda baru ada <span className="font-mono-tabular font-semibold">VITE_SUPABASE_*</span>. Tambahkan <span className="font-mono-tabular font-semibold">SUPABASE_URL</span>, <span className="font-mono-tabular font-semibold">SUPABASE_SERVICE_ROLE_KEY</span>, <span className="font-mono-tabular font-semibold">ADMIN_USERNAME</span>, dan <span className="font-mono-tabular font-semibold">ADMIN_PASSWORD</span> lalu Redeploy agar login tersimpan permanen.
             </p>
           </div>
         )}
 
         {authSession.user ? (
           <div className="space-y-4">
-            <div className="p-4 rounded-2xl bg-[#EAF6ED] border border-[#CBE7D2] flex items-start gap-3">
-              <ShieldCheck className="w-5 h-5 text-[#2D7A42] shrink-0 mt-0.5" />
+            <div className="p-4 rounded-2xl bg-[#EFF6FF] border border-[#BFDBFE] flex items-start gap-3">
+              <ShieldCheck className="w-5 h-5 text-[#1D4ED8] shrink-0 mt-0.5" />
               <div className="text-xs space-y-0.5">
-                <p className="font-bold text-[#1D5C2E]">Sesi Aktif Terverifikasi</p>
-                <p className="text-[#2D7A42]">
+                <p className="font-bold text-[#1E3A8A]">Sesi Aktif Terverifikasi</p>
+                <p className="text-[#1D4ED8]">
                   Akun: {authSession.user.username} · Role: {authSession.role}
                 </p>
               </div>
@@ -148,7 +148,7 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
             <button
               type="button"
               onClick={onGoDashboard}
-              className="w-full py-3 rounded-full bg-[#74C686] hover:bg-[#63B675] text-white text-xs font-bold transition-colors cursor-pointer"
+              className="w-full py-3 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold transition-colors cursor-pointer"
             >
               Buka Workspace Panitia
             </button>
@@ -156,15 +156,20 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
             <button
               type="button"
               onClick={() => clearAuthSession()}
-              className="w-full py-2.5 rounded-full bg-[#F4F6F5] hover:bg-[#E7ECE9] text-[#1A1D1F] text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-2.5 rounded-full bg-[#F3F5F8] hover:bg-[#E7ECF3] text-[#12161F] text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
               Keluar
             </button>
           </div>
+        ) : authSession.authStatusLoading ? (
+          <div className="py-10 flex flex-col items-center gap-2 text-xs text-[#64748B]">
+            <Loader2 className="w-5 h-5 animate-spin text-[#1D4ED8]" />
+            <span>Memeriksa status database...</span>
+          </div>
         ) : authSession.needsAdminSetup ? (
           <form onSubmit={handleBootstrapAdmin} className="space-y-4">
-            <div className="p-3.5 rounded-2xl bg-[#E9F1F5] border border-[#CFDDE4] text-xs text-[#2B4B5C] space-y-1">
+            <div className="p-3.5 rounded-2xl bg-[#EFF6FF] border border-[#BFDBFE] text-xs text-[#1E3A8A] space-y-1">
               <p className="font-bold">Aktivasi Akun Admin Awal</p>
               <p className="leading-relaxed">
                 Belum ada akun Super Admin terdaftar. Tetapkan username (misal: <span className="font-mono-tabular font-semibold">admin</span>) dan password sementara untuk mengklaim akses Admin.
@@ -172,7 +177,7 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-[#1A1D1F]">
+              <label className="text-xs font-semibold text-[#12161F]">
                 Username Admin
               </label>
               <input
@@ -181,12 +186,12 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
                 value={setupUsername}
                 onChange={(e) => setSetupUsername(e.target.value)}
                 placeholder="admin"
-                className="w-full px-4 py-2.5 rounded-xl bg-[#F4F6F5] border border-transparent focus:border-[#74C686] focus:bg-white text-sm outline-none"
+                className="w-full px-4 py-2.5 rounded-xl bg-[#F3F5F8] border border-transparent focus:border-[#2563EB] focus:bg-white text-sm outline-none"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-[#1A1D1F]">
+              <label className="text-xs font-semibold text-[#12161F]">
                 Nama Tampilan
               </label>
               <input
@@ -195,12 +200,12 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
                 value={setupDisplayName}
                 onChange={(e) => setSetupDisplayName(e.target.value)}
                 placeholder="Super Admin"
-                className="w-full px-4 py-2.5 rounded-xl bg-[#F4F6F5] border border-transparent focus:border-[#74C686] focus:bg-white text-sm outline-none"
+                className="w-full px-4 py-2.5 rounded-xl bg-[#F3F5F8] border border-transparent focus:border-[#2563EB] focus:bg-white text-sm outline-none"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-[#1A1D1F]">
+              <label className="text-xs font-semibold text-[#12161F]">
                 Password Admin (Min. 6 Karakter)
               </label>
               <div className="relative">
@@ -212,13 +217,13 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
                   value={setupPassword}
                   onChange={(e) => setSetupPassword(e.target.value)}
                   placeholder="Masukkan password admin pilihan Anda"
-                  className="w-full pl-4 pr-10 py-2.5 rounded-xl bg-[#F4F6F5] border border-transparent focus:border-[#74C686] focus:bg-white text-sm outline-none"
+                  className="w-full pl-4 pr-10 py-2.5 rounded-xl bg-[#F3F5F8] border border-transparent focus:border-[#2563EB] focus:bg-white text-sm outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => setShowSetupPassword((v) => !v)}
                   aria-label="Tampilkan atau sembunyikan password"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6F767E] hover:text-[#1A1D1F] cursor-pointer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#12161F] cursor-pointer"
                 >
                   {showSetupPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -228,7 +233,7 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 px-5 rounded-full bg-[#74C686] hover:bg-[#63B675] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-60 cursor-pointer"
+              className="w-full py-3 px-5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-60 cursor-pointer"
             >
               <UserCheck className="w-4 h-4" />
               <span>{loading ? 'Mengaktifkan...' : 'Aktifkan & Masuk sebagai Admin'}</span>
@@ -237,7 +242,7 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
         ) : (
           <form onSubmit={handleLogin} className="space-y-4">
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-[#1A1D1F]">
+              <label className="text-xs font-semibold text-[#12161F]">
                 Username atau Email
               </label>
               <input
@@ -247,12 +252,12 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
                 placeholder="admin atau panitia@esportpeninjauan.id"
-                className="w-full px-4 py-2.5 rounded-xl bg-[#F4F6F5] border border-transparent focus:border-[#74C686] focus:bg-white text-sm outline-none transition-colors"
+                className="w-full px-4 py-2.5 rounded-xl bg-[#F3F5F8] border border-transparent focus:border-[#2563EB] focus:bg-white text-sm outline-none transition-colors"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-[#1A1D1F]">
+              <label className="text-xs font-semibold text-[#12161F]">
                 Password
               </label>
               <div className="relative">
@@ -263,13 +268,13 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Masukkan password akun"
-                  className="w-full pl-4 pr-10 py-2.5 rounded-xl bg-[#F4F6F5] border border-transparent focus:border-[#74C686] focus:bg-white text-sm outline-none transition-colors"
+                  className="w-full pl-4 pr-10 py-2.5 rounded-xl bg-[#F3F5F8] border border-transparent focus:border-[#2563EB] focus:bg-white text-sm outline-none transition-colors"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6F767E] hover:text-[#1A1D1F] cursor-pointer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#12161F] cursor-pointer"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -279,7 +284,7 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 px-5 rounded-full bg-[#74C686] hover:bg-[#63B675] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-60 cursor-pointer"
+              className="w-full py-3 px-5 rounded-full bg-gradient-to-r from-[#1D4ED8] via-[#2563EB] to-[#EA580C] hover:opacity-95 text-white text-sm font-bold flex items-center justify-center gap-2 transition-opacity disabled:opacity-60 cursor-pointer"
             >
               <KeyRound className="w-4 h-4" />
               <span>{loading ? 'Memverifikasi...' : 'Masuk ke Portal'}</span>
@@ -293,11 +298,11 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
           </div>
         )}
 
-        <div className="pt-2 border-t border-[#EEF2EF] text-center">
+        <div className="pt-2 border-t border-[#EEF2F6] text-center">
           <button
             type="button"
             onClick={onGoHome}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6F767E] hover:text-[#1A1D1F] cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#64748B] hover:text-[#12161F] cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             Kembali ke Klasemen Publik
