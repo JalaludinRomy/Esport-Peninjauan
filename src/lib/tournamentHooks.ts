@@ -269,3 +269,23 @@ export function useCommitteeUsersRealtime(enabled: boolean) {
     enabled,
   });
 }
+
+export interface NotificationItem {
+  id: string;
+  kind: 'post' | 'match';
+  game: GameSlug | 'all';
+  title: string;
+  subtitle: string;
+  createdAt: string | null;
+}
+
+export function useNotificationsFeed() {
+  useSupabaseTableSync('posts', ['notifications_feed']);
+  useSupabaseTableSync('activity_feed', ['notifications_feed']);
+  return useQuery<NotificationItem[]>({
+    queryKey: ['notifications_feed'],
+    queryFn: () => apiGet<NotificationItem[]>('/api/notifications'),
+    staleTime: 10_000,
+    refetchInterval: 15_000,
+  });
+}

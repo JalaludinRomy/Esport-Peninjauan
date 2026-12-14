@@ -50,6 +50,8 @@ interface SupabaseTestResponse {
   configured: boolean;
   connected: boolean;
   message: string;
+  sampleError?: string;
+  diagnosticHint?: string;
   tables: { name: string; ok: boolean; error?: string }[];
 }
 
@@ -94,6 +96,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
   // Database Panel State
   const {
     data: dbSummary,
+    error: summaryError,
     isFetching: loadingSummary,
     refetch: refetchSummary,
   } = useQuery<DbSummaryResponse>({
@@ -632,6 +635,12 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
           )}
         </div>
 
+        {summaryError && (
+          <div className="p-3 rounded-2xl bg-red-50 border border-red-200 text-xs font-medium text-red-700">
+            Gagal membaca ringkasan cloud:{' '}
+            {summaryError instanceof Error ? summaryError.message : 'Coba uji koneksi di bawah.'}
+          </div>
+        )}
         {dbActionMsg && (
           <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-800">
             {dbActionMsg}
@@ -756,18 +765,46 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
 
           {dbTestResult && (
             <div
-              className={`p-4 rounded-2xl border space-y-2.5 text-xs ${
+              className={`p-4 rounded-2xl border space-y-3 text-xs ${
                 dbTestResult.connected
                   ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
                   : 'bg-amber-50 border-amber-200 text-amber-900'
               }`}
             >
               <p className="font-bold">{dbTestResult.message}</p>
+
+              {dbTestResult.diagnosticHint && (
+                <div className="p-3 rounded-xl bg-white/90 border border-amber-200 text-[#12161F] leading-relaxed space-y-2">
+                  <p className="font-semibold">{dbTestResult.diagnosticHint}</p>
+                  {!dbTestResult.connected && (
+                    <button
+                      type="button"
+                      onClick={() => void copyText(SUPABASE_SCHEMA_SQL, 'sql')}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[11px] font-bold cursor-pointer"
+                    >
+                      {copiedSql ? (
+                        <Check className="w-3 h-3" />
+                      ) : (
+                        <Copy className="w-3 h-3" />
+                      )}
+                      {copiedSql ? 'Kode SQL Tersalin!' : 'Salin Skema SQL Anti-Error'}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {dbTestResult.sampleError && (
+                <p className="px-2.5 py-1.5 rounded-lg bg-red-50 border border-red-200 font-mono-tabular text-[11px] text-red-800 break-words">
+                  Detail Error Supabase: {dbTestResult.sampleError}
+                </p>
+              )}
+
               {dbTestResult.tables.length > 0 && (
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                   {dbTestResult.tables.map((t) => (
                     <span
                       key={t.name}
+                      title={t.error ?? 'Tabel siap'}
                       className={`px-2 py-1 rounded-lg font-mono-tabular text-[11px] font-semibold ${
                         t.ok
                           ? 'bg-white/80 text-emerald-800'

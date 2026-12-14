@@ -1,7 +1,23 @@
-import { LayoutDashboard, LogIn, ShieldCheck } from 'lucide-react';
-import type { GameSlug } from '../../types/database.ts';
-import { GAME_THEME } from '../../lib/assets.ts';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Bell,
+  CheckCheck,
+  ChevronDown,
+  KeyRound,
+  LayoutDashboard,
+  LogIn,
+  LogOut,
+  Megaphone,
+  ShieldCheck,
+  Trophy,
+} from 'lucide-react';
+import type { CommitteeRole, GameSlug } from '../../types/database.ts';
+import type { AuthUserProfile } from '../../lib/api.ts';
+import { GAME_META, GAME_THEME } from '../../lib/assets.ts';
+import { parseTimestampMillis } from '../../lib/date.ts';
+import type { NotificationItem } from '../../lib/tournamentHooks.ts';
 import { GameLogo, WebBrandLogo } from '../shared/GameLogo.tsx';
+import { UserAvatar } from '../shared/UserAvatar.tsx';
 
 export type AppView = 'public' | 'login' | 'dashboard';
 
@@ -9,10 +25,13 @@ interface NavbarPillProps {
   currentView: AppView;
   activeGame: GameSlug;
   isAuthorized: boolean;
-  userEmail: string | null;
+  user: AuthUserProfile | null;
+  notifications: NotificationItem[];
   siteName?: string;
   onSelectGame: (game: GameSlug) => void;
   onNavigate: (view: AppView) => void;
+  onOpenProfileModal: () => void;
+  onLogout: () => void;
 }
 
 const GAME_TABS: { id: GameSlug; label: string }[] = [
@@ -21,17 +40,115 @@ const GAME_TABS: { id: GameSlug; label: string }[] = [
   { id: 'ff', label: 'Free Fire' },
 ];
 
+const ROLE_LABELS: Record<CommitteeRole, string> = {
+  super_admin: 'Super Admin',
+  panitia_pubgm: 'Panitia PUBG Mobile',
+  panitia_ml: 'Panitia Mobile Legends',
+  panitia_ff: 'Panitia Free Fire',
+};
+
+const NOTIF_SEEN_KEY = 'ep_notif_last_seen_ms';
+
+function readLastSeenMs(): number {
+  try {
+    const raw = window.localStorage.getItem(NOTIF_SEEN_KEY);
+    const num = Number(raw ?? 0);
+    return Number.isFinite(num) ? num : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function writeLastSeenMs(ms: number) {
+  try {
+    window.localStorage.setItem(NOTIF_SEEN_KEY, String(ms));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function formatRelativeTime(ts: string | null): string {
+  const ms = parseTimestampMillis(ts);
+  if (!ms) return 'Terbaru';
+  const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+  if (diffSec < 60) return 'Baru saja';
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m lalu`;
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}j lalu`;
+  return `${Math.floor(diffSec / 86400)}h lalu`;
+}
+
 export function NavbarPill({
   currentView,
   activeGame,
   isAuthorized,
-  userEmail,
+  user,
+  notifications,
   siteName = 'Esport Peninjauan',
   onSelectGame,
   onNavigate,
+  onOpenProfileModal,
+  onLogout,
 }: NavbarPillProps) {
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [lastSeenMs, setLastSeenMs] = useState<number>(() => readLastSeenMs());
+
+  const rightClusterRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (
+        rightClusterRef.current &&
+        !rightClusterRef.current.contains(e.target as Node)
+      ) {
+        setNotifOpen(false);
+        setProfileOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setNotifOpen(false);
+        setProfileOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, []);
+
+  const unreadCount = useMemo(() => {
+    if (notifications.length === 0) return 0;
+    return notifications.filter((item) => {
+      const ms = parseTimestampMillis(item.createdAt);
+      return ms === 0 ? lastSeenMs === 0 : ms > lastSeenMs;
+    }).length;
+  }, [notifications, lastSeenMs]);
+
+  const markNotificationsRead = () => {
+    const latestMs = notifications.reduce((max, item) => {
+      const ms = parseTimestampMillis(item.createdAt);
+      return ms > max ? ms : max;
+    }, Date.now());
+    setLastSeenMs(latestMs);
+    writeLastSeenMs(latestMs);
+  };
+
+  const handleToggleNotif = () => {
+    setProfileOpen(false);
+    setNotifOpen((prev) => {
+      const next = !prev;
+      if (next && unreadCount > 0) {
+        markNotificationsRead();
+      }
+      return next;
+    });
+  };
+
   return (
-    <header className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 pt-5 pb-3 flex items-center justify-between gap-4 sm:gap-8">
+    <header className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 pt-5 pb-3 flex items-center justify-between gap-3 sm:gap-6">
       {/* Zone 1: Brand logo & single-line wordmark */}
       <button
         type="button"
@@ -39,7 +156,7 @@ export function NavbarPill({
         className="flex items-center gap-2.5 text-left cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-xl"
       >
         <WebBrandLogo size="lg" />
-        <span className="text-lg font-display font-extrabold tracking-tight text-[#12161F] whitespace-nowrap">
+        <span className="text-base sm:text-lg font-display font-extrabold tracking-tight text-[#12161F] whitespace-nowrap">
           {siteName}
         </span>
       </button>
@@ -72,29 +189,227 @@ export function NavbarPill({
         })}
       </nav>
 
-      {/* Zone 3: Single Primary Action */}
-      <div className="flex items-center shrink-0">
-        {isAuthorized ? (
-          <button
-            type="button"
-            onClick={() =>
-              onNavigate(currentView === 'dashboard' ? 'public' : 'dashboard')
-            }
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            title={userEmail ?? undefined}
-          >
-            {currentView === 'dashboard' ? (
-              <>
-                <ShieldCheck className="w-3.5 h-3.5 text-[#FDE047]" />
-                <span>Lihat Klasemen</span>
-              </>
-            ) : (
-              <>
-                <LayoutDashboard className="w-3.5 h-3.5 text-[#FDE047]" />
-                <span>Panel Panitia</span>
-              </>
+      {/* Zone 3: Top-Right Notification Bell + Logged-in User Photo & Profile Menu */}
+      <div
+        ref={rightClusterRef}
+        className="relative flex items-center gap-2 shrink-0"
+      >
+        {/* Notification Bell */}
+        <button
+          type="button"
+          onClick={handleToggleNotif}
+          aria-label="Notifikasi turnamen"
+          aria-expanded={notifOpen}
+          className="relative w-10 h-10 rounded-full bg-white hover:bg-[#F8FAFC] border border-[#E2E7EF] text-[#12161F] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+        >
+          <Bell className="w-4 h-4 text-[#12161F]" />
+          {unreadCount > 0 && (
+            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#EA580C] text-white text-[10px] font-bold font-mono-tabular flex items-center justify-center ring-2 ring-[#F3F5F8]">
+              {unreadCount > 9 ? '9+' : unreadCount}
+            </span>
+          )}
+        </button>
+
+        {/* Notifications Dropdown */}
+        {notifOpen && (
+          <div className="absolute right-0 top-12 w-80 sm:w-96 bg-white rounded-3xl border border-[#E2E7EF] shadow-xl z-40 overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-[#EEF2F6] flex items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-display font-bold text-[#12161F]">
+                  Notifikasi Turnamen
+                </p>
+                <p className="text-[11px] text-[#64748B]">
+                  Pengumuman terbaru & pembaruan match resmi
+                </p>
+              </div>
+              {notifications.length > 0 && (
+                <button
+                  type="button"
+                  onClick={markNotificationsRead}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4ED8] hover:underline cursor-pointer"
+                >
+                  <CheckCheck className="w-3.5 h-3.5" />
+                  Tandai dibaca
+                </button>
+              )}
+            </div>
+
+            <div className="max-h-80 overflow-y-auto divide-y divide-[#F1F5F9]">
+              {notifications.length === 0 ? (
+                <div className="py-8 px-4 text-center text-xs text-[#64748B]">
+                  Belum ada notifikasi pengumuman atau hasil pertandingan.
+                </div>
+              ) : (
+                notifications.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      if (item.game !== 'all') {
+                        onSelectGame(item.game);
+                      }
+                      onNavigate('public');
+                      setNotifOpen(false);
+                    }}
+                    className="w-full text-left px-4 py-3 hover:bg-[#F8FAFC] transition-colors flex items-start gap-3 cursor-pointer"
+                  >
+                    <div
+                      className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
+                        item.kind === 'post'
+                          ? 'bg-[#FFEDD5] text-[#EA580C]'
+                          : 'bg-[#DBEAFE] text-[#1D4ED8]'
+                      }`}
+                    >
+                      {item.kind === 'post' ? (
+                        <Megaphone className="w-3.5 h-3.5" />
+                      ) : (
+                        <Trophy className="w-3.5 h-3.5" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-bold text-[#1D4ED8] uppercase tracking-wide">
+                          {item.game === 'all'
+                            ? 'Semua Divisi'
+                            : GAME_META[item.game].shortName}
+                        </span>
+                        <span className="text-[10px] font-mono-tabular text-[#94A3B8]">
+                          {formatRelativeTime(item.createdAt)}
+                        </span>
+                      </div>
+                      <p className="text-xs font-bold text-[#12161F] line-clamp-1">
+                        {item.title}
+                      </p>
+                      {item.subtitle && (
+                        <p className="text-[11px] text-[#64748B] line-clamp-1">
+                          {item.subtitle}
+                        </p>
+                      )}
+                    </div>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Authenticated User Switch & Profile Dropdown OR Login CTA */}
+        {isAuthorized && user ? (
+          <>
+            <button
+              type="button"
+              onClick={() =>
+                onNavigate(currentView === 'dashboard' ? 'public' : 'dashboard')
+              }
+              className="hidden lg:inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {currentView === 'dashboard' ? (
+                <>
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#FDE047]" />
+                  <span>Lihat Klasemen</span>
+                </>
+              ) : (
+                <>
+                  <LayoutDashboard className="w-3.5 h-3.5 text-[#FDE047]" />
+                  <span>Panel Panitia</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setNotifOpen(false);
+                setProfileOpen((prev) => !prev);
+              }}
+              aria-expanded={profileOpen}
+              aria-label="Menu akun pengguna"
+              className="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-white hover:bg-[#F8FAFC] border border-[#E2E7EF] transition-colors cursor-pointer shrink-0"
+            >
+              <UserAvatar
+                name={user.displayName}
+                avatarUrl={user.avatarUrl}
+                avatarFileId={user.avatarFileId}
+                size="sm"
+              />
+              <span className="text-xs font-bold text-[#12161F] max-w-[96px] sm:max-w-[140px] truncate">
+                {user.displayName}
+              </span>
+              <ChevronDown className="w-3.5 h-3.5 text-[#64748B] shrink-0" />
+            </button>
+
+            {profileOpen && (
+              <div className="absolute right-0 top-12 w-72 bg-white rounded-3xl border border-[#E2E7EF] shadow-xl z-40 overflow-hidden">
+                <div className="p-4 bg-[#F8FAFC] border-b border-[#EEF2F6] flex items-center gap-3">
+                  <UserAvatar
+                    name={user.displayName}
+                    avatarUrl={user.avatarUrl}
+                    avatarFileId={user.avatarFileId}
+                    size="md"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-xs font-display font-bold text-[#12161F] truncate">
+                      {user.displayName}
+                    </p>
+                    <p className="text-[11px] text-[#64748B] font-mono-tabular truncate">
+                      @{user.username}
+                    </p>
+                    <p className="text-[10px] font-semibold text-[#1D4ED8] truncate">
+                      {ROLE_LABELS[user.role]}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="px-4 py-2 border-b border-[#F1F5F9] text-[11px] text-[#64748B] truncate">
+                  Email: <span className="text-[#12161F] font-medium">{user.email}</span>
+                </div>
+
+                <div className="p-2 space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onNavigate(
+                        currentView === 'dashboard' ? 'public' : 'dashboard',
+                      );
+                      setProfileOpen(false);
+                    }}
+                    className="w-full px-3 py-2 rounded-xl hover:bg-[#F3F5F8] text-left text-xs font-semibold text-[#12161F] flex items-center gap-2.5 cursor-pointer"
+                  >
+                    <LayoutDashboard className="w-4 h-4 text-[#1D4ED8]" />
+                    <span>
+                      {currentView === 'dashboard'
+                        ? 'Lihat Klasemen Publik'
+                        : 'Buka Panel Panitia'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileOpen(false);
+                      onOpenProfileModal();
+                    }}
+                    className="w-full px-3 py-2 rounded-xl hover:bg-[#EFF6FF] text-left text-xs font-semibold text-[#12161F] flex items-center gap-2.5 cursor-pointer"
+                  >
+                    <KeyRound className="w-4 h-4 text-[#EA580C]" />
+                    <span>Foto Profil, Reset Email & Password</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileOpen(false);
+                      onLogout();
+                    }}
+                    className="w-full px-3 py-2 rounded-xl hover:bg-red-50 text-left text-xs font-semibold text-red-600 flex items-center gap-2.5 cursor-pointer"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    <span>Keluar Akun</span>
+                  </button>
+                </div>
+              </div>
             )}
-          </button>
+          </>
         ) : (
           <button
             type="button"

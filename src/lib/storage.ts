@@ -82,7 +82,13 @@ function base64ToBlob(base64: string, mimeType: string): Blob {
 
 export async function uploadTournamentDocument(params: {
   file: File;
-  category: 'sk' | 'team_doc' | 'post_image' | 'player_photo' | 'brand_logo';
+  category:
+    | 'sk'
+    | 'team_doc'
+    | 'post_image'
+    | 'player_photo'
+    | 'brand_logo'
+    | 'user_avatar';
   game: GameSlug | 'all';
   seasonId: string;
   imageOnly?: boolean;

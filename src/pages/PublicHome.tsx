@@ -36,6 +36,7 @@ import { MlBracketView } from '../components/tournament/MlBracketView.tsx';
 
 interface PublicHomeProps {
   seasons: Season[];
+  seasonsLoadError?: string | null;
   activeGame: GameSlug;
   isAuthorized: boolean;
   onSelectGame: (game: GameSlug) => void;
@@ -101,6 +102,7 @@ function PostCoverImage({
 
 export function PublicHome({
   seasons,
+  seasonsLoadError,
   activeGame,
   isAuthorized,
   onSelectGame,
@@ -232,14 +234,14 @@ export function PublicHome({
       {/* Sub-header Title & Actions */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div className="space-y-1.5">
-          <div className="flex items-center gap-2 text-xs font-medium text-[#6F767E] flex-wrap">
+          <div className="flex items-center gap-2 text-xs font-medium text-[#64748B] flex-wrap">
             <span>
               {currentSeason?.status === 'ARCHIVED'
                 ? 'Arsip Season'
                 : 'Season Aktif'}
             </span>
             <span aria-hidden="true">·</span>
-            <span className="inline-flex items-center gap-1.5 font-semibold text-[#1A1D1F]">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[#12161F]">
               <GameLogo game={activeGame} size="xs" className="rounded" />
               {gameMeta.name}
             </span>
@@ -252,7 +254,7 @@ export function PublicHome({
               </>
             )}
           </div>
-          <h1 className="text-2xl sm:text-4xl font-display font-extrabold tracking-tight text-[#1A1D1F] text-balance">
+          <h1 className="text-2xl sm:text-4xl font-display font-extrabold tracking-tight text-[#12161F] text-balance">
             {currentSeason ? currentSeason.name : 'Esport Peninjauan'}
           </h1>
         </div>
@@ -308,18 +310,20 @@ export function PublicHome({
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={() => void handleSharePage()}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white hover:bg-[#F8FAFC] border border-[#E2E7EF] text-xs font-semibold text-[#12161F] whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            {shareCopied ? (
-              <Check className="w-3.5 h-3.5 text-[#1D4ED8]" />
-            ) : (
-              <Share2 className="w-3.5 h-3.5 text-[#EA580C]" />
-            )}
-            <span>{shareCopied ? 'Link Tersalin' : 'Bagikan Link'}</span>
-          </button>
+          {!isAuthorized && (
+            <button
+              type="button"
+              onClick={() => void handleSharePage()}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white hover:bg-[#F8FAFC] border border-[#E2E7EF] text-xs font-semibold text-[#12161F] whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {shareCopied ? (
+                <Check className="w-3.5 h-3.5 text-[#1D4ED8]" />
+              ) : (
+                <Share2 className="w-3.5 h-3.5 text-[#EA580C]" />
+              )}
+              <span>{shareCopied ? 'Link Tersalin' : 'Bagikan Link'}</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -340,10 +344,14 @@ export function PublicHome({
           </div>
           <div className="max-w-md mx-auto space-y-1.5">
             <h2 className="text-lg font-display font-bold text-[#12161F]">
-              Belum Ada Season Turnamen Aktif
+              {seasonsLoadError
+                ? 'Database Turnamen Sedang Disiapkan'
+                : 'Belum Ada Season Turnamen Aktif'}
             </h2>
             <p className="text-xs text-[#64748B] leading-relaxed">
-              Admin belum mengaktifkan Season turnamen di platform ini. Silakan login sebagai Admin atau Panitia untuk membuat Season baru dan mempublikasikan jadwal serta klasemen.
+              {seasonsLoadError
+                ? 'Koneksi ke database sedang menunggu konfigurasi tabel SQL di Supabase. Silakan masuk sebagai Admin untuk menjalankan Skema SQL dan menguji koneksi.'
+                : 'Admin belum mengaktifkan Season turnamen di platform ini. Silakan login sebagai Admin atau Panitia untuk membuat Season baru dan mempublikasikan jadwal serta klasemen.'}
             </p>
           </div>
           <button
@@ -351,7 +359,7 @@ export function PublicHome({
             onClick={onOpenInputAction}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#12161F] hover:bg-[#1E293B] text-[#F2A900] text-xs font-bold cursor-pointer"
           >
-            Login Admin / Panitia
+            {isAuthorized ? 'Buka Panel Admin / Panitia' : 'Login Admin / Panitia'}
           </button>
         </div>
       ) : (

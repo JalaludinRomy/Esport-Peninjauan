@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { GameSlug } from './types/database.ts';
+import { clearAuthSession } from './lib/api.ts';
 import {
   useAuthSession,
+  useNotificationsFeed,
   useSeasonsRealtime,
   useSiteSettingsRealtime,
 } from './lib/tournamentHooks.ts';
 import { NavbarPill, type AppView } from './components/layout/NavbarPill.tsx';
+import { AccountProfileModal } from './components/shared/AccountProfileModal.tsx';
 import { ErrorBoundary } from './components/shared/ErrorBoundary.tsx';
 import { Dashboard } from './pages/Dashboard.tsx';
 import { Login } from './pages/Login.tsx';
@@ -24,10 +27,12 @@ const queryClient = new QueryClient({
 function EsportPeninjauanShell() {
   const [currentView, setCurrentView] = useState<AppView>('public');
   const [activeGame, setActiveGame] = useState<GameSlug>('pubgm');
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
 
   const authSession = useAuthSession();
-  const { data: seasons = [] } = useSeasonsRealtime();
+  const { data: seasons = [], error: seasonsError } = useSeasonsRealtime();
   const { data: siteSettings } = useSiteSettingsRealtime();
+  const { data: notifications = [] } = useNotificationsFeed();
 
   const handleOpenInputAction = () => {
     if (authSession.isAuthorized) {
@@ -37,6 +42,8 @@ function EsportPeninjauanShell() {
     }
   };
 
+  const siteName = siteSettings?.siteName ?? 'Esport Peninjauan';
+
   return (
     <div className="min-h-screen bg-[#F3F5F8] text-[#12161F] flex flex-col">
       <div className="h-1 w-full tri-game-bar" />
@@ -44,8 +51,9 @@ function EsportPeninjauanShell() {
         currentView={currentView}
         activeGame={activeGame}
         isAuthorized={authSession.isAuthorized}
-        userEmail={authSession.user?.email ?? null}
-        siteName={siteSettings?.siteName ?? 'Esport Peninjauan'}
+        user={authSession.user}
+        notifications={notifications}
+        siteName={siteName}
         onSelectGame={setActiveGame}
         onNavigate={(nextView) => {
           if (nextView === 'dashboard' && !authSession.isAuthorized) {
@@ -54,12 +62,20 @@ function EsportPeninjauanShell() {
           }
           setCurrentView(nextView);
         }}
+        onOpenProfileModal={() => setProfileModalOpen(true)}
+        onLogout={() => {
+          clearAuthSession();
+          setCurrentView('public');
+        }}
       />
 
       <div className="flex-1">
         {currentView === 'public' && (
           <PublicHome
             seasons={seasons}
+            seasonsLoadError={
+              seasonsError instanceof Error ? seasonsError.message : null
+            }
             activeGame={activeGame}
             isAuthorized={authSession.isAuthorized}
             onSelectGame={setActiveGame}
@@ -81,6 +97,7 @@ function EsportPeninjauanShell() {
               authSession={authSession}
               seasons={seasons}
               onGoHome={() => setCurrentView('public')}
+              onOpenProfileModal={() => setProfileModalOpen(true)}
             />
           ) : (
             <Login
@@ -90,6 +107,21 @@ function EsportPeninjauanShell() {
             />
           ))}
       </div>
+
+      <footer className="border-t border-[#E2E7EF] bg-white/75">
+        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#64748B]">
+          <p className="font-semibold text-[#12161F]">
+            {siteName} <span className="font-normal text-[#64748B]">· Portal Resmi Klasemen & Bracket Turnamen</span>
+          </p>
+          <p>PUBG Mobile · Mobile Legends · Free Fire</p>
+        </div>
+      </footer>
+
+      <AccountProfileModal
+        open={profileModalOpen}
+        user={authSession.user}
+        onClose={() => setProfileModalOpen(false)}
+      />
     </div>
   );
 }

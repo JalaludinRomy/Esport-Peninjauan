@@ -6,6 +6,8 @@ export interface AuthUserProfile {
   email: string;
   displayName: string;
   role: CommitteeRole;
+  avatarUrl?: string | null;
+  avatarFileId?: string | null;
 }
 
 // Held strictly in JS module memory (never localStorage or sessionStorage)

@@ -37,21 +37,21 @@ export class ErrorBoundary extends React.Component<Props, State> {
       }
 
       return (
-        <div className="min-h-screen bg-[#F4F6F5] flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white rounded-3xl p-8 border border-[#E5EAE7] text-center space-y-4">
+        <div className="min-h-screen bg-[#F3F5F8] flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-white rounded-3xl p-8 border border-[#E2E7EF] text-center space-y-4">
             <div className="w-12 h-12 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mx-auto">
               <AlertTriangle className="w-6 h-6" />
             </div>
-            <h2 className="text-xl font-bold text-[#1A1D1F]">
+            <h2 className="text-xl font-display font-bold text-[#12161F]">
               Terjadi Gangguan Sistem
             </h2>
-            <p className="text-sm text-[#6F767E] leading-relaxed break-words">
+            <p className="text-sm text-[#64748B] leading-relaxed break-words">
               {parsedMsg || 'Gagal memuat data turnamen. Silakan muat ulang halaman.'}
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#74C686] hover:bg-[#63B675] text-white text-sm font-semibold transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-semibold transition-colors cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
               Muat Ulang Aplikasi

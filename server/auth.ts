@@ -53,6 +53,8 @@ export interface SessionPayload {
   email: string;
   displayName: string;
   role: CommitteeRole;
+  avatarUrl?: string | null;
+  avatarFileId?: string | null;
   exp: number;
 }
 

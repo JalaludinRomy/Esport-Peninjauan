@@ -28,11 +28,20 @@ CREATE TABLE IF NOT EXISTS public.committee_accounts (
   password_hash TEXT NOT NULL,
   role TEXT NOT NULL CHECK (role IN ('super_admin', 'panitia_pubgm', 'panitia_ml', 'panitia_ff')),
   sk_reference TEXT NOT NULL DEFAULT 'SK-EP-2026',
+  avatar_url TEXT,
+  avatar_file_id TEXT,
   active BOOLEAN NOT NULL DEFAULT TRUE,
   assigned_by TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+DO $$
+BEGIN
+  ALTER TABLE public.committee_accounts ADD COLUMN IF NOT EXISTS avatar_url TEXT;
+  ALTER TABLE public.committee_accounts ADD COLUMN IF NOT EXISTS avatar_file_id TEXT;
+EXCEPTION WHEN OTHERS THEN NULL;
+END $$;
 
 CREATE TABLE IF NOT EXISTS public.posts (
   id TEXT PRIMARY KEY,
@@ -160,7 +169,7 @@ CREATE TABLE IF NOT EXISTS public.activity_feed (
 
 CREATE TABLE IF NOT EXISTS public.stored_documents (
   id TEXT PRIMARY KEY,
-  category TEXT NOT NULL CHECK (category IN ('sk', 'team_doc', 'post_image', 'player_photo', 'brand_logo')),
+  category TEXT NOT NULL CHECK (category IN ('sk', 'team_doc', 'post_image', 'player_photo', 'brand_logo', 'user_avatar')),
   game TEXT NOT NULL CHECK (game IN ('all', 'pubgm', 'ml', 'ff')),
   season_id TEXT NOT NULL,
   file_name TEXT NOT NULL,
@@ -175,7 +184,7 @@ DO $$
 BEGIN
   ALTER TABLE public.stored_documents DROP CONSTRAINT IF EXISTS stored_documents_category_check;
   ALTER TABLE public.stored_documents ADD CONSTRAINT stored_documents_category_check
-    CHECK (category IN ('sk', 'team_doc', 'post_image', 'player_photo', 'brand_logo'));
+    CHECK (category IN ('sk', 'team_doc', 'post_image', 'player_photo', 'brand_logo', 'user_avatar'));
   ALTER TABLE public.stored_documents DROP CONSTRAINT IF EXISTS stored_documents_mime_type_check;
   ALTER TABLE public.stored_documents ADD CONSTRAINT stored_documents_mime_type_check
     CHECK (mime_type IN ('image/jpeg', 'image/png', 'image/webp', 'application/pdf'));
@@ -241,7 +250,7 @@ DROP POLICY IF EXISTS "Public read site_settings" ON public.site_settings;
 CREATE POLICY "Public read site_settings" ON public.site_settings FOR SELECT USING (true);
 DROP POLICY IF EXISTS "Public read public documents" ON public.stored_documents;
 CREATE POLICY "Public read public documents" ON public.stored_documents
-  FOR SELECT USING (category IN ('sk', 'post_image', 'player_photo', 'brand_logo'));
+  FOR SELECT USING (category IN ('sk', 'post_image', 'player_photo', 'brand_logo', 'user_avatar'));
 
 DO $$ BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.seasons; EXCEPTION WHEN OTHERS THEN NULL; END $$;
 DO $$ BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.posts; EXCEPTION WHEN OTHERS THEN NULL; END $$;

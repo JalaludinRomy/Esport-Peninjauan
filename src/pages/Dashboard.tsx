@@ -6,6 +6,7 @@ import {
   Database,
   Eye,
   FileText,
+  KeyRound,
   LogOut,
   Megaphone,
   Pin,
@@ -55,6 +56,7 @@ import { FileUploader } from '../components/shared/FileUploader.tsx';
 import { GameLogo } from '../components/shared/GameLogo.tsx';
 import { PlayerAvatar } from '../components/shared/PlayerAvatar.tsx';
 import { TeamAvatar } from '../components/shared/TeamAvatar.tsx';
+import { UserAvatar } from '../components/shared/UserAvatar.tsx';
 import { BattleRoyaleScoreForm } from '../components/tournament/BattleRoyaleScoreForm.tsx';
 import { MlBracketEditor } from '../components/tournament/MlBracketEditor.tsx';
 import { MlBracketView } from '../components/tournament/MlBracketView.tsx';
@@ -64,6 +66,7 @@ interface DashboardProps {
   authSession: AuthSessionState;
   seasons: Season[];
   onGoHome: () => void;
+  onOpenProfileModal?: () => void;
 }
 
 const ROLE_LABELS: Record<CommitteeRole, string> = {
@@ -80,7 +83,12 @@ const POST_CATEGORY_LABELS: Record<PostCategory, string> = {
   ATURAN: 'Regulasi',
 };
 
-export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
+export function Dashboard({
+  authSession,
+  seasons,
+  onGoHome,
+  onOpenProfileModal,
+}: DashboardProps) {
   const queryClient = useQueryClient();
   const role = authSession.role ?? 'panitia_pubgm';
   const isAdmin = authSession.isAdmin;
@@ -167,6 +175,10 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
   const [commRole, setCommRole] = useState<CommitteeRole>('panitia_pubgm');
   const [commSkRef, setCommSkRef] = useState('SK-001/EP-S3/2026');
   const [creatingComm, setCreatingComm] = useState(false);
+  const [resetTargetId, setResetTargetId] = useState<string | null>(null);
+  const [resetCommEmail, setResetCommEmail] = useState('');
+  const [resetCommPassword, setResetCommPassword] = useState('');
+  const [savingCommReset, setSavingCommReset] = useState(false);
 
   // Admin Posts form state
   const [postTitle, setPostTitle] = useState('');
@@ -315,6 +327,41 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
     }
   };
 
+  const handleResetCommitteeCredentials = async (id: string, displayName: string) => {
+    setStatusMsg(null);
+    setErrorMsg(null);
+    const cleanEmail = resetCommEmail.trim().toLowerCase();
+    const cleanPass = resetCommPassword;
+
+    if (!cleanEmail && !cleanPass) {
+      setErrorMsg('Masukkan email baru dan/atau password baru untuk akun tersebut.');
+      return;
+    }
+    if (cleanPass && cleanPass.length < 6) {
+      setErrorMsg('Password baru minimal 6 karakter.');
+      return;
+    }
+
+    setSavingCommReset(true);
+    try {
+      await apiPatch(`/api/committee/${encodeURIComponent(id)}/credentials`, {
+        email: cleanEmail || undefined,
+        password: cleanPass || undefined,
+      });
+      await queryClient.invalidateQueries({ queryKey: ['committee_users'] });
+      setResetTargetId(null);
+      setResetCommEmail('');
+      setResetCommPassword('');
+      setStatusMsg(`Email/Password akun ${displayName} berhasil diperbarui.`);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Gagal mereset email/password akun.',
+      );
+    } finally {
+      setSavingCommReset(false);
+    }
+  };
+
   const handleCreatePost = async (e: React.FormEvent) => {
     e.preventDefault();
     setStatusMsg(null);
@@ -384,6 +431,7 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
         game: player.game,
         seasonId: targetSeason.id,
         imageOnly: true,
+        allowPng: true,
       });
       await apiPatch(`/api/players/${encodeURIComponent(player.id)}/photo`, {
         photoFileId: uploaded.fileId,
@@ -418,17 +466,25 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
     <main className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 pb-16 pt-4 space-y-6">
       {/* Workspace Header */}
       <div className="bg-white rounded-3xl p-6 border border-[#E2E7EF] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 text-xs text-[#64748B]">
-            <span>{actorRoleLabel}</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono-tabular">
-              {authSession.user?.username ?? authSession.user?.email}
-            </span>
+        <div className="flex items-center gap-3.5 min-w-0">
+          <UserAvatar
+            name={authSession.user?.displayName ?? actorRoleLabel}
+            avatarUrl={authSession.user?.avatarUrl}
+            avatarFileId={authSession.user?.avatarFileId}
+            size="lg"
+          />
+          <div className="space-y-0.5 min-w-0">
+            <div className="flex items-center gap-2 text-xs text-[#64748B] flex-wrap">
+              <span className="font-semibold text-[#1D4ED8]">{actorRoleLabel}</span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono-tabular truncate">
+                {authSession.user?.displayName} (@{authSession.user?.username})
+              </span>
+            </div>
+            <h1 className="text-xl sm:text-2xl font-display font-extrabold text-[#12161F] truncate">
+              Workspace Manajemen Turnamen
+            </h1>
           </div>
-          <h1 className="text-2xl font-display font-extrabold text-[#12161F]">
-            Workspace Manajemen Turnamen
-          </h1>
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
@@ -444,10 +500,21 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
             </button>
           )}
 
+          {onOpenProfileModal && (
+            <button
+              type="button"
+              onClick={onOpenProfileModal}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] text-xs font-semibold cursor-pointer"
+            >
+              <KeyRound className="w-3.5 h-3.5" />
+              Profil & Reset Akun
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onGoHome}
-            className="px-4 py-2 rounded-full bg-[#F1F4F8] hover:bg-[#E2E7EF] text-xs font-semibold text-[#12161F] cursor-pointer"
+            className="px-4 py-2 rounded-full bg-[#F3F5F8] hover:bg-[#E2E7EF] text-xs font-semibold text-[#12161F] cursor-pointer"
           >
             Lihat Homepage Live
           </button>
@@ -677,11 +744,12 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
                 </div>
 
                 <FileUploader
-                  label="Atau Upload Foto Sampul Postingan (.jpg)"
+                  label="Atau Upload Foto Sampul Postingan (.png / .jpg / .webp)"
                   category="post_image"
                   game={postGame}
                   seasonId={targetSeason.id}
                   imageOnly
+                  allowPng
                   currentFileId={postCoverMeta?.fileId}
                   currentFileName={postCoverMeta?.fileName}
                   currentMimeType={postCoverMeta?.mimeType}
@@ -1105,38 +1173,109 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
                   Belum ada akun panitia tambahan yang didaftarkan.
                 </p>
               ) : (
-                committeeUsers.map((cu) => (
-                  <div
-                    key={cu.id}
-                    className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                  >
-                    <div>
-                      <p className="text-xs font-bold text-[#12161F]">
-                        {cu.displayName} ·{' '}
-                        <span className="text-[#1D4ED8]">
-                          {ROLE_LABELS[cu.role]}
-                        </span>
-                      </p>
-                      <p className="text-[11px] text-[#64748B] font-mono-tabular">
-                        @{cu.username} · {cu.email} · {cu.skReference}
-                      </p>
-                    </div>
+                committeeUsers.map((cu) => {
+                  const isResetting = resetTargetId === cu.id;
+                  return (
+                    <div key={cu.id} className="py-3.5 space-y-3">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <UserAvatar
+                            name={cu.displayName}
+                            avatarUrl={cu.avatarUrl}
+                            avatarFileId={cu.avatarFileId}
+                            size="sm"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-[#12161F] truncate">
+                              {cu.displayName} ·{' '}
+                              <span className="text-[#1D4ED8]">
+                                {ROLE_LABELS[cu.role]}
+                              </span>
+                            </p>
+                            <p className="text-[11px] text-[#64748B] font-mono-tabular truncate">
+                              @{cu.username} · {cu.email} · {cu.skReference}
+                            </p>
+                          </div>
+                        </div>
 
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void handleToggleCommitteeActive(cu.id, !cu.active)
-                      }
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${
-                        cu.active
-                          ? 'bg-[#DBEAFE] text-[#1E40AF]'
-                          : 'bg-red-50 text-red-700'
-                      }`}
-                    >
-                      {cu.active ? 'Aktif' : 'Non-Aktif'}
-                    </button>
-                  </div>
-                ))
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (isResetting) {
+                                setResetTargetId(null);
+                              } else {
+                                setResetTargetId(cu.id);
+                                setResetCommEmail(cu.email);
+                                setResetCommPassword('');
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#F3F5F8] hover:bg-[#E2E7EF] text-xs font-semibold text-[#12161F] cursor-pointer"
+                          >
+                            <KeyRound className="w-3 h-3 text-[#EA580C]" />
+                            {isResetting ? 'Tutup Reset' : 'Reset Email/PW'}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleToggleCommitteeActive(cu.id, !cu.active)
+                            }
+                            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${
+                              cu.active
+                                ? 'bg-[#DBEAFE] text-[#1E40AF]'
+                                : 'bg-red-50 text-red-700'
+                            }`}
+                          >
+                            {cu.active ? 'Aktif' : 'Non-Aktif'}
+                          </button>
+                        </div>
+                      </div>
+
+                      {isResetting && (
+                        <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-[#E2E7EF] grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
+                          <div className="space-y-1">
+                            <label className="text-[11px] font-semibold text-[#64748B]">
+                              Email Baru
+                            </label>
+                            <input
+                              type="email"
+                              value={resetCommEmail}
+                              onChange={(e) => setResetCommEmail(e.target.value)}
+                              placeholder="email@esportpeninjauan.id"
+                              className="w-full px-3 py-2 rounded-xl bg-white border border-[#E2E7EF] text-xs outline-none focus:border-[#2563EB]"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[11px] font-semibold text-[#64748B]">
+                              Password Baru (Min. 6 Karakter)
+                            </label>
+                            <input
+                              type="password"
+                              value={resetCommPassword}
+                              onChange={(e) => setResetCommPassword(e.target.value)}
+                              placeholder="Kosongkan jika tetap"
+                              className="w-full px-3 py-2 rounded-xl bg-white border border-[#E2E7EF] text-xs outline-none focus:border-[#2563EB]"
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            disabled={savingCommReset}
+                            onClick={() =>
+                              void handleResetCommitteeCredentials(
+                                cu.id,
+                                cu.displayName,
+                              )
+                            }
+                            className="py-2 px-4 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold disabled:opacity-60 cursor-pointer"
+                          >
+                            {savingCommReset ? 'Menyimpan...' : 'Simpan Reset Akun'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
               )}
             </div>
           </div>
@@ -1286,7 +1425,7 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
                                   </div>
 
                                   <label
-                                    title="Ganti Foto Player (.jpg)"
+                                    title="Ganti Foto Player (.png / .jpg / .webp)"
                                     className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[#F1F4F8] hover:bg-[#DBEAFE] text-[10px] font-semibold text-[#1D4ED8] shrink-0 cursor-pointer"
                                   >
                                     <Camera className="w-3 h-3" />
@@ -1297,7 +1436,7 @@ export function Dashboard({ authSession, seasons, onGoHome }: DashboardProps) {
                                     </span>
                                     <input
                                       type="file"
-                                      accept=".jpg,.jpeg,image/jpeg"
+                                      accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
                                       className="hidden"
                                       onChange={(e) =>
                                         void handleUpdatePlayerPhoto(

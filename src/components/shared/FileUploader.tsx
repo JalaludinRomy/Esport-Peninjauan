@@ -6,7 +6,13 @@ import { uploadTournamentDocument, validateDocumentFile } from '../../lib/storag
 interface FileUploaderProps {
   label: string;
   helperText?: string;
-  category: 'sk' | 'team_doc' | 'post_image' | 'player_photo' | 'brand_logo';
+  category:
+    | 'sk'
+    | 'team_doc'
+    | 'post_image'
+    | 'player_photo'
+    | 'brand_logo'
+    | 'user_avatar';
   game: GameSlug | 'all';
   seasonId: string;
   imageOnly?: boolean;

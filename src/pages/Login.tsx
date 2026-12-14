@@ -2,11 +2,14 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
+  CheckCircle2,
   Eye,
   EyeOff,
   KeyRound,
   Loader2,
   LogOut,
+  Mail,
+  RotateCcw,
   ShieldCheck,
   UserCheck,
 } from 'lucide-react';
@@ -28,10 +31,19 @@ interface LoginProps {
 export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
   const queryClient = useQueryClient();
 
+  const [mode, setMode] = useState<'login' | 'reset'>('login');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
+  // Reset Email & Password form state
+  const [resetIdentifier, setResetIdentifier] = useState('');
+  const [resetCurrentPassword, setResetCurrentPassword] = useState('');
+  const [resetNewEmail, setResetNewEmail] = useState('');
+  const [resetNewPassword, setResetNewPassword] = useState('');
+  const [showResetPw, setShowResetPw] = useState(false);
+
+  // First-run admin setup
   const [setupUsername, setSetupUsername] = useState('admin');
   const [setupDisplayName, setSetupDisplayName] = useState('Super Admin');
   const [setupPassword, setSetupPassword] = useState('');
@@ -39,10 +51,12 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const handleBootstrapAdmin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setSuccessMsg(null);
     if (setupUsername.trim().length < 3) {
       setError('Username minimal 3 karakter.');
       return;
@@ -77,6 +91,7 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setSuccessMsg(null);
     if (!identifier.trim() || !password) {
       setError('Masukkan username atau email serta password Anda.');
       return;
@@ -102,18 +117,70 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
     }
   };
 
+  const handleResetCredentials = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccessMsg(null);
+
+    const cleanId = resetIdentifier.trim().toLowerCase();
+    const cleanEmail = resetNewEmail.trim().toLowerCase();
+
+    if (!cleanId || !resetCurrentPassword) {
+      setError('Masukkan username/email akun serta password saat ini untuk verifikasi.');
+      return;
+    }
+    if (!cleanEmail && !resetNewPassword) {
+      setError('Isi minimal salah satu: email baru atau password baru.');
+      return;
+    }
+    if (resetNewPassword && resetNewPassword.length < 6) {
+      setError('Password baru minimal 6 karakter.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await apiPost<{ ok: boolean; message: string }>(
+        '/api/auth/reset-credentials',
+        {
+          identifier: cleanId,
+          currentPassword: resetCurrentPassword,
+          newEmail: cleanEmail,
+          newPassword: resetNewPassword,
+        },
+      );
+      setSuccessMsg(res.message);
+      setIdentifier(cleanEmail || cleanId);
+      setPassword('');
+      setResetCurrentPassword('');
+      setResetNewEmail('');
+      setResetNewPassword('');
+      setMode('login');
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Gagal mereset email & password.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
-    <main className="min-h-[calc(100vh-92px)] flex items-center justify-center p-6">
+    <main className="min-h-[calc(100vh-140px)] flex items-center justify-center p-6">
       <div className="w-full max-w-md bg-white rounded-3xl p-8 border border-[#E2E7EF] space-y-6">
         <div className="space-y-2 text-center">
           <div className="flex justify-center">
             <WebBrandLogo size="xl" />
           </div>
           <h1 className="text-2xl font-display font-extrabold text-[#12161F]">
-            Portal Panitia & Admin
+            {mode === 'reset'
+              ? 'Reset Email & Password'
+              : 'Portal Panitia & Admin'}
           </h1>
           <p className="text-xs text-[#64748B] leading-relaxed">
-            Masuk menggunakan Username atau Email dan Password resmi yang telah ditetapkan pada SK Kepanitiaan.
+            {mode === 'reset'
+              ? 'Perbarui alamat email login atau password akun Anda dengan verifikasi password saat ini.'
+              : 'Masuk menggunakan Username atau Email dan Password resmi yang telah ditetapkan pada SK Kepanitiaan.'}
           </p>
         </div>
 
@@ -133,6 +200,13 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
           </div>
         )}
 
+        {successMsg && (
+          <div className="p-3.5 rounded-2xl bg-[#EFF6FF] border border-[#BFDBFE] text-xs font-semibold text-[#1D4ED8] flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{successMsg}</span>
+          </div>
+        )}
+
         {authSession.user ? (
           <div className="space-y-4">
             <div className="p-4 rounded-2xl bg-[#EFF6FF] border border-[#BFDBFE] flex items-start gap-3">
@@ -140,7 +214,7 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
               <div className="text-xs space-y-0.5">
                 <p className="font-bold text-[#1E3A8A]">Sesi Aktif Terverifikasi</p>
                 <p className="text-[#1D4ED8]">
-                  Akun: {authSession.user.username} · Role: {authSession.role}
+                  {authSession.user.displayName} (@{authSession.user.username}) · {authSession.role}
                 </p>
               </div>
             </div>
@@ -239,6 +313,96 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
               <span>{loading ? 'Mengaktifkan...' : 'Aktifkan & Masuk sebagai Admin'}</span>
             </button>
           </form>
+        ) : mode === 'reset' ? (
+          <form onSubmit={handleResetCredentials} className="space-y-4">
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[#12161F]">
+                Username atau Email Akun
+              </label>
+              <input
+                type="text"
+                required
+                value={resetIdentifier}
+                onChange={(e) => setResetIdentifier(e.target.value)}
+                placeholder="admin atau panitia@esportpeninjauan.id"
+                className="w-full px-4 py-2.5 rounded-xl bg-[#F3F5F8] border border-transparent focus:border-[#2563EB] focus:bg-white text-sm outline-none"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[#12161F]">
+                Password Saat Ini (atau Kunci Pemulihan Admin)
+              </label>
+              <div className="relative">
+                <input
+                  type={showResetPw ? 'text' : 'password'}
+                  required
+                  autoComplete="current-password"
+                  value={resetCurrentPassword}
+                  onChange={(e) => setResetCurrentPassword(e.target.value)}
+                  placeholder="Masukkan password saat ini"
+                  className="w-full pl-4 pr-10 py-2.5 rounded-xl bg-[#F3F5F8] border border-transparent focus:border-[#2563EB] focus:bg-white text-sm outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowResetPw((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#64748B] cursor-pointer"
+                  aria-label="Tampilkan atau sembunyikan password"
+                >
+                  {showResetPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[#12161F] flex items-center gap-1.5">
+                <Mail className="w-3.5 h-3.5 text-[#1D4ED8]" />
+                Email Baru (Opsional)
+              </label>
+              <input
+                type="email"
+                value={resetNewEmail}
+                onChange={(e) => setResetNewEmail(e.target.value)}
+                placeholder="Kosongkan jika tidak mengubah email"
+                className="w-full px-4 py-2.5 rounded-xl bg-[#F3F5F8] border border-transparent focus:border-[#2563EB] focus:bg-white text-sm outline-none"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[#12161F]">
+                Password Baru (Opsional · Min. 6 Karakter)
+              </label>
+              <input
+                type={showResetPw ? 'text' : 'password'}
+                minLength={6}
+                autoComplete="new-password"
+                value={resetNewPassword}
+                onChange={(e) => setResetNewPassword(e.target.value)}
+                placeholder="Kosongkan jika tidak mengubah password"
+                className="w-full px-4 py-2.5 rounded-xl bg-[#F3F5F8] border border-transparent focus:border-[#2563EB] focus:bg-white text-sm outline-none"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-3 px-5 rounded-full bg-[#12161F] hover:bg-[#1E293B] text-[#F2A900] text-sm font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-60 cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span>{loading ? 'Memproses...' : 'Simpan Reset Email & Password'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                setMode('login');
+              }}
+              className="w-full py-2 rounded-full bg-[#F3F5F8] hover:bg-[#E2E7EF] text-xs font-semibold text-[#12161F] cursor-pointer"
+            >
+              Kembali ke Form Login
+            </button>
+          </form>
         ) : (
           <form onSubmit={handleLogin} className="space-y-4">
             <div className="space-y-1">
@@ -257,9 +421,23 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-[#12161F]">
-                Password
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-semibold text-[#12161F]">
+                  Password
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setSuccessMsg(null);
+                    setResetIdentifier(identifier);
+                    setMode('reset');
+                  }}
+                  className="text-[11px] font-semibold text-[#1D4ED8] hover:underline cursor-pointer"
+                >
+                  Reset Email / Password?
+                </button>
+              </div>
               <div className="relative">
                 <input
                   type={showPassword ? 'text' : 'password'}

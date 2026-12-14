@@ -57,14 +57,14 @@ export function PlayerAvatar({
         alt={`Foto player ${nickname}`}
         referrerPolicy="no-referrer"
         onError={() => setImgError(true)}
-        className={`${SIZE_MAP[size]} object-cover bg-[#EEF3F0] border border-[#DFE7E2] shrink-0`}
+        className={`${SIZE_MAP[size]} object-cover bg-[#F3F5F8] border border-[#E2E7EF] shrink-0`}
       />
     );
   }
 
   return (
     <div
-      className={`${SIZE_MAP[size]} bg-[#EAF6ED] text-[#2D7A42] border border-[#CBE7D2] font-display font-bold flex items-center justify-center shrink-0 select-none`}
+      className={`${SIZE_MAP[size]} bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] font-display font-bold flex items-center justify-center shrink-0 select-none`}
       title={nickname}
     >
       {initials || <User className="w-4 h-4" />}

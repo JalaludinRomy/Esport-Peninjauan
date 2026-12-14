@@ -89,6 +89,23 @@ async function resolveBearerUser(req: Request): Promise<SessionPayload | null> {
   if (payload.sub === 'env_super_admin') {
     const envPass = stripEnvQuotes(process.env.ADMIN_PASSWORD);
     if (!envPass) return null;
+    try {
+      const persisted = await dbStore.getCommitteeById('acc_super_admin_primary');
+      if (persisted && persisted.active) {
+        return {
+          sub: persisted.id,
+          username: persisted.username,
+          email: persisted.email,
+          displayName: persisted.displayName,
+          role: persisted.role,
+          avatarUrl: persisted.avatarUrl ?? null,
+          avatarFileId: persisted.avatarFileId ?? null,
+          exp: payload.exp,
+        };
+      }
+    } catch {
+      // Ignore if committee_accounts table is not created yet
+    }
     return payload;
   }
 
@@ -100,6 +117,8 @@ async function resolveBearerUser(req: Request): Promise<SessionPayload | null> {
     email: acc.email,
     displayName: acc.displayName,
     role: acc.role,
+    avatarUrl: acc.avatarUrl ?? null,
+    avatarFileId: acc.avatarFileId ?? null,
     exp: payload.exp,
   };
 }
@@ -232,6 +251,8 @@ export function createApiApp(): express.Express {
         email,
         displayName: displayName.slice(0, 80) || 'Super Admin',
         role: 'super_admin' as CommitteeRole,
+        avatarUrl: null,
+        avatarFileId: null,
       };
       const token = signSessionToken(userPayload);
       res.status(201).json({ token, user: userPayload });
@@ -255,6 +276,47 @@ export function createApiApp(): express.Express {
 
       const envAdminPass = stripEnvQuotes(process.env.ADMIN_PASSWORD);
       const envAdminUser = (stripEnvQuotes(process.env.ADMIN_USERNAME) || 'admin').toLowerCase();
+
+      // Check persisted DB account first (supports custom/reset email, password & avatar)
+      let dbAcc: Awaited<ReturnType<typeof dbStore.findCommitteeByIdentifier>> = null;
+      let primaryAdminInDb: Awaited<ReturnType<typeof dbStore.getCommitteeById>> = null;
+      try {
+        dbAcc = await dbStore.findCommitteeByIdentifier(identifier);
+        if (!dbAcc && (identifier === envAdminUser || identifier === `${envAdminUser}@esportpeninjauan.local`)) {
+          primaryAdminInDb = await dbStore.getCommitteeById('acc_super_admin_primary');
+        }
+      } catch {
+        // DB table may not be initialized yet; allow env fallback below if configured
+        dbAcc = null;
+      }
+
+      const matchedDbAcc = dbAcc ?? primaryAdminInDb;
+      if (matchedDbAcc) {
+        if (!verifyPassword(password, matchedDbAcc.passwordHash)) {
+          res.status(401).json({ error: 'Username/Email atau password salah.' });
+          return;
+        }
+        if (!matchedDbAcc.active) {
+          res.status(403).json({
+            error: 'Akun panitia ini sedang dinonaktifkan oleh Super Admin.',
+          });
+          return;
+        }
+        const userPayload = {
+          sub: matchedDbAcc.id,
+          username: matchedDbAcc.username,
+          email: matchedDbAcc.email,
+          displayName: matchedDbAcc.displayName,
+          role: matchedDbAcc.role,
+          avatarUrl: matchedDbAcc.avatarUrl ?? null,
+          avatarFileId: matchedDbAcc.avatarFileId ?? null,
+        };
+        const token = signSessionToken(userPayload);
+        res.json({ token, user: userPayload });
+        return;
+      }
+
+      // Env Super Admin fallback when no persisted primary admin overrides it yet
       if (
         envAdminPass &&
         (identifier === envAdminUser || identifier === `${envAdminUser}@esportpeninjauan.local`) &&
@@ -268,34 +330,15 @@ export function createApiApp(): express.Express {
             : `${envAdminUser}@esportpeninjauan.local`,
           displayName: 'Super Admin',
           role: 'super_admin' as CommitteeRole,
+          avatarUrl: null,
+          avatarFileId: null,
         };
         const token = signSessionToken(userPayload);
         res.json({ token, user: userPayload });
         return;
       }
 
-      const acc = await dbStore.findCommitteeByIdentifier(identifier);
-      if (!acc || !verifyPassword(password, acc.passwordHash)) {
-        res.status(401).json({ error: 'Username/Email atau password salah.' });
-        return;
-      }
-
-      if (!acc.active) {
-        res.status(403).json({
-          error: 'Akun panitia ini sedang dinonaktifkan oleh Super Admin.',
-        });
-        return;
-      }
-
-      const userPayload = {
-        sub: acc.id,
-        username: acc.username,
-        email: acc.email,
-        displayName: acc.displayName,
-        role: acc.role,
-      };
-      const token = signSessionToken(userPayload);
-      res.json({ token, user: userPayload });
+      res.status(401).json({ error: 'Username/Email atau password salah.' });
     } catch (err) {
       console.error('[POST /api/auth/login]', err);
       res.status(500).json({ error: 'Gagal memproses login.' });
@@ -313,6 +356,241 @@ export function createApiApp(): express.Express {
     } catch (err) {
       console.error('[GET /api/auth/me]', err);
       res.status(500).json({ error: 'Gagal memeriksa sesi.' });
+    }
+  });
+
+  app.patch('/api/auth/profile', requireAuth, async (req: AuthedRequest, res: Response) => {
+    try {
+      const currentUser = req.authUser!;
+      const displayName = String(req.body?.displayName ?? currentUser.displayName)
+        .trim()
+        .slice(0, 80);
+      const nextEmail = String(req.body?.email ?? currentUser.email)
+        .trim()
+        .toLowerCase();
+      const currentPassword = String(req.body?.currentPassword ?? '');
+      const newPassword = String(req.body?.newPassword ?? '');
+      const avatarFileId =
+        req.body?.avatarFileId !== undefined
+          ? cleanId(req.body.avatarFileId) || null
+          : currentUser.avatarFileId ?? null;
+      const avatarUrl =
+        avatarFileId
+          ? null
+          : req.body?.avatarUrl !== undefined
+            ? safeMediaUrl(req.body.avatarUrl)
+            : currentUser.avatarUrl ?? null;
+
+      if (displayName.length < 2) {
+        res.status(400).json({ error: 'Nama tampilan minimal 2 karakter.' });
+        return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail) || nextEmail.length > 140) {
+        res.status(400).json({ error: 'Format alamat email baru tidak valid.' });
+        return;
+      }
+
+      const emailChanged = nextEmail !== currentUser.email.toLowerCase();
+      const passwordChanged = newPassword.length > 0;
+
+      if (passwordChanged && (newPassword.length < 6 || newPassword.length > 128)) {
+        res.status(400).json({ error: 'Password baru harus antara 6 hingga 128 karakter.' });
+        return;
+      }
+
+      const envAdminPass = stripEnvQuotes(process.env.ADMIN_PASSWORD);
+
+      if (currentUser.sub === 'env_super_admin') {
+        if ((emailChanged || passwordChanged) && (!envAdminPass || !verifyPlaintextConstantTime(currentPassword, envAdminPass))) {
+          res.status(401).json({
+            error: 'Masukkan password saat ini dengan benar untuk mengubah email atau password.',
+          });
+          return;
+        }
+
+        const hashToSave = hashPassword(passwordChanged ? newPassword : envAdminPass || 'admin123');
+        const primaryId = 'acc_super_admin_primary';
+        await dbStore.upsertCommitteeAccount({
+          id: primaryId,
+          username: currentUser.username,
+          email: nextEmail,
+          displayName,
+          passwordHash: hashToSave,
+          role: 'super_admin',
+          skReference: 'SK-PUSAT-ADMIN',
+          avatarUrl,
+          avatarFileId,
+          active: true,
+          assignedBy: 'profile_self_update',
+        });
+
+        const updatedUser = {
+          sub: primaryId,
+          username: currentUser.username,
+          email: nextEmail,
+          displayName,
+          role: 'super_admin' as CommitteeRole,
+          avatarUrl,
+          avatarFileId,
+        };
+        const token = signSessionToken(updatedUser);
+        res.json({ token, user: updatedUser });
+        return;
+      }
+
+      const acc = await dbStore.getCommitteeById(currentUser.sub);
+      if (!acc) {
+        res.status(404).json({ error: 'Akun pengguna tidak ditemukan.' });
+        return;
+      }
+
+      if ((emailChanged || passwordChanged) && !verifyPassword(currentPassword, acc.passwordHash)) {
+        res.status(401).json({
+          error: 'Password saat ini salah. Verifikasi password diperlukan untuk reset email/password.',
+        });
+        return;
+      }
+
+      if (emailChanged) {
+        const collision = await dbStore.findCommitteeByIdentifier(nextEmail);
+        if (collision && collision.id !== acc.id) {
+          res.status(409).json({ error: 'Email tersebut sudah digunakan akun lain.' });
+          return;
+        }
+      }
+
+      const updated = await dbStore.updateCommitteeProfile(acc.id, {
+        displayName,
+        email: nextEmail,
+        avatarUrl,
+        avatarFileId,
+        ...(passwordChanged ? { passwordHash: hashPassword(newPassword) } : {}),
+      });
+
+      const resolved = updated ?? acc;
+      const updatedUser = {
+        sub: resolved.id,
+        username: resolved.username,
+        email: resolved.email,
+        displayName: resolved.displayName,
+        role: resolved.role,
+        avatarUrl: resolved.avatarUrl ?? null,
+        avatarFileId: resolved.avatarFileId ?? null,
+      };
+      const token = signSessionToken(updatedUser);
+      res.json({ token, user: updatedUser });
+    } catch (err) {
+      console.error('[PATCH /api/auth/profile]', err);
+      res.status(500).json({
+        error: 'Gagal memperbarui profil akun. Pastikan skema tabel Supabase sudah dijalankan.',
+      });
+    }
+  });
+
+  app.post('/api/auth/reset-credentials', async (req: Request, res: Response) => {
+    try {
+      const identifier = String(req.body?.identifier ?? '')
+        .trim()
+        .toLowerCase();
+      const currentPassword = String(req.body?.currentPassword ?? '');
+      const newEmailRaw = String(req.body?.newEmail ?? '')
+        .trim()
+        .toLowerCase();
+      const newPassword = String(req.body?.newPassword ?? '');
+
+      if (!identifier || !currentPassword) {
+        res.status(400).json({
+          error: 'Username/Email akun dan password saat ini (atau kunci pemulihan) wajib diisi.',
+        });
+        return;
+      }
+      if (!newEmailRaw && !newPassword) {
+        res.status(400).json({
+          error: 'Masukkan email baru dan/atau password baru yang ingin disimpan.',
+        });
+        return;
+      }
+      if (newEmailRaw && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmailRaw) || newEmailRaw.length > 140)) {
+        res.status(400).json({ error: 'Format email baru tidak valid.' });
+        return;
+      }
+      if (newPassword && (newPassword.length < 6 || newPassword.length > 128)) {
+        res.status(400).json({ error: 'Password baru minimal 6 karakter.' });
+        return;
+      }
+
+      const envAdminPass = stripEnvQuotes(process.env.ADMIN_PASSWORD);
+      const envAdminUser = (stripEnvQuotes(process.env.ADMIN_USERNAME) || 'admin').toLowerCase();
+
+      const acc = await dbStore.findCommitteeByIdentifier(identifier);
+      if (acc) {
+        const matchesAccountPass = verifyPassword(currentPassword, acc.passwordHash);
+        const matchesEnvRecovery =
+          acc.role === 'super_admin' &&
+          Boolean(envAdminPass) &&
+          verifyPlaintextConstantTime(currentPassword, envAdminPass);
+
+        if (!matchesAccountPass && !matchesEnvRecovery) {
+          res.status(401).json({
+            error: 'Password saat ini tidak cocok. Reset email/password ditolak.',
+          });
+          return;
+        }
+
+        if (newEmailRaw && newEmailRaw !== acc.email) {
+          const collision = await dbStore.findCommitteeByIdentifier(newEmailRaw);
+          if (collision && collision.id !== acc.id) {
+            res.status(409).json({ error: 'Email baru sudah dipakai akun lain.' });
+            return;
+          }
+        }
+
+        await dbStore.updateCommitteeProfile(acc.id, {
+          ...(newEmailRaw ? { email: newEmailRaw } : {}),
+          ...(newPassword ? { passwordHash: hashPassword(newPassword) } : {}),
+        });
+
+        res.json({
+          ok: true,
+          message: 'Email dan/atau password berhasil direset. Silakan login dengan kredensial baru.',
+        });
+        return;
+      }
+
+      if (
+        envAdminPass &&
+        (identifier === envAdminUser || identifier === `${envAdminUser}@esportpeninjauan.local`) &&
+        verifyPlaintextConstantTime(currentPassword, envAdminPass)
+      ) {
+        const resolvedEmail =
+          newEmailRaw ||
+          (envAdminUser.includes('@')
+            ? envAdminUser
+            : `${envAdminUser}@esportpeninjauan.local`);
+        await dbStore.upsertCommitteeAccount({
+          id: 'acc_super_admin_primary',
+          username: envAdminUser,
+          email: resolvedEmail,
+          displayName: 'Super Admin',
+          passwordHash: hashPassword(newPassword || envAdminPass),
+          role: 'super_admin',
+          skReference: 'SK-PUSAT-ADMIN',
+          avatarUrl: null,
+          avatarFileId: null,
+          active: true,
+          assignedBy: 'credentials_reset',
+        });
+        res.json({
+          ok: true,
+          message: 'Email dan/atau password Admin berhasil diperbarui. Silakan login kembali.',
+        });
+        return;
+      }
+
+      res.status(404).json({ error: 'Akun tidak ditemukan atau password verifikasi salah.' });
+    } catch (err) {
+      console.error('[POST /api/auth/reset-credentials]', err);
+      res.status(500).json({ error: 'Gagal mereset email & password.' });
     }
   });
 
@@ -477,6 +755,15 @@ export function createApiApp(): express.Express {
     } catch (err) {
       console.error('[GET /api/settings]', err);
       res.status(500).json({ error: 'Gagal memuat pengaturan web.' });
+    }
+  });
+
+  app.get('/api/notifications', async (_req: Request, res: Response) => {
+    try {
+      res.json(await dbStore.listRecentNotifications());
+    } catch (err) {
+      console.warn('[GET /api/notifications fallback]', err);
+      res.json([]);
     }
   });
 
@@ -789,6 +1076,45 @@ export function createApiApp(): express.Express {
     },
   );
 
+  app.patch(
+    '/api/committee/:id/credentials',
+    requireAuth,
+    requireAdmin,
+    async (req: AuthedRequest, res: Response) => {
+      const id = cleanId(req.params.id);
+      if (!id) {
+        res.status(400).json({ error: 'ID akun tidak valid.' });
+        return;
+      }
+      try {
+        const email = String(req.body?.email ?? '')
+          .trim()
+          .toLowerCase();
+        const password = String(req.body?.password ?? '');
+        if (!email && !password) {
+          res.status(400).json({ error: 'Isi email baru atau password baru.' });
+          return;
+        }
+        if (email && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 140)) {
+          res.status(400).json({ error: 'Format email baru tidak valid.' });
+          return;
+        }
+        if (password && (password.length < 6 || password.length > 128)) {
+          res.status(400).json({ error: 'Password baru minimal 6 karakter.' });
+          return;
+        }
+        await dbStore.updateCommitteeProfile(id, {
+          ...(email ? { email } : {}),
+          ...(password ? { passwordHash: hashPassword(password) } : {}),
+        });
+        res.json({ ok: true });
+      } catch (err) {
+        console.error('[PATCH /api/committee/:id/credentials]', err);
+        res.status(500).json({ error: 'Gagal mereset email/password akun panitia.' });
+      }
+    },
+  );
+
   // ---- ADMIN POSTS ----
   app.post(
     '/api/posts',
@@ -904,7 +1230,7 @@ export function createApiApp(): express.Express {
       const dataBase64 = String(req.body?.dataBase64 ?? '');
 
       if (
-        !['sk', 'team_doc', 'post_image', 'player_photo', 'brand_logo'].includes(
+        !['sk', 'team_doc', 'post_image', 'player_photo', 'brand_logo', 'user_avatar'].includes(
           category,
         )
       ) {
@@ -933,7 +1259,11 @@ export function createApiApp(): express.Express {
           res.status(403).json({ error: 'Hanya Super Admin yang dapat mengunggah dokumen ini.' });
           return;
         }
-      } else if (game !== 'all' && !canManageGame(req.authUser!.role, game as GameSlug)) {
+      } else if (
+        category !== 'user_avatar' &&
+        game !== 'all' &&
+        !canManageGame(req.authUser!.role, game as GameSlug)
+      ) {
         res.status(403).json({ error: 'Anda tidak memiliki akses ke cabang game ini.' });
         return;
       }
@@ -947,7 +1277,13 @@ export function createApiApp(): express.Express {
       const id = `doc_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
       await dbStore.saveDocument({
         id,
-        category: category as 'sk' | 'team_doc' | 'post_image' | 'player_photo' | 'brand_logo',
+        category: category as
+          | 'sk'
+          | 'team_doc'
+          | 'post_image'
+          | 'player_photo'
+          | 'brand_logo'
+          | 'user_avatar',
         game: game as GameSlug | 'all',
         seasonId,
         fileName,

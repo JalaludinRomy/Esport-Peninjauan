@@ -41,13 +41,31 @@ const supabaseUrl =
   stripQuotes(process.env.VITE_SUPABASE_URL);
 const supabaseServiceKey = stripQuotes(process.env.SUPABASE_SERVICE_ROLE_KEY);
 
-export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseServiceKey);
+const isValidSupabaseUrl = /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}/i.test(supabaseUrl);
+let supabaseInitError: string | null = null;
 
-const supabase: SupabaseClient | null = isSupabaseConfigured
-  ? createClient(supabaseUrl, supabaseServiceKey, {
+if (supabaseUrl && !isValidSupabaseUrl) {
+  supabaseInitError =
+    'Format SUPABASE_URL tidak valid. Gunakan URL Project API seperti https://xxxx.supabase.co (bukan URL dashboard).';
+} else if (supabaseUrl && supabaseUrl.includes('supabase.com/dashboard')) {
+  supabaseInitError =
+    'SUPABASE_URL berisi URL Dashboard Supabase. Ganti dengan Project URL API (https://PROJECT_REF.supabase.co) dari Project Settings -> API.';
+}
+
+let supabase: SupabaseClient | null = null;
+if (isValidSupabaseUrl && !supabaseInitError && supabaseServiceKey) {
+  try {
+    supabase = createClient(supabaseUrl, supabaseServiceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
-    })
-  : null;
+    });
+  } catch (err) {
+    supabaseInitError =
+      err instanceof Error ? err.message : 'Gagal menginisialisasi klien Supabase.';
+    supabase = null;
+  }
+}
+
+export const isSupabaseConfigured = Boolean(supabase);
 
 const DEFAULT_SITE_SETTINGS: SiteSettings = {
   id: 'default',
@@ -134,11 +152,13 @@ function mapCommittee(row: Record<string, unknown>): StoredCommitteeRecord {
     username: String(row.username),
     email: String(row.email),
     displayName: String(row.display_name),
-    passwordHash: String(row.password_hash),
+    passwordHash: String(row.password_hash ?? ''),
     role: row.role as CommitteeRole,
-    skReference: String(row.sk_reference),
+    skReference: String(row.sk_reference ?? 'SK-EP-2026'),
+    avatarUrl: (row.avatar_url as string | null) ?? null,
+    avatarFileId: (row.avatar_file_id as string | null) ?? null,
     active: Boolean(row.active),
-    assignedBy: String(row.assigned_by),
+    assignedBy: String(row.assigned_by ?? 'system'),
     createdAt: (row.created_at as string | null) ?? null,
     updatedAt: (row.updated_at as string | null) ?? null,
   };
@@ -373,11 +393,11 @@ export const dbStore = {
     if (supabase) {
       const { data, error } = await supabase
         .from('committee_accounts')
-        .select('id, username, email, display_name, role, sk_reference, active, assigned_by, created_at, updated_at')
+        .select('*')
         .order('created_at', { ascending: false });
       assertOk(error, 'committee_accounts.list');
       return (data ?? []).map((r) => {
-        const mapped = mapCommittee({ ...r, password_hash: '' });
+        const mapped = mapCommittee(r as Record<string, unknown>);
         const { passwordHash: _ignored, ...pub } = mapped;
         return pub;
       });
@@ -395,7 +415,7 @@ export const dbStore = {
       updatedAt: now,
     };
     if (supabase) {
-      const { error } = await supabase.from('committee_accounts').upsert({
+      const baseRow = {
         id: full.id,
         username: full.username,
         email: full.email,
@@ -407,11 +427,81 @@ export const dbStore = {
         assigned_by: full.assignedBy,
         created_at: full.createdAt,
         updated_at: full.updatedAt,
+      };
+      const { error } = await supabase.from('committee_accounts').upsert({
+        ...baseRow,
+        avatar_url: full.avatarUrl ?? null,
+        avatar_file_id: full.avatarFileId ?? null,
       });
+      if (error && error.message.toLowerCase().includes('avatar_')) {
+        const { error: fallbackErr } = await supabase
+          .from('committee_accounts')
+          .upsert(baseRow);
+        assertOk(fallbackErr, 'committee_accounts.upsert');
+        return;
+      }
       assertOk(error, 'committee_accounts.upsert');
       return;
     }
     mem.committeeAccounts.set(full.id, full);
+  },
+
+  async updateCommitteeProfile(
+    id: string,
+    patch: Partial<{
+      email: string;
+      displayName: string;
+      passwordHash: string;
+      avatarUrl: string | null;
+      avatarFileId: string | null;
+    }>,
+  ): Promise<StoredCommitteeRecord | null> {
+    const now = new Date().toISOString();
+    if (supabase) {
+      const dbPatch: Record<string, unknown> = { updated_at: now };
+      if (patch.email !== undefined) dbPatch.email = patch.email;
+      if (patch.displayName !== undefined) dbPatch.display_name = patch.displayName;
+      if (patch.passwordHash !== undefined) dbPatch.password_hash = patch.passwordHash;
+      if (patch.avatarUrl !== undefined) dbPatch.avatar_url = patch.avatarUrl;
+      if (patch.avatarFileId !== undefined) dbPatch.avatar_file_id = patch.avatarFileId;
+
+      const { data, error } = await supabase
+        .from('committee_accounts')
+        .update(dbPatch)
+        .eq('id', id)
+        .select('*')
+        .maybeSingle();
+
+      if (error && error.message.toLowerCase().includes('avatar_')) {
+        const safePatch = { ...dbPatch };
+        delete safePatch.avatar_url;
+        delete safePatch.avatar_file_id;
+        if (Object.keys(safePatch).length > 1) {
+          const { data: fbData, error: fbErr } = await supabase
+            .from('committee_accounts')
+            .update(safePatch)
+            .eq('id', id)
+            .select('*')
+            .maybeSingle();
+          assertOk(fbErr, 'committee_accounts.updateProfile');
+          return fbData ? mapCommittee(fbData as Record<string, unknown>) : null;
+        }
+        return this.getCommitteeById(id);
+      }
+
+      assertOk(error, 'committee_accounts.updateProfile');
+      return data ? mapCommittee(data as Record<string, unknown>) : null;
+    }
+
+    const existing = mem.committeeAccounts.get(id);
+    if (!existing) return null;
+    const updated: StoredCommitteeRecord = {
+      ...existing,
+      ...patch,
+      updatedAt: now,
+    };
+    mem.committeeAccounts.set(id, updated);
+    return updated;
   },
 
   async toggleCommitteeActive(
@@ -1495,18 +1585,104 @@ export const dbStore = {
     };
   },
 
+  async listRecentNotifications(): Promise<
+    {
+      id: string;
+      kind: 'post' | 'match';
+      game: GameSlug | 'all';
+      title: string;
+      subtitle: string;
+      createdAt: string | null;
+    }[]
+  > {
+    if (supabase) {
+      const [postsRes, feedRes] = await Promise.all([
+        supabase
+          .from('posts')
+          .select('id, game, title, category, author_name, created_at')
+          .order('created_at', { ascending: false })
+          .limit(8),
+        supabase
+          .from('activity_feed')
+          .select('id, game, title, subtitle, actor_role_label, created_at')
+          .order('created_at', { ascending: false })
+          .limit(10),
+      ]);
+
+      const postItems = (postsRes.data ?? []).map((p: Record<string, unknown>) => ({
+        id: `notif_post_${String(p.id)}`,
+        kind: 'post' as const,
+        game: (p.game as GameSlug | 'all') ?? 'all',
+        title: String(p.title ?? 'Pengumuman Turnamen'),
+        subtitle: `${String(p.category ?? 'PENGUMUMAN')} · Oleh ${String(p.author_name ?? 'Admin')}`,
+        createdAt: (p.created_at as string | null) ?? null,
+      }));
+
+      const feedItems = (feedRes.data ?? []).map((f: Record<string, unknown>) => ({
+        id: `notif_feed_${String(f.id)}`,
+        kind: 'match' as const,
+        game: (f.game as GameSlug | 'all') ?? 'all',
+        title: String(f.title ?? 'Pembaruan Match'),
+        subtitle: String(f.subtitle ?? f.actor_role_label ?? ''),
+        createdAt: (f.created_at as string | null) ?? null,
+      }));
+
+      return [...postItems, ...feedItems]
+        .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
+        .slice(0, 15);
+    }
+
+    const postItems = Array.from(mem.posts.values()).map((p) => ({
+      id: `notif_post_${p.id}`,
+      kind: 'post' as const,
+      game: p.game,
+      title: p.title,
+      subtitle: `${p.category} · Oleh ${p.authorName}`,
+      createdAt: p.createdAt ?? null,
+    }));
+
+    const feedItems = Array.from(mem.activityFeed.values()).map((f) => ({
+      id: `notif_feed_${f.id}`,
+      kind: 'match' as const,
+      game: f.game,
+      title: f.title,
+      subtitle: f.subtitle,
+      createdAt: f.createdAt ?? null,
+    }));
+
+    return [...postItems, ...feedItems]
+      .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
+      .slice(0, 15);
+  },
+
   async testSupabaseConnection(): Promise<{
     configured: boolean;
     connected: boolean;
     message: string;
+    sampleError?: string;
+    diagnosticHint?: string;
     tables: { name: string; ok: boolean; error?: string }[];
   }> {
+    if (supabaseInitError) {
+      return {
+        configured: false,
+        connected: false,
+        message: supabaseInitError,
+        sampleError: supabaseInitError,
+        diagnosticHint:
+          'Buka Supabase Dashboard -> Project Settings -> API, salin Project URL (format https://xxxx.supabase.co), perbarui variabel SUPABASE_URL dan VITE_SUPABASE_URL di Vercel, lalu Redeploy.',
+        tables: [],
+      };
+    }
+
     if (!supabase) {
       return {
         configured: false,
         connected: false,
         message:
           'Variabel SUPABASE_URL dan SUPABASE_SERVICE_ROLE_KEY belum dikonfigurasi di environment server.',
+        diagnosticHint:
+          'Tambahkan SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, VITE_SUPABASE_URL, dan VITE_SUPABASE_ANON_KEY di Vercel Environment Variables, lalu Redeploy.',
         tables: [],
       };
     }
@@ -1527,7 +1703,7 @@ export const dbStore = {
 
     const checks = await Promise.all(
       requiredTables.map(async (name) => {
-        const { error } = await supabase.from(name).select('id').limit(1);
+        const { error } = await supabase!.from(name).select('id').limit(1);
         return error
           ? { name, ok: false, error: error.message }
           : { name, ok: true };
@@ -1536,13 +1712,44 @@ export const dbStore = {
 
     const allOk = checks.every((c) => c.ok);
     const failedCount = checks.filter((c) => !c.ok).length;
+    const firstError = checks.find((c) => !c.ok)?.error;
+
+    let diagnosticHint: string | undefined;
+    if (firstError) {
+      const lower = firstError.toLowerCase();
+      if (
+        lower.includes('relation') ||
+        lower.includes('schema cache') ||
+        lower.includes('does not exist') ||
+        lower.includes('could not find the table')
+      ) {
+        diagnosticHint =
+          'Tabel belum dibuat di Supabase! Klik "Salin Kode Skema SQL" di sebelah kanan -> buka Supabase SQL Editor -> New Query -> tempel dan klik RUN, lalu uji ulang.';
+      } else if (
+        lower.includes('invalid api key') ||
+        lower.includes('jwt') ||
+        lower.includes('unauthorized') ||
+        lower.includes('permission denied')
+      ) {
+        diagnosticHint =
+          'Kunci SUPABASE_SERVICE_ROLE_KEY tidak valid atau salah project. Pastikan Anda menyalin key "service_role" (bukan anon key) dari Project Settings -> API pada project Supabase yang sama dengan SUPABASE_URL, lalu Redeploy Vercel.';
+      } else if (lower.includes('fetch') || lower.includes('enotfound') || lower.includes('network')) {
+        diagnosticHint =
+          'Server gagal menghubungi alamat SUPABASE_URL. Periksa apakah Project Supabase sedang aktif (tidak paused) dan URL benar (https://PROJECT_REF.supabase.co).';
+      } else {
+        diagnosticHint =
+          'Jalankan ulang Skema SQL Anti-Error di Supabase SQL Editor dan pastikan SUPABASE_URL serta SUPABASE_SERVICE_ROLE_KEY berasal dari project yang sama.';
+      }
+    }
 
     return {
       configured: true,
       connected: allOk,
       message: allOk
         ? 'Koneksi Supabase aktif & seluruh 11 tabel SQL siap digunakan.'
-        : `${failedCount} tabel belum siap di Supabase. Jalankan ulang Skema SQL Anti-Error di SQL Editor.`,
+        : `${failedCount} tabel belum siap di Supabase.`,
+      sampleError: firstError,
+      diagnosticHint,
       tables: checks,
     };
   },

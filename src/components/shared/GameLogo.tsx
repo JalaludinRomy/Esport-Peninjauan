@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { GameSlug } from '../../types/database.ts';
 import { fetchCachedImageUrl } from '../../lib/storage.ts';
 import { useSiteSettingsRealtime } from '../../lib/tournamentHooks.ts';
@@ -54,6 +54,11 @@ export function GameLogo({
   overrideUrl,
   overrideFileId,
 }: GameLogoProps) {
+  const uid = useId().replace(/:/g, '');
+  const pubgGradId = `pubgGold-${uid}`;
+  const mlBlueId = `mlBlue-${uid}`;
+  const mlGoldId = `mlGold-${uid}`;
+  const ffFlameId = `ffFlame-${uid}`;
   const { data: settings } = useSiteSettingsRealtime();
   const dim = SIZE_MAP[size];
 
@@ -103,7 +108,7 @@ export function GameLogo({
         aria-hidden="true"
       >
         <defs>
-          <linearGradient id="pubgGold" x1="0" y1="0" x2="1" y2="1">
+          <linearGradient id={pubgGradId} x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stopColor="#FBBF24" />
             <stop offset="100%" stopColor="#D97706" />
           </linearGradient>
@@ -116,13 +121,13 @@ export function GameLogo({
           height="37.6"
           rx="8.8"
           fill="none"
-          stroke="url(#pubgGold)"
+          stroke={`url(#${pubgGradId})`}
           strokeWidth="1.4"
         />
         <path
           d="M11 16.5C11 11 14.9 7.5 20 7.5C25.1 7.5 29 11 29 16.5V26.2C29 27.6 27.9 28.6 26.5 28.6H13.5C12.1 28.6 11 27.6 11 26.2V16.5Z"
           fill="#23272D"
-          stroke="url(#pubgGold)"
+          stroke={`url(#${pubgGradId})`}
           strokeWidth="1.6"
         />
         <rect
@@ -162,20 +167,20 @@ export function GameLogo({
         aria-hidden="true"
       >
         <defs>
-          <linearGradient id="mlBlue" x1="0" y1="0" x2="1" y2="1">
+          <linearGradient id={mlBlueId} x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stopColor="#1E3A8A" />
             <stop offset="100%" stopColor="#1D4ED8" />
           </linearGradient>
-          <linearGradient id="mlGold" x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={mlGoldId} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#FDE047" />
             <stop offset="100%" stopColor="#D97706" />
           </linearGradient>
         </defs>
-        <rect width="40" height="40" rx="10" fill="url(#mlBlue)" />
+        <rect width="40" height="40" rx="10" fill={`url(#${mlBlueId})`} />
         <path
           d="M20 5.5L31.5 10.5V19.2C31.5 25.8 26.8 30.8 20 33.2C13.2 30.8 8.5 25.8 8.5 19.2V10.5L20 5.5Z"
           fill="#0F2557"
-          stroke="url(#mlGold)"
+          stroke={`url(#${mlGoldId})`}
           strokeWidth="1.8"
         />
         <path
@@ -199,7 +204,7 @@ export function GameLogo({
       aria-hidden="true"
     >
       <defs>
-        <linearGradient id="ffFlame" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id={ffFlameId} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor="#FF6B00" />
           <stop offset="100%" stopColor="#DC2626" />
         </linearGradient>
@@ -212,12 +217,12 @@ export function GameLogo({
         height="37.6"
         rx="8.8"
         fill="none"
-        stroke="url(#ffFlame)"
+        stroke={`url(#${ffFlameId})`}
         strokeWidth="1.4"
       />
       <path
         d="M21 6C24.8 10 28.5 13.6 28.5 19.4C28.5 25.2 24.4 30.2 19.4 31C14.1 30.2 11.5 26 11.5 21C11.5 17.2 13.6 14 15.8 12C16 14.6 17.2 15.8 18.3 16.5C18 12.6 19.1 9 21 6Z"
-        fill="url(#ffFlame)"
+        fill={`url(#${ffFlameId})`}
       />
       <path
         d="M20 14.5C22.4 17 24 19.3 24 22.2C24 25.2 22 27.8 19.5 28.5C17.1 27.8 15.8 25.6 15.8 23C15.8 20.8 17 19.1 18.2 18C18.4 19.4 19.1 20.1 19.8 20.5C19.5 18.4 19.7 16.4 20 14.5Z"

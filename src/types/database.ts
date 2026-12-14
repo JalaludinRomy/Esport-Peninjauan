@@ -29,6 +29,8 @@ export interface CommitteeUser {
   displayName: string;
   role: CommitteeRole;
   skReference: string;
+  avatarUrl?: string | null;
+  avatarFileId?: string | null;
   active: boolean;
   assignedBy: string;
   createdAt?: string | null;
@@ -167,7 +169,13 @@ export type DocumentMimeType =
 
 export interface StoredDocumentMeta {
   id: string;
-  category: 'sk' | 'team_doc' | 'post_image' | 'player_photo' | 'brand_logo';
+  category:
+    | 'sk'
+    | 'team_doc'
+    | 'post_image'
+    | 'player_photo'
+    | 'brand_logo'
+    | 'user_avatar';
   game: GameSlug | 'all';
   seasonId: string;
   fileName: string;
