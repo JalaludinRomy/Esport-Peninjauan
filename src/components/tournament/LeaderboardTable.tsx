@@ -55,7 +55,7 @@ export function LeaderboardTable({
                 Klasemen Tim Real-Time
               </h2>
               <p className="text-xs text-[#64748B] dark:text-[#94A3B8] truncate">
-                Total Poin = Placement + Kill ({winLabel} · Place Pts · Kill · Skor/Rank Terbaik)
+                Anti-Seri: Total Poin · {winLabel} · Place Pts · Kill · Match Terbaik &amp; Terakhir
               </p>
             </div>
           </div>
@@ -106,11 +106,6 @@ export function LeaderboardTable({
                     >
                       <td className="py-3 pl-4 pr-2 font-mono-tabular font-bold">
                         <span
-                          title={
-                            row.isTied
-                              ? 'Peringkat seri — seluruh tie-breaker poin, win, dan placement terbaik identik'
-                              : undefined
-                          }
                           className={`inline-flex items-center justify-center w-6 h-6 rounded-lg text-[11px] ${
                             row.rank === 1
                               ? rank1Badge
@@ -131,22 +126,12 @@ export function LeaderboardTable({
                             size="sm"
                           />
                           <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <p
-                                title={row.teamName}
-                                className="font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
-                              >
-                                {row.teamName}
-                              </p>
-                              {row.isTied && (
-                                <span
-                                  title="Nilai total dan seluruh tie-breaker seri dengan tim lain"
-                                  className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 text-[9px] font-extrabold shrink-0"
-                                >
-                                  SERI
-                                </span>
-                              )}
-                            </div>
+                            <p
+                              title={row.teamName}
+                              className="font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                            >
+                              {row.teamName}
+                            </p>
                             <p
                               title={row.shortTag}
                               className="text-[11px] text-[#64748B] dark:text-[#94A3B8] font-mono-tabular truncate"
@@ -228,22 +213,12 @@ export function LeaderboardTable({
                     size="sm"
                   />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <p
-                        title={player.nickname}
-                        className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
-                      >
-                        {player.nickname}
-                      </p>
-                      {player.isTied && (
-                        <span
-                          title="Total kill, rata-rata kill, dan poin tim seri"
-                          className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 text-[9px] font-extrabold shrink-0"
-                        >
-                          SERI
-                        </span>
-                      )}
-                    </div>
+                    <p
+                      title={player.nickname}
+                      className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                    >
+                      {player.nickname}
+                    </p>
                     <p
                       title={`${player.teamName} · ${player.roleInTeam} · Avg ${player.avgKills}/match`}
                       className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate"

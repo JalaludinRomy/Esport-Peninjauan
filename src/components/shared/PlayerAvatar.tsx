@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { User } from 'lucide-react';
+import { getInitials, sanitizeRealMediaUrl } from '../../lib/initials.ts';
 import { fetchCachedImageUrl } from '../../lib/storage.ts';
 
 interface PlayerAvatarProps {
@@ -22,13 +23,14 @@ export function PlayerAvatar({
   photoFileId,
   size = 'md',
 }: PlayerAvatarProps) {
-  const [resolvedUrl, setResolvedUrl] = useState<string | null>(photoUrl ?? null);
+  const realPhotoUrl = sanitizeRealMediaUrl(photoUrl);
+  const [resolvedUrl, setResolvedUrl] = useState<string | null>(realPhotoUrl);
   const [imgError, setImgError] = useState(false);
 
   useEffect(() => {
     setImgError(false);
-    if (photoUrl) {
-      setResolvedUrl(photoUrl);
+    if (realPhotoUrl) {
+      setResolvedUrl(realPhotoUrl);
       return;
     }
     if (!photoFileId) {
@@ -46,9 +48,9 @@ export function PlayerAvatar({
     return () => {
       active = false;
     };
-  }, [photoUrl, photoFileId]);
+  }, [realPhotoUrl, photoFileId]);
 
-  const initials = nickname.slice(0, 2).toUpperCase();
+  const initials = getInitials(nickname);
 
   if (resolvedUrl && !imgError) {
     return (

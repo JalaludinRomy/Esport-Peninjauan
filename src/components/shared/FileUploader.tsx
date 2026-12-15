@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import {
   CheckCircle2,
-  Cloud,
   ExternalLink,
   Eye,
   FileText,
@@ -15,7 +14,6 @@ import {
   deleteGoogleDriveFile,
   getGoogleDriveWebViewUrl,
   isGoogleDriveFileId,
-  signInWithGoogleDrive,
   useGoogleDriveAuth,
 } from '../../lib/googleDrive.ts';
 import { uploadTournamentDocument, validateDocumentFile } from '../../lib/storage.ts';
@@ -66,7 +64,6 @@ export function FileUploader({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const driveAuth = useGoogleDriveAuth();
   const [uploading, setUploading] = useState(false);
-  const [connectingDrive, setConnectingDrive] = useState(false);
   const [confirmRemoveDrive, setConfirmRemoveDrive] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [driveNotice, setDriveNotice] = useState<string | null>(null);
@@ -78,24 +75,6 @@ export function FileUploader({
       : 'Format .pdf, .jpg/.jpeg, atau .png (Maks. 10 MB via Google Drive)');
 
   const isDriveStored = isGoogleDriveFileId(currentFileId);
-
-  const handleConnectDrive = async () => {
-    setError(null);
-    setDriveNotice(null);
-    setConnectingDrive(true);
-    try {
-      const next = await signInWithGoogleDrive();
-      setDriveNotice(
-        `Google Drive terhubung (${next.userEmail ?? 'Akun Google'}). Upload berikutnya otomatis masuk ke Google Drive.`,
-      );
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Gagal menghubungkan Google Drive.',
-      );
-    } finally {
-      setConnectingDrive(false);
-    }
-  };
 
   const handleFileChange = async (file: File | undefined) => {
     if (!file) return;
@@ -158,34 +137,9 @@ export function FileUploader({
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <label className="block text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
-          {label}
-        </label>
-
-        {driveAuth.configured && (
-          driveAuth.connected ? (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 text-[10px] font-bold">
-              <Cloud className="w-3 h-3" />
-              Google Drive Aktif
-            </span>
-          ) : (
-            <button
-              type="button"
-              disabled={connectingDrive || driveAuth.loading}
-              onClick={() => void handleConnectDrive()}
-              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white dark:bg-[#1A2430] hover:bg-[#EFF6FF] dark:hover:bg-[#243242] text-[#1D4ED8] dark:text-[#60A5FA] border border-[#CBD5E1] dark:border-[#334155] text-[10px] font-bold transition-colors cursor-pointer disabled:opacity-60"
-            >
-              {connectingDrive ? (
-                <Loader2 className="w-3 h-3 animate-spin" />
-              ) : (
-                <Cloud className="w-3 h-3" />
-              )}
-              Hubungkan Google Drive
-            </button>
-          )
-        )}
-      </div>
+      <label className="block text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+        {label}
+      </label>
 
       {currentFileId && currentFileName ? (
         <div className="space-y-2">

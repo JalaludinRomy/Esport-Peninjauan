@@ -11,7 +11,6 @@ import type {
 import { apiPost } from '../../lib/api.ts';
 import {
   GAME_META,
-  PLAYER_PORTRAIT_PRESETS,
   TEAM_CREST_PRESETS,
 } from '../../lib/assets.ts';
 import { uploadTournamentDocument } from '../../lib/storage.ts';
@@ -61,28 +60,28 @@ export function TeamRegistrationModal({
       nickname: '',
       inGameId: '',
       roleInTeam: defaultRole,
-      photoUrl: PLAYER_PORTRAIT_PRESETS[0].url,
+      photoUrl: null,
       photoFileId: null,
     },
     {
       nickname: '',
       inGameId: '',
       roleInTeam: GAME_META[game].roles[1] ?? defaultRole,
-      photoUrl: PLAYER_PORTRAIT_PRESETS[1].url,
+      photoUrl: null,
       photoFileId: null,
     },
     {
       nickname: '',
       inGameId: '',
       roleInTeam: GAME_META[game].roles[2] ?? defaultRole,
-      photoUrl: PLAYER_PORTRAIT_PRESETS[2].url,
+      photoUrl: null,
       photoFileId: null,
     },
     {
       nickname: '',
       inGameId: '',
       roleInTeam: GAME_META[game].roles[3] ?? defaultRole,
-      photoUrl: PLAYER_PORTRAIT_PRESETS[3].url,
+      photoUrl: null,
       photoFileId: null,
     },
   ]);
@@ -94,14 +93,13 @@ export function TeamRegistrationModal({
 
   const addPlayerRow = () => {
     if (roster.length >= 5) return;
-    const preset = PLAYER_PORTRAIT_PRESETS[roster.length % PLAYER_PORTRAIT_PRESETS.length];
     setRoster([
       ...roster,
       {
         nickname: '',
         inGameId: '',
         roleInTeam: defaultRole,
-        photoUrl: preset.url,
+        photoUrl: null,
         photoFileId: null,
       },
     ]);
@@ -407,61 +405,52 @@ export function TeamRegistrationModal({
                     </button>
                   </div>
 
-                  {/* Player Photo Picker / Upload (.jpg/.jpeg/.png) */}
+                  {/* Player Photo Upload (.jpg/.jpeg/.png) — kosong otomatis memakai inisial */}
                   <div className="flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-[#E2E7EF] dark:border-[#243242]">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8] mr-1">
-                        Foto Player:
-                      </span>
-                      {PLAYER_PORTRAIT_PRESETS.map((preset) => (
+                    <span className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8]">
+                      {player.photoFileId
+                        ? 'Foto player terunggah'
+                        : 'Kosong = Inisial nama otomatis'}
+                    </span>
+
+                    <div className="flex items-center gap-1.5">
+                      {player.photoFileId && (
                         <button
-                          key={preset.id}
                           type="button"
                           onClick={() =>
                             updatePlayer(idx, {
-                              photoUrl: preset.url,
                               photoFileId: null,
+                              photoUrl: null,
                             })
                           }
-                          className={`rounded-lg overflow-hidden border-2 cursor-pointer ${
-                            !player.photoFileId && player.photoUrl === preset.url
-                              ? 'border-[#1D4ED8]'
-                              : 'border-transparent opacity-70 hover:opacity-100'
-                          }`}
-                          title={preset.label}
+                          className="px-2 py-1 rounded-full bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-[10px] font-semibold text-red-600 dark:text-red-400 cursor-pointer"
                         >
-                          <img
-                            src={preset.url}
-                            alt={preset.label}
-                            referrerPolicy="no-referrer"
-                            className="w-6 h-6 object-cover"
-                          />
+                          Hapus Foto
                         </button>
-                      ))}
-                    </div>
-
-                    <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-[#131C26] border border-[#CBD5E1] dark:border-[#334155] hover:border-[#1D4ED8] text-[11px] font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer">
-                      {uploadingPhotoIdx === idx ? (
-                        <Loader2 className="w-3 h-3 animate-spin text-[#1D4ED8]" />
-                      ) : (
-                        <Camera className="w-3 h-3 text-[#EA580C]" />
                       )}
-                      <span>
-                        {uploadingPhotoIdx === idx
-                          ? 'Mengunggah...'
-                          : player.photoFileId
-                            ? 'Foto Terunggah (Ganti)'
-                            : 'Upload .JPG/.PNG'}
-                      </span>
-                      <input
-                        type="file"
-                        accept=".jpg,.jpeg,.png,image/jpeg,image/png"
-                        className="hidden"
-                        onChange={(e) =>
-                          void handleUploadPlayerPhoto(idx, e.target.files?.[0])
-                        }
-                      />
-                    </label>
+                      <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-[#131C26] border border-[#CBD5E1] dark:border-[#334155] hover:border-[#1D4ED8] text-[11px] font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer">
+                        {uploadingPhotoIdx === idx ? (
+                          <Loader2 className="w-3 h-3 animate-spin text-[#1D4ED8]" />
+                        ) : (
+                          <Camera className="w-3 h-3 text-[#EA580C]" />
+                        )}
+                        <span>
+                          {uploadingPhotoIdx === idx
+                            ? 'Mengunggah...'
+                            : player.photoFileId
+                              ? 'Ganti Foto'
+                              : 'Upload .JPG/.PNG'}
+                        </span>
+                        <input
+                          type="file"
+                          accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+                          className="hidden"
+                          onChange={(e) =>
+                            void handleUploadPlayerPhoto(idx, e.target.files?.[0])
+                          }
+                        />
+                      </label>
+                    </div>
                   </div>
                 </div>
               ))}

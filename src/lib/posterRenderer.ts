@@ -7,6 +7,7 @@ import type {
   TeamStandingRow,
 } from '../types/database.ts';
 import { GAME_META } from './assets.ts';
+import { getInitials, sanitizeRealMediaUrl } from './initials.ts';
 import { rankMvpPlayers } from './scoring.ts';
 import { fetchCachedImageUrl } from './storage.ts';
 
@@ -145,7 +146,7 @@ async function resolveSafeCanvasImage(
   fileId?: string | null,
 ): Promise<HTMLImageElement | null> {
   try {
-    let url = directUrl || null;
+    let url = sanitizeRealMediaUrl(directUrl);
     if (!url && fileId) {
       url = await fetchCachedImageUrl(fileId);
     }
@@ -220,13 +221,7 @@ function drawInitialEmblem(
   ctx.font = `800 ${Math.round(size * 0.36)}px "Plus Jakarta Sans", system-ui, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const initials = label
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((p) => p[0] ?? '')
-    .join('')
-    .toUpperCase() || 'EP';
+  const initials = getInitials(label, 'EP');
   ctx.fillText(initials, x + size / 2, y + size / 2 + 1);
   ctx.restore();
 }

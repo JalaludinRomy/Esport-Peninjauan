@@ -3,7 +3,6 @@ import {
   Bell,
   CheckCheck,
   ChevronDown,
-  Cloud,
   KeyRound,
   LayoutDashboard,
   LogIn,
@@ -18,13 +17,7 @@ import type { CommitteeRole, GameSlug } from '../../types/database.ts';
 import type { AuthUserProfile } from '../../lib/api.ts';
 import { GAME_META, GAME_THEME } from '../../lib/assets.ts';
 import { parseTimestampMillis } from '../../lib/date.ts';
-import {
-  signInWithGoogleDrive,
-  signOutGoogleDrive,
-  useGoogleDriveAuth,
-} from '../../lib/googleDrive.ts';
 import { useTheme } from '../../lib/theme.tsx';
-import { useToast } from '../../lib/toast.tsx';
 import type { NotificationItem } from '../../lib/tournamentHooks.ts';
 import { GameLogo, WebBrandLogo } from '../shared/GameLogo.tsx';
 import { UserAvatar } from '../shared/UserAvatar.tsx';
@@ -112,8 +105,6 @@ export function NavbarPill({
   onLogout,
 }: NavbarPillProps) {
   const { isDark, toggleTheme } = useTheme();
-  const toast = useToast();
-  const driveAuth = useGoogleDriveAuth();
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [lastSeenMs, setLastSeenMs] = useState<number>(() => readLastSeenMs());
@@ -433,57 +424,6 @@ export function NavbarPill({
                   Email: <span className="text-[#12161F] dark:text-[#F1F5F9] font-medium">{user.email}</span>
                 </div>
 
-                {/* Google Drive OAuth status inside profile menu */}
-                {driveAuth.configured && (
-                  <div className="px-4 py-2.5 border-b border-[#F1F5F9] dark:border-[#243242] flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Cloud className={`w-4 h-4 shrink-0 ${driveAuth.connected ? 'text-emerald-600 dark:text-emerald-400' : 'text-[#64748B]'}`} />
-                      <div className="min-w-0">
-                        <p className="text-[11px] font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
-                          {driveAuth.connected ? 'Google Drive Aktif' : 'Google Drive'}
-                        </p>
-                        <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8] truncate">
-                          {driveAuth.connected
-                            ? driveAuth.userEmail ?? 'Terhubung'
-                            : 'Belum terhubung'}
-                        </p>
-                      </div>
-                    </div>
-                    {driveAuth.connected ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void signOutGoogleDrive().then(() => {
-                            toast.info('Google Drive diputuskan');
-                          });
-                        }}
-                        className="px-2.5 py-1 rounded-full bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-300 text-[10px] font-bold cursor-pointer"
-                      >
-                        Putuskan
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void signInWithGoogleDrive()
-                            .then(() => {
-                              toast.success('Google Drive terhubung');
-                            })
-                            .catch((err) => {
-                              toast.error(
-                                'Gagal menghubungkan Google Drive',
-                                err instanceof Error ? err.message : undefined,
-                              );
-                            });
-                        }}
-                        className="px-2.5 py-1 rounded-full bg-[#EFF6FF] dark:bg-[#1D4ED8]/20 text-[#1D4ED8] dark:text-[#60A5FA] text-[10px] font-bold cursor-pointer"
-                      >
-                        Hubungkan
-                      </button>
-                    )}
-                  </div>
-                )}
-
                 <div className="p-2 space-y-1">
                   <button
                     type="button"
@@ -497,24 +437,26 @@ export function NavbarPill({
                     <span>Foto Profil, Reset Email & Password</span>
                   </button>
 
-                  {user.role === 'super_admin' && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onSelectDashboardSection('settings');
-                        onNavigate('dashboard');
-                        setProfileOpen(false);
-                      }}
-                      className={`w-full px-3 py-2 rounded-xl text-left text-xs font-semibold flex items-center gap-2.5 cursor-pointer ${
-                        currentView === 'dashboard' && dashboardSection === 'settings'
-                          ? 'bg-[#EFF6FF] dark:bg-[#1D4ED8]/25 text-[#1D4ED8] dark:text-[#93C5FD]'
-                          : 'hover:bg-[#EFF6FF] dark:hover:bg-[#1A2430] text-[#12161F] dark:text-[#F1F5F9]'
-                      }`}
-                    >
-                      <Settings className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA]" />
-                      <span>Pengaturan Web, Logo & Database</span>
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectDashboardSection('settings');
+                      onNavigate('dashboard');
+                      setProfileOpen(false);
+                    }}
+                    className={`w-full px-3 py-2 rounded-xl text-left text-xs font-semibold flex items-center gap-2.5 cursor-pointer ${
+                      currentView === 'dashboard' && dashboardSection === 'settings'
+                        ? 'bg-[#EFF6FF] dark:bg-[#1D4ED8]/25 text-[#1D4ED8] dark:text-[#93C5FD]'
+                        : 'hover:bg-[#EFF6FF] dark:hover:bg-[#1A2430] text-[#12161F] dark:text-[#F1F5F9]'
+                    }`}
+                  >
+                    <Settings className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA]" />
+                    <span>
+                      {user.role === 'super_admin'
+                        ? 'Pengaturan Web, Logo, Drive & DB'
+                        : 'Pengaturan Google Drive'}
+                    </span>
+                  </button>
 
                   <button
                     type="button"

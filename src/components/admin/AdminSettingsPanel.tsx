@@ -16,12 +16,12 @@ import {
   RotateCcw,
   Save,
   ShieldAlert,
-  Sparkles,
   Upload,
 } from 'lucide-react';
 import type { DocumentMimeType, GameSlug, SiteSettings } from '../../types/database.ts';
 import { apiGet, apiPatch, apiPost } from '../../lib/api.ts';
-import { FALCON_PRESET_LOGO_URL, GAME_META } from '../../lib/assets.ts';
+import { GAME_META } from '../../lib/assets.ts';
+import { sanitizeRealMediaUrl } from '../../lib/initials.ts';
 import {
   signInWithGoogleDrive,
   signOutGoogleDrive,
@@ -84,6 +84,11 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
   const [webLogoFileName, setWebLogoFileName] = useState<string | null>(null);
   const [webLogoMime, setWebLogoMime] = useState<DocumentMimeType | null>(null);
 
+  const [faviconUrl, setFaviconUrl] = useState('');
+  const [faviconFileId, setFaviconFileId] = useState<string | null>(null);
+  const [faviconFileName, setFaviconFileName] = useState<string | null>(null);
+  const [faviconMime, setFaviconMime] = useState<DocumentMimeType | null>(null);
+
   const [pubgmLogoUrl, setPubgmLogoUrl] = useState('');
   const [pubgmLogoFileId, setPubgmLogoFileId] = useState<string | null>(null);
   const [pubgmLogoFileName, setPubgmLogoFileName] = useState<string | null>(null);
@@ -133,13 +138,15 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
   useEffect(() => {
     if (!settings) return;
     setSiteName(settings.siteName || 'Esport Peninjauan');
-    setWebLogoUrl(settings.webLogoUrl ?? '');
+    setWebLogoUrl(sanitizeRealMediaUrl(settings.webLogoUrl) ?? '');
     setWebLogoFileId(settings.webLogoFileId ?? null);
-    setPubgmLogoUrl(settings.pubgmLogoUrl ?? '');
+    setFaviconUrl(sanitizeRealMediaUrl(settings.faviconUrl) ?? '');
+    setFaviconFileId(settings.faviconFileId ?? null);
+    setPubgmLogoUrl(sanitizeRealMediaUrl(settings.pubgmLogoUrl) ?? '');
     setPubgmLogoFileId(settings.pubgmLogoFileId ?? null);
-    setMlLogoUrl(settings.mlLogoUrl ?? '');
+    setMlLogoUrl(sanitizeRealMediaUrl(settings.mlLogoUrl) ?? '');
     setMlLogoFileId(settings.mlLogoFileId ?? null);
-    setFfLogoUrl(settings.ffLogoUrl ?? '');
+    setFfLogoUrl(sanitizeRealMediaUrl(settings.ffLogoUrl) ?? '');
     setFfLogoFileId(settings.ffLogoFileId ?? null);
   }, [settings]);
 
@@ -149,10 +156,12 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
     setSettingsMsg(null);
     setSettingsErr(null);
     try {
-      await apiPatch<SiteSettings>('/api/admin/settings', {
+      const saved = await apiPatch<SiteSettings>('/api/admin/settings', {
         siteName: siteName.trim() || 'Esport Peninjauan',
         webLogoUrl: webLogoFileId ? null : webLogoUrl.trim() || null,
         webLogoFileId,
+        faviconUrl: faviconFileId ? null : faviconUrl.trim() || null,
+        faviconFileId,
         pubgmLogoUrl: pubgmLogoFileId ? null : pubgmLogoUrl.trim() || null,
         pubgmLogoFileId,
         mlLogoUrl: mlLogoFileId ? null : mlLogoUrl.trim() || null,
@@ -160,8 +169,9 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
         ffLogoUrl: ffLogoFileId ? null : ffLogoUrl.trim() || null,
         ffLogoFileId,
       });
-      await queryClient.invalidateQueries({ queryKey: ['site_settings'] });
-      const msg = 'Pengaturan Web & Logo Game berhasil disimpan dan aktif di seluruh halaman.';
+      queryClient.setQueryData(['site_settings'], saved);
+      void queryClient.invalidateQueries({ queryKey: ['site_settings'] });
+      const msg = 'Pengaturan Web, Logo Falcon/Favicon & Logo Game berhasil disimpan.';
       setSettingsMsg(msg);
       toast.success('Pengaturan tersimpan', msg);
     } catch (err) {
@@ -563,7 +573,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
           </div>
         )}
 
-        {/* Web Name + Logo Web / Falcon */}
+        {/* Web Name + Logo Web + Logo Favicon / Falcon */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div className="p-5 rounded-2xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] space-y-4">
             <div className="flex items-center justify-between gap-3">
@@ -575,43 +585,30 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
                 />
                 <div>
                   <p className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9]">
-                    Logo Web / Falcon Utama
+                    Logo Web Utama
                   </p>
                   <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-                    Tampil di navbar atas dan halaman login
+                    Tampil di navbar atas, login &amp; poster
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5">
+              {(webLogoFileId || webLogoUrl.trim()) && (
                 <button
                   type="button"
                   onClick={() => {
+                    setWebLogoUrl('');
                     setWebLogoFileId(null);
                     setWebLogoFileName(null);
-                    setWebLogoUrl(FALCON_PRESET_LOGO_URL);
+                    setWebLogoMime(null);
                   }}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#181A1F] text-[#F2A900] text-[11px] font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+                  title="Reset logo web"
                 >
-                  <Sparkles className="w-3 h-3" />
-                  Logo Falcon
+                  <RotateCcw className="w-3 h-3" />
+                  Reset
                 </button>
-                {(webLogoFileId || webLogoUrl.trim()) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setWebLogoUrl('');
-                      setWebLogoFileId(null);
-                      setWebLogoFileName(null);
-                      setWebLogoMime(null);
-                    }}
-                    className="p-1.5 rounded-full bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-[#64748B] dark:text-[#94A3B8] hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
-                    title="Reset logo web"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
+              )}
             </div>
 
             <div className="space-y-1">
@@ -629,7 +626,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
             </div>
 
             <FileUploader
-              label="Unggah Logo Web / Falcon (.jpg / .jpeg / .png)"
+              label="Unggah Logo Web Utama (.jpg / .jpeg / .png)"
               category="brand_logo"
               game="all"
               seasonId={seasonId}
@@ -661,7 +658,88 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
                   setWebLogoFileName(null);
                 }
               }}
-              placeholder="Atau tempel URL gambar logo Falcon / Web..."
+              placeholder="Atau tempel URL gambar Logo Web..."
+              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#2563EB]"
+            />
+          </div>
+
+          {/* Logo Falcon / Favicon Tab Browser */}
+          <div className="p-5 rounded-2xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <WebBrandLogo
+                  size="xl"
+                  overrideUrl={
+                    faviconFileId
+                      ? null
+                      : faviconUrl.trim() || (webLogoFileId ? null : webLogoUrl.trim() || null)
+                  }
+                  overrideFileId={faviconFileId ?? webLogoFileId}
+                />
+                <div>
+                  <p className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9]">
+                    Logo Falcon / Favicon Tab Browser
+                  </p>
+                  <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+                    {faviconFileId || faviconUrl.trim()
+                      ? 'Menggunakan Logo Falcon/Favicon Kustom'
+                      : 'Kosong = Mengikuti Logo Web / Inisial'}
+                  </p>
+                </div>
+              </div>
+
+              {(faviconFileId || faviconUrl.trim()) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFaviconUrl('');
+                    setFaviconFileId(null);
+                    setFaviconFileName(null);
+                    setFaviconMime(null);
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+                  title="Reset logo favicon / falcon"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Reset
+                </button>
+              )}
+            </div>
+
+            <FileUploader
+              label="Unggah Logo Falcon / Favicon (.png / .jpg / .jpeg)"
+              category="brand_logo"
+              game="all"
+              seasonId={seasonId}
+              imageOnly
+              allowPng
+              currentFileId={faviconFileId}
+              currentFileName={faviconFileName ?? (faviconFileId ? 'favicon-falcon.png' : null)}
+              currentMimeType={faviconMime ?? 'image/png'}
+              onUploaded={(meta) => {
+                setFaviconFileId(meta.fileId);
+                setFaviconFileName(meta.fileName);
+                setFaviconMime(meta.mimeType);
+                setFaviconUrl('');
+              }}
+              onClear={() => {
+                setFaviconFileId(null);
+                setFaviconFileName(null);
+                setFaviconMime(null);
+              }}
+            />
+
+            <input
+              type="url"
+              value={faviconUrl}
+              onChange={(e) => {
+                setFaviconUrl(e.target.value);
+                if (e.target.value.trim()) {
+                  setFaviconFileId(null);
+                  setFaviconFileName(null);
+                }
+              }}
+              placeholder="Atau tempel URL gambar Logo Falcon / Favicon..."
               className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#2563EB]"
             />
           </div>

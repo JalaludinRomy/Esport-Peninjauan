@@ -865,6 +865,8 @@ export function createApiApp(): express.Express {
           siteName,
           webLogoUrl: req.body?.webLogoFileId ? null : safeMediaUrl(req.body?.webLogoUrl),
           webLogoFileId: cleanId(req.body?.webLogoFileId) || null,
+          faviconUrl: req.body?.faviconFileId ? null : safeMediaUrl(req.body?.faviconUrl),
+          faviconFileId: cleanId(req.body?.faviconFileId) || null,
           pubgmLogoUrl: req.body?.pubgmLogoFileId ? null : safeMediaUrl(req.body?.pubgmLogoUrl),
           pubgmLogoFileId: cleanId(req.body?.pubgmLogoFileId) || null,
           mlLogoUrl: req.body?.mlLogoFileId ? null : safeMediaUrl(req.body?.mlLogoUrl),
@@ -1600,10 +1602,11 @@ export function createApiApp(): express.Express {
         return;
       }
 
-      const [team, teamPlayers, existingDuplicate] = await Promise.all([
+      const [team, teamPlayers, existingDuplicate, existingPlacement] = await Promise.all([
         dbStore.getTeam(teamId),
         dbStore.listTeamPlayers(teamId),
         dbStore.findDuplicateMatchResult(seasonId, game, matchNumber, teamId),
+        dbStore.findDuplicateMatchPlacement(seasonId, game, matchNumber, placement),
       ]);
 
       if (!team || team.game !== game || team.seasonId !== seasonId) {
@@ -1613,6 +1616,12 @@ export function createApiApp(): express.Express {
       if (existingDuplicate) {
         res.status(409).json({
           error: `Skor ${team.name} untuk ${GAME_META[game].unitLabel} #${matchNumber} sudah tercatat. Hapus entri lama di Riwayat Input jika ingin mengubah nilai.`,
+        });
+        return;
+      }
+      if (existingPlacement) {
+        res.status(409).json({
+          error: `Rank / Placement #${placement} pada ${GAME_META[game].unitLabel} #${matchNumber} sudah diisi oleh tim ${existingPlacement.teamName}. Pilih peringkat lain agar tidak bentrok.`,
         });
         return;
       }

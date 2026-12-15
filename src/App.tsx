@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { GameSlug } from './types/database.ts';
 import { clearAuthSession } from './lib/api.ts';
+import { sanitizeRealMediaUrl } from './lib/initials.ts';
+import { fetchCachedImageUrl } from './lib/storage.ts';
 import { ThemeProvider } from './lib/theme.tsx';
 import { ToastProvider, useToast } from './lib/toast.tsx';
 import {
@@ -32,6 +34,23 @@ const queryClient = new QueryClient({
   },
 });
 
+function setFaviconHref(href: string | null) {
+  const rels = ['icon', 'shortcut icon', 'apple-touch-icon'];
+  for (const rel of rels) {
+    let link = document.querySelector<HTMLLinkElement>(`link[rel="${rel}"]`);
+    if (!href) {
+      if (link) link.remove();
+      continue;
+    }
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = rel;
+      document.head.appendChild(link);
+    }
+    link.href = href;
+  }
+}
+
 function EsportPeninjauanShell() {
   const [currentView, setCurrentView] = useState<AppView>('public');
   const [activeGame, setActiveGame] = useState<GameSlug>('pubgm');
@@ -54,6 +73,39 @@ function EsportPeninjauanShell() {
   };
 
   const siteName = siteSettings?.siteName ?? 'Esport Peninjauan';
+
+  useEffect(() => {
+    document.title = `${siteName} — Klasemen & Manajemen Turnamen Real-Time`;
+    const directUrl =
+      sanitizeRealMediaUrl(siteSettings?.faviconUrl) ??
+      sanitizeRealMediaUrl(siteSettings?.webLogoUrl);
+    const fileId = siteSettings?.faviconFileId ?? siteSettings?.webLogoFileId;
+    if (directUrl) {
+      setFaviconHref(directUrl);
+      return;
+    }
+    if (!fileId) {
+      setFaviconHref(null);
+      return;
+    }
+    let active = true;
+    fetchCachedImageUrl(fileId)
+      .then((resolved) => {
+        if (active) setFaviconHref(resolved);
+      })
+      .catch(() => {
+        if (active) setFaviconHref(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [
+    siteName,
+    siteSettings?.faviconUrl,
+    siteSettings?.faviconFileId,
+    siteSettings?.webLogoUrl,
+    siteSettings?.webLogoFileId,
+  ]);
 
   return (
     <div className="min-h-screen bg-[#F3F5F8] dark:bg-[#0B1117] text-[#12161F] dark:text-[#F1F5F9] flex flex-col transition-colors">

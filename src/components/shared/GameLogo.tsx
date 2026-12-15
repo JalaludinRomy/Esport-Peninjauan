@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import type { GameSlug } from '../../types/database.ts';
+import { getInitials, sanitizeRealMediaUrl } from '../../lib/initials.ts';
 import { fetchCachedImageUrl } from '../../lib/storage.ts';
 import { useSiteSettingsRealtime } from '../../lib/tournamentHooks.ts';
 
@@ -20,11 +21,12 @@ const SIZE_MAP = {
 };
 
 function useResolvedMedia(url?: string | null, fileId?: string | null) {
-  const [resolved, setResolved] = useState<string | null>(url ?? null);
+  const realUrl = sanitizeRealMediaUrl(url);
+  const [resolved, setResolved] = useState<string | null>(realUrl);
 
   useEffect(() => {
-    if (url) {
-      setResolved(url);
+    if (realUrl) {
+      setResolved(realUrl);
       return;
     }
     if (!fileId) {
@@ -42,7 +44,7 @@ function useResolvedMedia(url?: string | null, fileId?: string | null) {
     return () => {
       active = false;
     };
-  }, [url, fileId]);
+  }, [realUrl, fileId]);
 
   return resolved;
 }
@@ -268,11 +270,13 @@ export function WebBrandLogo({
     );
   }
 
+  const initials = getInitials(settings?.siteName ?? 'Esport Peninjauan', 'EP');
+
   return (
     <span
       className={`${dim} rounded-2xl bg-gradient-to-br from-[#1E3A8A] via-[#12161F] to-[#EA580C] text-white flex items-center justify-center font-display font-extrabold text-sm border border-[#F2A900]/50 shrink-0 ${className}`}
     >
-      EP
+      {initials}
     </span>
   );
 }

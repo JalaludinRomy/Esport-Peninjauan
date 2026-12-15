@@ -62,8 +62,24 @@ export function calculateMatchTotalPoints(
 
 interface InternalStandingAccumulator extends TeamStandingRow {
   lastMatchNumber: number;
+  teamCreatedAt: string;
 }
 
+/**
+ * Aggregates Battle Royale standings with strict multi-tier tie-breakers
+ * so every team gets an unambiguous, non-colliding rank (no SERI ties):
+ * 1. Total Points (DESC)
+ * 2. WWCD / Booyah Count (DESC)
+ * 3. Total Placement Points (DESC)
+ * 4. Total Kill Points (DESC)
+ * 5. Best Single-Match Points (DESC)
+ * 6. Best Single-Match Placement (ASC)
+ * 7. Last Match Placement (ASC)
+ * 8. Last Match Kills (DESC)
+ * 9. Last Match Points (DESC)
+ * 10. Average Points / Match (DESC)
+ * 11. Registration Order (ASC) -> Team Name -> Team ID
+ */
 export function aggregateStandings(
   teams: Team[],
   results: MatchResult[],
@@ -86,7 +102,10 @@ export function aggregateStandings(
       bestMatchPoints: 0,
       bestPlacement: 999,
       lastMatchPlacement: 999,
+      lastMatchKills: 0,
+      lastMatchPoints: 0,
       lastMatchNumber: -1,
+      teamCreatedAt: team.createdAt ?? '',
       isTied: false,
     });
   }
@@ -107,7 +126,10 @@ export function aggregateStandings(
       bestMatchPoints: 0,
       bestPlacement: 999,
       lastMatchPlacement: 999,
+      lastMatchKills: 0,
+      lastMatchPoints: 0,
       lastMatchNumber: -1,
+      teamCreatedAt: r.createdAt ?? '',
       isTied: false,
     };
 
@@ -118,7 +140,7 @@ export function aggregateStandings(
     existing.totalPoints += r.totalPoints;
     existing.avgPoints =
       existing.matchesPlayed > 0
-        ? Number((existing.totalPoints / existing.matchesPlayed).toFixed(1))
+        ? Number((existing.totalPoints / existing.matchesPlayed).toFixed(2))
         : 0;
 
     if (r.totalPoints > (existing.bestMatchPoints ?? 0)) {
@@ -130,6 +152,8 @@ export function aggregateStandings(
     if (r.matchNumber >= existing.lastMatchNumber) {
       existing.lastMatchNumber = r.matchNumber;
       existing.lastMatchPlacement = r.placement;
+      existing.lastMatchKills = r.teamKills;
+      existing.lastMatchPoints = r.totalPoints;
     }
 
     map.set(r.teamId, existing);
@@ -149,56 +173,56 @@ export function aggregateStandings(
     if ((a.lastMatchPlacement ?? 999) !== (b.lastMatchPlacement ?? 999)) {
       return (a.lastMatchPlacement ?? 999) - (b.lastMatchPlacement ?? 999);
     }
-    return a.teamName.localeCompare(b.teamName);
+    if ((b.lastMatchKills ?? 0) !== (a.lastMatchKills ?? 0)) {
+      return (b.lastMatchKills ?? 0) - (a.lastMatchKills ?? 0);
+    }
+    if ((b.lastMatchPoints ?? 0) !== (a.lastMatchPoints ?? 0)) {
+      return (b.lastMatchPoints ?? 0) - (a.lastMatchPoints ?? 0);
+    }
+    if (b.avgPoints !== a.avgPoints) return b.avgPoints - a.avgPoints;
+    if (a.teamCreatedAt && b.teamCreatedAt && a.teamCreatedAt !== b.teamCreatedAt) {
+      return a.teamCreatedAt.localeCompare(b.teamCreatedAt);
+    }
+    const nameDiff = a.teamName.localeCompare(b.teamName);
+    if (nameDiff !== 0) return nameDiff;
+    return a.teamId.localeCompare(b.teamId);
   });
 
-  const isSameStandingTier = (
-    a: InternalStandingAccumulator,
-    b: InternalStandingAccumulator,
-  ): boolean => {
-    if (a.matchesPlayed === 0 || b.matchesPlayed === 0) return false;
-    return (
-      a.totalPoints === b.totalPoints &&
-      a.winsCount === b.winsCount &&
-      a.placementPoints === b.placementPoints &&
-      a.killPoints === b.killPoints &&
-      (a.bestMatchPoints ?? 0) === (b.bestMatchPoints ?? 0) &&
-      (a.bestPlacement ?? 999) === (b.bestPlacement ?? 999) &&
-      (a.lastMatchPlacement ?? 999) === (b.lastMatchPlacement ?? 999)
-    );
-  };
-
-  const ranked: TeamStandingRow[] = [];
-  for (let i = 0; i < sorted.length; i += 1) {
-    const { lastMatchNumber: _ignored, ...row } = sorted[i];
-    if (i > 0 && isSameStandingTier(sorted[i - 1], sorted[i])) {
-      ranked[i - 1].isTied = true;
-      ranked.push({
-        ...row,
-        rank: ranked[i - 1].rank,
-        isTied: true,
-      });
-    } else {
-      ranked.push({
-        ...row,
-        rank: i + 1,
-        isTied: false,
-      });
-    }
-  }
-
-  return ranked;
+  return sorted.map((item, idx) => {
+    const { lastMatchNumber: _ln, teamCreatedAt: _tc, ...row } = item;
+    return {
+      ...row,
+      rank: idx + 1,
+      isTied: false,
+    };
+  });
 }
 
+/**
+ * Ranks individual MVP players without rank collisions (zero-tie):
+ * 1. Total Kills (DESC)
+ * 2. Average Kills / Match (DESC)
+ * 3. Team Total Points (DESC)
+ * 4. Team WWCD / Booyah Wins (DESC)
+ * 5. Team Placement Points (DESC)
+ * 6. Team Standings Rank (ASC)
+ * 7. Matches Played (DESC)
+ * 8. Nickname -> Player ID
+ */
 export function rankMvpPlayers(
   players: Player[],
   standings: TeamStandingRow[] = [],
 ): RankedPlayer[] {
-  const teamStandingMap = new Map<string, { points: number; wins: number }>();
+  const teamStandingMap = new Map<
+    string,
+    { points: number; wins: number; placementPoints: number; rank: number }
+  >();
   for (const row of standings) {
     teamStandingMap.set(row.teamId, {
       points: row.totalPoints,
       wins: row.winsCount,
+      placementPoints: row.placementPoints,
+      rank: row.rank > 0 ? row.rank : 999,
     });
   }
 
@@ -215,6 +239,8 @@ export function rankMvpPlayers(
       avgKills,
       teamPoints: teamStat?.points ?? 0,
       teamWins: teamStat?.wins ?? 0,
+      teamPlacementPoints: teamStat?.placementPoints ?? 0,
+      teamRank: teamStat?.rank ?? 999,
     };
   });
 
@@ -223,30 +249,21 @@ export function rankMvpPlayers(
     if (b.avgKills !== a.avgKills) return b.avgKills - a.avgKills;
     if (b.teamPoints !== a.teamPoints) return b.teamPoints - a.teamPoints;
     if (b.teamWins !== a.teamWins) return b.teamWins - a.teamWins;
+    if ((b.teamPlacementPoints ?? 0) !== (a.teamPlacementPoints ?? 0)) {
+      return (b.teamPlacementPoints ?? 0) - (a.teamPlacementPoints ?? 0);
+    }
+    if ((a.teamRank ?? 999) !== (b.teamRank ?? 999)) {
+      return (a.teamRank ?? 999) - (b.teamRank ?? 999);
+    }
     if (b.matchesPlayed !== a.matchesPlayed) return b.matchesPlayed - a.matchesPlayed;
-    return a.nickname.localeCompare(b.nickname);
+    const nickDiff = a.nickname.localeCompare(b.nickname);
+    if (nickDiff !== 0) return nickDiff;
+    return a.id.localeCompare(b.id);
   });
 
-  const isSameMvpTier = (a: RankedPlayer, b: RankedPlayer): boolean => {
-    if (a.totalKills <= 0 || b.totalKills <= 0) return false;
-    return (
-      a.totalKills === b.totalKills &&
-      a.avgKills === b.avgKills &&
-      a.teamPoints === b.teamPoints &&
-      a.teamWins === b.teamWins
-    );
-  };
-
-  for (let i = 0; i < enriched.length; i += 1) {
-    if (i > 0 && isSameMvpTier(enriched[i - 1], enriched[i])) {
-      enriched[i - 1].isTied = true;
-      enriched[i].isTied = true;
-      enriched[i].mvpRank = enriched[i - 1].mvpRank;
-    } else {
-      enriched[i].mvpRank = i + 1;
-      enriched[i].isTied = false;
-    }
-  }
-
-  return enriched;
+  return enriched.map((item, idx) => ({
+    ...item,
+    mvpRank: idx + 1,
+    isTied: false,
+  }));
 }

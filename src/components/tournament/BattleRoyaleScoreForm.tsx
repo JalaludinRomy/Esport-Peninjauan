@@ -44,16 +44,34 @@ export function BattleRoyaleScoreForm({
   const activeTeamId = selectedTeamId || teams[0]?.id || '';
   const selectedTeam = teams.find((t) => t.id === activeTeamId);
 
-  const submittedTeamIdsForMatch = useMemo(() => {
+  const {
+    submittedTeamIdsForMatch,
+    takenPlacementsForMatch,
+  } = useMemo(() => {
     const cleanMatch = Math.max(1, Math.floor(matchNumber));
-    const set = new Set<string>();
+    const teamSet = new Set<string>();
+    const placementMap = new Map<number, string>();
     for (const r of results) {
       if (r.matchNumber === cleanMatch) {
-        set.add(r.teamId);
+        teamSet.add(r.teamId);
+        placementMap.set(r.placement, r.teamName);
       }
     }
-    return set;
+    return {
+      submittedTeamIdsForMatch: teamSet,
+      takenPlacementsForMatch: placementMap,
+    };
   }, [results, matchNumber]);
+
+  const cleanPlacement = Math.max(1, Math.floor(placement || 1));
+  const collisionTeamForPlacement = takenPlacementsForMatch.get(cleanPlacement);
+
+  const nextAvailablePlacement = useMemo(() => {
+    for (let rank = 1; rank <= 30; rank += 1) {
+      if (!takenPlacementsForMatch.has(rank)) return rank;
+    }
+    return 1;
+  }, [takenPlacementsForMatch]);
 
   const isDuplicateForTeam = Boolean(
     selectedTeam && submittedTeamIdsForMatch.has(selectedTeam.id),
@@ -89,6 +107,12 @@ export function BattleRoyaleScoreForm({
       const dupMsg = `Skor ${selectedTeam.name} pada ${meta.unitLabel} #${cleanMatch} sudah tercatat. Hapus entri lama di Riwayat Input jika ingin mengganti nilai.`;
       setFeedback({ type: 'err', text: dupMsg });
       toast.error('Skor ganda dicegah', dupMsg);
+      return;
+    }
+    if (collisionTeamForPlacement) {
+      const colMsg = `Rank #${cleanPlacement} pada ${meta.unitLabel} #${cleanMatch} sudah diisi oleh ${collisionTeamForPlacement}. Pilih rank lain agar tidak bentrok.`;
+      setFeedback({ type: 'err', text: colMsg });
+      toast.error('Rank bentrok dicegah', colMsg);
       return;
     }
 
@@ -156,6 +180,20 @@ export function BattleRoyaleScoreForm({
       void queryClient.invalidateQueries({ queryKey: ['activity_feed'] });
 
       setKillInputs({});
+      const nextRankAfterSave = (() => {
+        for (let rank = 1; rank <= 30; rank += 1) {
+          if (rank !== cleanPlacement && !takenPlacementsForMatch.has(rank)) {
+            return rank;
+          }
+        }
+        return 1;
+      })();
+      setPlacement(nextRankAfterSave);
+      const nextTeam = teams.find(
+        (t) => t.id !== selectedTeam.id && !submittedTeamIdsForMatch.has(t.id),
+      );
+      if (nextTeam) setSelectedTeamId(nextTeam.id);
+
       const okMsg = `Skor ${selectedTeam.name} (${previewScore.totalPoints} Pts) tersimpan & live di Homepage!`;
       setFeedback({ type: 'ok', text: okMsg });
       toast.success('Skor tersimpan!', okMsg);
@@ -221,7 +259,21 @@ export function BattleRoyaleScoreForm({
               min={1}
               max={50}
               value={matchNumber}
-              onChange={(e) => setMatchNumber(Number(e.target.value))}
+              onChange={(e) => {
+                const nextMatch = Math.max(1, Number(e.target.value) || 1);
+                setMatchNumber(nextMatch);
+                const usedRanks = new Set(
+                  results
+                    .filter((r) => r.matchNumber === nextMatch)
+                    .map((r) => r.placement),
+                );
+                for (let rank = 1; rank <= 30; rank += 1) {
+                  if (!usedRanks.has(rank)) {
+                    setPlacement(rank);
+                    break;
+                  }
+                }
+              }}
               className="w-full px-3.5 py-2.5 rounded-xl bg-[#F1F4F8] dark:bg-[#1A2430] text-sm text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular outline-none border border-transparent focus:border-[#2563EB]"
             />
           </div>
@@ -300,6 +352,38 @@ export function BattleRoyaleScoreForm({
               . Ubah nomor match atau hapus entri lama di tabel sebelah kanan untuk mengganti nilai.
             </span>
           </div>
+        )}
+
+        {collisionTeamForPlacement && (
+          <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-xs font-medium text-amber-800 dark:text-amber-300 flex items-start justify-between gap-2">
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                Rank <strong>#{cleanPlacement}</strong> pada{' '}
+                <strong>
+                  {meta.unitLabel} #{Math.max(1, Math.floor(matchNumber))}
+                </strong>{' '}
+                sudah diisi oleh <strong>{collisionTeamForPlacement}</strong>.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPlacement(nextAvailablePlacement)}
+              className="px-2.5 py-1 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-bold shrink-0 cursor-pointer"
+            >
+              Pakai #{nextAvailablePlacement}
+            </button>
+          </div>
+        )}
+
+        {takenPlacementsForMatch.size > 0 && (
+          <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] font-mono-tabular">
+            Rank terisi ({meta.unitLabel} #{Math.max(1, Math.floor(matchNumber))}):{' '}
+            {Array.from(takenPlacementsForMatch.entries())
+              .sort((a, b) => a[0] - b[0])
+              .map(([r]) => `#${r}`)
+              .join(', ')}
+          </p>
         )}
 
         {/* Per-player kill inputs with locked scroll container */}
@@ -386,14 +470,21 @@ export function BattleRoyaleScoreForm({
 
         <button
           type="submit"
-          disabled={saving || teams.length === 0 || isDuplicateForTeam}
+          disabled={
+            saving ||
+            teams.length === 0 ||
+            isDuplicateForTeam ||
+            Boolean(collisionTeamForPlacement)
+          }
           className={`w-full py-3 rounded-full text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer ${submitBtnClass}`}
         >
           {saving
             ? 'Menyimpan Skor...'
             : isDuplicateForTeam
               ? `Skor ${meta.unitLabel} #${Math.max(1, Math.floor(matchNumber))} Sudah Terinput`
-              : `Publikasikan Skor ${meta.unitLabel}`}
+              : collisionTeamForPlacement
+                ? `Rank #${cleanPlacement} Sudah Terisi — Pilih Rank Lain`
+                : `Publikasikan Skor ${meta.unitLabel}`}
         </button>
       </form>
 

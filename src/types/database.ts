@@ -192,6 +192,8 @@ export interface SiteSettings {
   siteName: string;
   webLogoUrl?: string | null;
   webLogoFileId?: string | null;
+  faviconUrl?: string | null;
+  faviconFileId?: string | null;
   pubgmLogoUrl?: string | null;
   pubgmLogoFileId?: string | null;
   mlLogoUrl?: string | null;
@@ -217,6 +219,8 @@ export interface TeamStandingRow {
   bestMatchPoints?: number;
   bestPlacement?: number;
   lastMatchPlacement?: number;
+  lastMatchKills?: number;
+  lastMatchPoints?: number;
   isTied?: boolean;
 }
 
@@ -226,6 +230,8 @@ export interface RankedPlayer extends Player {
   avgKills: number;
   teamPoints: number;
   teamWins: number;
+  teamPlacementPoints?: number;
+  teamRank?: number;
 }
 
 export interface DriveFileMetadata {

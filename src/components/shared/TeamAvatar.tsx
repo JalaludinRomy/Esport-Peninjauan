@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Shield } from 'lucide-react';
+import { getInitials, sanitizeRealMediaUrl } from '../../lib/initials.ts';
 
 interface TeamAvatarProps {
   name: string;
@@ -21,14 +22,14 @@ export function TeamAvatar({
   size = 'md',
 }: TeamAvatarProps) {
   const [imgError, setImgError] = useState(false);
-  const label = (shortTag || name.slice(0, 2)).slice(0, 4).toUpperCase();
-  const isImage =
-    crestUrl && !crestUrl.startsWith('svg:') && !imgError;
+  const label = (shortTag?.trim() || getInitials(name)).slice(0, 4).toUpperCase();
+  const realUrl = sanitizeRealMediaUrl(crestUrl);
+  const isImage = Boolean(realUrl && !imgError);
 
-  if (isImage) {
+  if (isImage && realUrl) {
     return (
       <img
-        src={crestUrl}
+        src={realUrl}
         alt={`Logo tim ${name}`}
         referrerPolicy="no-referrer"
         onError={() => setImgError(true)}
@@ -37,15 +38,18 @@ export function TeamAvatar({
     );
   }
 
-  const isSlate = crestUrl === 'svg:slate';
+  const badgeTone =
+    crestUrl === 'svg:slate'
+      ? 'bg-[#12161F] text-[#F2A900] border border-[#F2A900]/40'
+      : crestUrl === 'svg:gold'
+        ? 'bg-[#FEF3C7] dark:bg-[#F2A900]/20 text-[#92400E] dark:text-[#FCD34D] border border-[#F59E0B]/40'
+        : crestUrl === 'svg:orange'
+          ? 'bg-[#FFEDD5] dark:bg-[#EA580C]/20 text-[#9A3412] dark:text-[#FDBA74] border border-[#EA580C]/40'
+          : 'bg-[#EFF6FF] dark:bg-[#1D4ED8]/20 text-[#1D4ED8] dark:text-[#93C5FD] border border-[#BFDBFE] dark:border-[#3B82F6]/30';
 
   return (
     <div
-      className={`${SIZE_CLASSES[size]} ${
-        isSlate
-          ? 'bg-[#12161F] text-[#F2A900] border border-[#F2A900]/40'
-          : 'bg-[#EFF6FF] dark:bg-[#1D4ED8]/20 text-[#1D4ED8] dark:text-[#93C5FD] border border-[#BFDBFE] dark:border-[#3B82F6]/30'
-      } font-display font-bold flex items-center justify-center shrink-0 select-none`}
+      className={`${SIZE_CLASSES[size]} ${badgeTone} font-display font-bold flex items-center justify-center shrink-0 select-none`}
       title={name}
     >
       {label || <Shield className="w-4 h-4" />}

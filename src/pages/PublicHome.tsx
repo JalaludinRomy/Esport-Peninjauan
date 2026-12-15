@@ -19,6 +19,7 @@ import {
 import type { GameSlug, PostCategory, Season } from '../types/database.ts';
 import { GAME_META, GAME_THEME } from '../lib/assets.ts';
 import { parseTimestampMillis } from '../lib/date.ts';
+import { sanitizeRealMediaUrl } from '../lib/initials.ts';
 import { aggregateStandings, rankMvpPlayers } from '../lib/scoring.ts';
 import { fetchCachedImageUrl } from '../lib/storage.ts';
 import { useToast } from '../lib/toast.tsx';
@@ -76,13 +77,14 @@ function PostCoverImage({
   coverImageUrl?: string | null;
   coverFileId?: string | null;
 }) {
-  const [resolvedUrl, setResolvedUrl] = useState<string | null>(coverImageUrl ?? null);
+  const realCoverUrl = sanitizeRealMediaUrl(coverImageUrl);
+  const [resolvedUrl, setResolvedUrl] = useState<string | null>(realCoverUrl);
   const [imgError, setImgError] = useState(false);
 
   useEffect(() => {
     setImgError(false);
-    if (coverImageUrl) {
-      setResolvedUrl(coverImageUrl);
+    if (realCoverUrl) {
+      setResolvedUrl(realCoverUrl);
       return;
     }
     if (!coverFileId) {
@@ -100,7 +102,7 @@ function PostCoverImage({
     return () => {
       active = false;
     };
-  }, [coverImageUrl, coverFileId]);
+  }, [realCoverUrl, coverFileId]);
 
   if (!resolvedUrl || imgError) return null;
 

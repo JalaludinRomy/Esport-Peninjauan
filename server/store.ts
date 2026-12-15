@@ -71,6 +71,8 @@ const DEFAULT_SITE_SETTINGS: SiteSettings = {
   siteName: 'Esport Peninjauan',
   webLogoUrl: null,
   webLogoFileId: null,
+  faviconUrl: null,
+  faviconFileId: null,
   pubgmLogoUrl: null,
   pubgmLogoFileId: null,
   mlLogoUrl: null,
@@ -145,6 +147,8 @@ function mapSiteSettings(row: Record<string, unknown>): SiteSettings {
     siteName: String(row.site_name ?? 'Esport Peninjauan'),
     webLogoUrl: (row.web_logo_url as string | null) ?? null,
     webLogoFileId: (row.web_logo_file_id as string | null) ?? null,
+    faviconUrl: (row.favicon_url as string | null) ?? null,
+    faviconFileId: (row.favicon_file_id as string | null) ?? null,
     pubgmLogoUrl: (row.pubgm_logo_url as string | null) ?? null,
     pubgmLogoFileId: (row.pubgm_logo_file_id as string | null) ?? null,
     mlLogoUrl: (row.ml_logo_url as string | null) ?? null,
@@ -1123,6 +1127,38 @@ export const dbStore = {
     return null;
   },
 
+  async findDuplicateMatchPlacement(
+    seasonId: string,
+    game: 'pubgm' | 'ff',
+    matchNumber: number,
+    placement: number,
+  ): Promise<MatchResult | null> {
+    if (supabase) {
+      const { data, error } = await supabase
+        .from('match_results')
+        .select('*')
+        .eq('season_id', seasonId)
+        .eq('game', game)
+        .eq('match_number', matchNumber)
+        .eq('placement', placement)
+        .limit(1)
+        .maybeSingle();
+      assertOk(error, 'match_results.findDuplicatePlacement');
+      return data ? mapMatchResult(data as Record<string, unknown>) : null;
+    }
+    for (const r of mem.matchResults.values()) {
+      if (
+        r.seasonId === seasonId &&
+        r.game === game &&
+        r.matchNumber === matchNumber &&
+        r.placement === placement
+      ) {
+        return r;
+      }
+    }
+    return null;
+  },
+
   async createMatchResultWithLogs(
     result: MatchResult,
     logs: MatchPlayerLog[],
@@ -1606,7 +1642,7 @@ export const dbStore = {
       updatedAt: now,
     };
     if (supabase) {
-      const { error } = await supabase.from('site_settings').upsert({
+      const basePayload = {
         id: 'default',
         site_name: full.siteName,
         web_logo_url: full.webLogoUrl ?? null,
@@ -1619,7 +1655,19 @@ export const dbStore = {
         ff_logo_file_id: full.ffLogoFileId ?? null,
         updated_by: full.updatedBy,
         updated_at: now,
+      };
+      const { error } = await supabase.from('site_settings').upsert({
+        ...basePayload,
+        favicon_url: full.faviconUrl ?? null,
+        favicon_file_id: full.faviconFileId ?? null,
       });
+      if (error && error.message.toLowerCase().includes('favicon')) {
+        const { error: fallbackErr } = await supabase
+          .from('site_settings')
+          .upsert(basePayload);
+        assertOk(fallbackErr, 'site_settings.upsert');
+        return full;
+      }
       assertOk(error, 'site_settings.upsert');
       return full;
     }

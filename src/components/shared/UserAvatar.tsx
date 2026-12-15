@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { User } from 'lucide-react';
+import { getInitials, sanitizeRealMediaUrl } from '../../lib/initials.ts';
 import { fetchCachedImageUrl } from '../../lib/storage.ts';
 
 interface UserAvatarProps {
@@ -27,13 +28,14 @@ export function UserAvatar({
   shape = 'circle',
   className = '',
 }: UserAvatarProps) {
-  const [resolvedUrl, setResolvedUrl] = useState<string | null>(avatarUrl ?? null);
+  const realAvatarUrl = sanitizeRealMediaUrl(avatarUrl);
+  const [resolvedUrl, setResolvedUrl] = useState<string | null>(realAvatarUrl);
   const [imgError, setImgError] = useState(false);
 
   useEffect(() => {
     setImgError(false);
-    if (avatarUrl) {
-      setResolvedUrl(avatarUrl);
+    if (realAvatarUrl) {
+      setResolvedUrl(realAvatarUrl);
       return;
     }
     if (!avatarFileId) {
@@ -51,16 +53,9 @@ export function UserAvatar({
     return () => {
       active = false;
     };
-  }, [avatarUrl, avatarFileId]);
+  }, [realAvatarUrl, avatarFileId]);
 
-  const initials = name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0] ?? '')
-    .join('')
-    .toUpperCase();
-
+  const initials = getInitials(name);
   const isPortrait = shape === 'portrait';
 
   if (resolvedUrl && !imgError) {
@@ -83,7 +78,7 @@ export function UserAvatar({
     <span
       className={
         isPortrait
-          ? `w-full h-full bg-gradient-to-br from-[#1D4ED8] via-[#1E3A8A] to-[#12161F] text-[#FBBF24] font-display font-extrabold text-4xl flex items-center justify-center select-none ${className}`
+          ? `w-full h-full bg-gradient-to-br from-[#1D4ED8] via-[#1E3A8A] to-[#12161F] text-[#FBBF24] font-display font-extrabold text-5xl tracking-wider flex items-center justify-center select-none ${className}`
           : `${SIZE_MAP[size]} rounded-full bg-gradient-to-br from-[#1D4ED8] to-[#12161F] text-[#FBBF24] border border-[#F2A900]/40 font-display font-bold flex items-center justify-center shrink-0 select-none ${className}`
       }
       title={name}
