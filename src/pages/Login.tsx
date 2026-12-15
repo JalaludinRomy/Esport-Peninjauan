@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import {
   apiPost,
-  clearAuthSession,
+  logoutAuthSession,
   setAuthSession,
   type AuthUserProfile,
 } from '../lib/api.ts';
@@ -240,7 +240,10 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
 
             <button
               type="button"
-              onClick={() => clearAuthSession()}
+              onClick={() => {
+                void logoutAuthSession();
+                void queryClient.invalidateQueries({ queryKey: ['auth_status'] });
+              }}
               className="w-full py-2.5 rounded-full bg-[#F3F5F8] dark:bg-[#1A2430] hover:bg-[#E7ECF3] dark:hover:bg-[#243242] text-[#12161F] dark:text-[#F1F5F9] text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />

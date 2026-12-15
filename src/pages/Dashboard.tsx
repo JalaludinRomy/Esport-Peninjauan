@@ -6,6 +6,8 @@ import {
   Award,
   Camera,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   ClipboardList,
   Cloud,
   Crosshair,
@@ -143,6 +145,8 @@ export function Dashboard({
   const [overviewTab, setOverviewTab] = useState<OverviewAdminTab>('bento');
   const [gameSubTab, setGameSubTab] = useState<GameSubTab>('daftar');
   const [bentoGame, setBentoGame] = useState<GameSlug>(allowedGames[0]);
+  const [mvpPageSize, setMvpPageSize] = useState<10 | 20 | 50 | 'all'>(10);
+  const [mvpPage, setMvpPage] = useState(1);
 
   const isGameSection =
     activeSection === 'pubgm' ||
@@ -373,6 +377,29 @@ export function Dashboard({
   const sortedGamePlayers = useMemo(
     () => rankMvpPlayers(players, selectedGameStandings),
     [players, selectedGameStandings],
+  );
+
+  useEffect(() => {
+    setMvpPage(1);
+  }, [selectedGame, targetSeason?.id, mvpPageSize]);
+
+  const mvpNumericLimit =
+    mvpPageSize === 'all' ? Math.max(1, sortedGamePlayers.length) : mvpPageSize;
+  const totalMvpPages = Math.max(
+    1,
+    Math.ceil(sortedGamePlayers.length / mvpNumericLimit),
+  );
+  const safeMvpPage = Math.min(mvpPage, totalMvpPages);
+  const mvpStartIndex = (safeMvpPage - 1) * mvpNumericLimit;
+  const pagedGamePlayers = useMemo(
+    () =>
+      mvpPageSize === 'all'
+        ? sortedGamePlayers
+        : sortedGamePlayers.slice(
+            mvpStartIndex,
+            mvpStartIndex + mvpNumericLimit,
+          ),
+    [mvpPageSize, sortedGamePlayers, mvpStartIndex, mvpNumericLimit],
   );
 
   const docStats = useMemo(() => {
@@ -758,7 +785,9 @@ export function Dashboard({
           ),
       );
       void queryClient.invalidateQueries({ queryKey: ['players'] });
-      const msg = `Foto player ${player.nickname} berhasil diperbarui!`;
+      const destLabel =
+        uploaded.source === 'google_drive' ? 'Google Drive' : 'Cloud Web';
+      const msg = `Foto player ${player.nickname} berhasil diperbarui ke ${destLabel}!`;
       setStatusMsg(msg);
       toast.success(msg);
     } catch (err) {
@@ -899,7 +928,9 @@ export function Dashboard({
                     <h2 className="text-base font-display font-extrabold text-[#12161F] dark:text-[#F1F5F9]">
                       {driveAuth.connected
                         ? `Google Drive Aktif (${driveAuth.userEmail ?? 'Akun Terhubung'})`
-                        : 'Hubungkan Google Drive untuk Upload Berkas'}
+                        : driveAuth.needsReconnect
+                          ? `Otorisasi Ulang Google Drive (${driveAuth.userEmail ?? 'Sesi Berakhir'})`
+                          : 'Hubungkan Google Drive untuk Upload Berkas'}
                     </h2>
                   </div>
                 </div>
@@ -938,7 +969,9 @@ export function Dashboard({
                   >
                     {driveAuth.loading
                       ? 'Menghubungkan...'
-                      : 'Sign in with Google — Hubungkan Drive'}
+                      : driveAuth.needsReconnect
+                        ? 'Otorisasi Ulang Google Drive'
+                        : 'Sign in with Google — Hubungkan Drive'}
                   </button>
                 )}
               </div>
@@ -2585,24 +2618,48 @@ export function Dashboard({
                 </div>
               )}
 
-              {/* SUB-TAB 4: MVP & PEMAIN */}
+              {/* SUB-TAB 4: MVP & PEMAIN (Urutan Kebawah + Page Size Selector) */}
               {gameSubTab === 'mvp' && (
                 <div className="bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-5">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
                       <GameLogo game={selectedGame} size="lg" />
-                      <div>
-                        <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
-                          Peringkat MVP & Roster — {GAME_META[selectedGame].name}
+                      <div className="min-w-0">
+                        <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
+                          Peringkat MVP &amp; Roster — {GAME_META[selectedGame].name}
                         </h2>
                         <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
                           {selectedGame === 'ml'
-                            ? 'Pemain inti dan sorotan MVP pertandingan Bracket Mobile Legends'
-                            : 'Kandidat MVP diurutkan berdasarkan total eliminasi (Kills) real-time'}
+                            ? 'Pemain inti & MVP pertandingan Bracket Mobile Legends · Ubah foto peserta tersedia di tab Daftar'
+                            : 'Kandidat MVP diurutkan menurun berdasarkan total eliminasi real-time · Ubah foto peserta tersedia di tab Daftar'}
                         </p>
                       </div>
                     </div>
-                    <Award className="w-5 h-5 text-[#F2A900] shrink-0" />
+
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                        <span>Baris / Halaman:</span>
+                        <select
+                          aria-label="Jumlah baris MVP per halaman"
+                          value={String(mvpPageSize)}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setMvpPageSize(
+                              val === 'all'
+                                ? 'all'
+                                : (Number(val) as 10 | 20 | 50),
+                            );
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#2563EB] cursor-pointer"
+                        >
+                          <option value="10">10 baris</option>
+                          <option value="20">20 baris</option>
+                          <option value="50">50 baris</option>
+                          <option value="all">Semua</option>
+                        </select>
+                      </label>
+                      <Award className="w-5 h-5 text-[#F2A900] shrink-0" />
+                    </div>
                   </div>
 
                   {sortedGamePlayers.length === 0 ? (
@@ -2610,95 +2667,128 @@ export function Dashboard({
                       Belum ada pemain terdaftar untuk {GAME_META[selectedGame].name}. Daftarkan tim pada tab Daftar terlebih dahulu.
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 max-h-[540px] overflow-y-auto pr-1">
-                      {sortedGamePlayers.map((player) => {
-                        const isMlMatchMvp =
-                          selectedGame === 'ml' &&
-                          mlMatches.some(
-                            (m) =>
-                              m.mvpPlayerName &&
-                              m.mvpPlayerName.toLowerCase() ===
-                                player.nickname.toLowerCase(),
-                          );
-                        const isHighlight = player.mvpRank <= 3 || isMlMatchMvp;
-                        return (
-                          <div
-                            key={player.id}
-                            className={`p-4 rounded-2xl border flex items-center justify-between gap-3 ${
-                              isHighlight
-                                ? `${GAME_THEME[selectedGame].borderAccent} bg-[#F8FAFC] dark:bg-[#1A2430]`
-                                : 'bg-[#F8FAFC] dark:bg-[#1A2430] border-[#E2E7EF] dark:border-[#243242]'
-                            }`}
-                          >
-                            <div className="flex items-center gap-3 min-w-0 flex-1">
-                              <span
-                                className={`w-7 h-7 rounded-xl font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0 ${
-                                  player.mvpRank === 1 || isMlMatchMvp
-                                    ? GAME_THEME[selectedGame].activePill
-                                    : 'bg-[#E2E8F0] dark:bg-[#243242] text-[#475569] dark:text-[#CBD5E1]'
-                                }`}
-                              >
-                                {isMlMatchMvp ? 'MVP' : `#${player.mvpRank}`}
-                              </span>
-                              <PlayerAvatar
-                                nickname={player.nickname}
-                                photoUrl={player.photoUrl}
-                                photoFileId={player.photoFileId}
-                                size="md"
-                              />
-                              <div className="min-w-0 flex-1">
-                                <p
-                                  title={player.nickname}
-                                  className="text-sm font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                    <>
+                      <div className="rounded-2xl border border-[#E2E7EF] dark:border-[#243242] divide-y divide-[#EEF2F6] dark:divide-[#243242] overflow-hidden">
+                        {pagedGamePlayers.map((player) => {
+                          const isMlMatchMvp =
+                            selectedGame === 'ml' &&
+                            mlMatches.some(
+                              (m) =>
+                                m.mvpPlayerName &&
+                                m.mvpPlayerName.toLowerCase() ===
+                                  player.nickname.toLowerCase(),
+                            );
+                          const isHighlight = player.mvpRank <= 3 || isMlMatchMvp;
+                          return (
+                            <div
+                              key={player.id}
+                              className={`px-4 py-3 flex items-center justify-between gap-3 transition-colors ${
+                                isHighlight
+                                  ? 'bg-[#F8FAFC] dark:bg-[#1A2430]/90'
+                                  : 'bg-white dark:bg-[#131C26] hover:bg-[#F8FAFC] dark:hover:bg-[#1A2430]/50'
+                              }`}
+                            >
+                              <div className="flex items-center gap-3 min-w-0 flex-1">
+                                <span
+                                  className={`w-8 h-8 rounded-xl font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0 ${
+                                    player.mvpRank === 1 || isMlMatchMvp
+                                      ? GAME_THEME[selectedGame].activePill
+                                      : isHighlight
+                                        ? 'bg-[#DBEAFE] dark:bg-[#1D4ED8]/25 text-[#1D4ED8] dark:text-[#93C5FD]'
+                                        : 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#475569] dark:text-[#CBD5E1]'
+                                  }`}
                                 >
-                                  {player.nickname}
-                                </p>
-                                <p
-                                  title={`${player.teamName} · ${player.roleInTeam}`}
-                                  className="text-xs text-[#64748B] dark:text-[#94A3B8] truncate"
-                                >
-                                  {player.teamName} ·{' '}
-                                  {player.matchesPlayed > 0
-                                    ? `Avg ${player.avgKills}/m`
-                                    : player.roleInTeam}
-                                </p>
+                                  {isMlMatchMvp ? 'MVP' : `#${player.mvpRank}`}
+                                </span>
+                                <PlayerAvatar
+                                  nickname={player.nickname}
+                                  photoUrl={player.photoUrl}
+                                  photoFileId={player.photoFileId}
+                                  size="md"
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <p
+                                    title={player.nickname}
+                                    className="text-sm font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                                  >
+                                    {player.nickname}
+                                  </p>
+                                  <p
+                                    title={`${player.teamName} · ${player.roleInTeam}`}
+                                    className="text-xs text-[#64748B] dark:text-[#94A3B8] truncate"
+                                  >
+                                    {player.teamName} · {player.roleInTeam}
+                                    {player.matchesPlayed > 0
+                                      ? ` · ${player.matchesPlayed} Match (Avg ${player.avgKills}/m)`
+                                      : ''}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-3 shrink-0">
+                                {selectedGame !== 'ml' ? (
+                                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFF7ED] dark:bg-[#EA580C]/15 border border-[#FED7AA] dark:border-[#EA580C]/30 font-mono-tabular text-xs font-extrabold text-[#EA580C] dark:text-[#FDBA74]">
+                                    <Crosshair className="w-3.5 h-3.5" />
+                                    {player.totalKills} Kills
+                                  </span>
+                                ) : (
+                                  <span className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                                    {isMlMatchMvp ? 'Match MVP' : player.roleInTeam}
+                                  </span>
+                                )}
                               </div>
                             </div>
+                          );
+                        })}
+                      </div>
 
-                            <div className="flex flex-col items-end gap-1.5 shrink-0">
-                              {selectedGame !== 'ml' && (
-                                <span className="inline-flex items-center gap-1 font-mono-tabular text-xs font-extrabold text-[#EA580C]">
-                                  <Crosshair className="w-3.5 h-3.5" />
-                                  {player.totalKills} Kills
-                                </span>
-                              )}
-                              <label
-                                title="Ganti Foto Player (.jpg / .jpeg / .png)"
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] hover:border-[#2563EB] text-[10px] font-semibold text-[#1D4ED8] dark:text-[#60A5FA] cursor-pointer"
-                              >
-                                <Camera className="w-3 h-3" />
-                                <span>
-                                  {updatingPlayerPhotoId === player.id
-                                    ? '...'
-                                    : 'Foto'}
-                                </span>
-                                <input
-                                  type="file"
-                                  accept=".png,.jpg,.jpeg,image/png,image/jpeg"
-                                  className="hidden"
-                                  onChange={(e) =>
-                                    void handleUpdatePlayerPhoto(
-                                      player,
-                                      e.target.files?.[0],
-                                    )
-                                  }
-                                />
-                              </label>
-                            </div>
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 text-xs text-[#64748B] dark:text-[#94A3B8]">
+                        <span>
+                          Menampilkan{' '}
+                          <strong className="text-[#12161F] dark:text-[#F1F5F9]">
+                            {mvpStartIndex + 1}–
+                            {mvpStartIndex + pagedGamePlayers.length}
+                          </strong>{' '}
+                          dari{' '}
+                          <strong className="text-[#12161F] dark:text-[#F1F5F9]">
+                            {sortedGamePlayers.length}
+                          </strong>{' '}
+                          pemain
+                        </span>
+
+                        {mvpPageSize !== 'all' && totalMvpPages > 1 && (
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={safeMvpPage <= 1}
+                              onClick={() =>
+                                setMvpPage((p) => Math.max(1, p - 1))
+                              }
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] font-semibold text-[#12161F] dark:text-[#F1F5F9] disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
+                            >
+                              <ChevronLeft className="w-3.5 h-3.5" />
+                              Sebelumnya
+                            </button>
+                            <span className="px-2.5 font-mono-tabular font-bold text-[#12161F] dark:text-[#F1F5F9]">
+                              {safeMvpPage} / {totalMvpPages}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={safeMvpPage >= totalMvpPages}
+                              onClick={() =>
+                                setMvpPage((p) =>
+                                  Math.min(totalMvpPages, p + 1),
+                                )
+                              }
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] font-semibold text-[#12161F] dark:text-[#F1F5F9] disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
+                            >
+                              Berikutnya
+                              <ChevronRight className="w-3.5 h-3.5" />
+                            </button>
                           </div>
-                        );
-                      })}
-                    </div>
+                        )}
+                      </div>
+                    </>
                   )}
                 </div>
               )}

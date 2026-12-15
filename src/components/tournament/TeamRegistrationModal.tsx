@@ -134,7 +134,12 @@ export function TeamRegistrationModal({
         photoFileId: res.fileId,
         photoUrl: null,
       });
-      toast.success('Foto pemain diunggah');
+      toast.success(
+        'Foto pemain diunggah',
+        res.source === 'google_drive'
+          ? 'Tersimpan di Google Drive (folder Esport Peninjauan).'
+          : 'Tersimpan di Cloud Web.',
+      );
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal mengunggah foto pemain.';
       setError(msg);

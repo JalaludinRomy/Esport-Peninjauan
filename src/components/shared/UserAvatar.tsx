@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react';
 import { User } from 'lucide-react';
+import {
+  getGoogleDriveLegacyThumbnailUrl,
+  isGoogleDriveFileId,
+} from '../../lib/googleDrive.ts';
 import { getInitials, sanitizeRealMediaUrl } from '../../lib/initials.ts';
 import { fetchCachedImageUrl } from '../../lib/storage.ts';
 
@@ -30,10 +34,10 @@ export function UserAvatar({
 }: UserAvatarProps) {
   const realAvatarUrl = sanitizeRealMediaUrl(avatarUrl);
   const [resolvedUrl, setResolvedUrl] = useState<string | null>(realAvatarUrl);
-  const [imgError, setImgError] = useState(false);
+  const [fallbackStep, setFallbackStep] = useState(0);
 
   useEffect(() => {
-    setImgError(false);
+    setFallbackStep(0);
     if (realAvatarUrl) {
       setResolvedUrl(realAvatarUrl);
       return;
@@ -48,7 +52,13 @@ export function UserAvatar({
         if (active) setResolvedUrl(objectUrl);
       })
       .catch(() => {
-        if (active) setResolvedUrl(null);
+        if (active) {
+          setResolvedUrl(
+            isGoogleDriveFileId(avatarFileId)
+              ? getGoogleDriveLegacyThumbnailUrl(avatarFileId)
+              : null,
+          );
+        }
       });
     return () => {
       active = false;
@@ -57,14 +67,28 @@ export function UserAvatar({
 
   const initials = getInitials(name);
   const isPortrait = shape === 'portrait';
+  const canTryLegacyDrive =
+    fallbackStep === 0 && !realAvatarUrl && isGoogleDriveFileId(avatarFileId);
 
-  if (resolvedUrl && !imgError) {
+  const handleImageError = () => {
+    if (canTryLegacyDrive && avatarFileId) {
+      const legacy = getGoogleDriveLegacyThumbnailUrl(avatarFileId);
+      if (legacy && legacy !== resolvedUrl) {
+        setFallbackStep(1);
+        setResolvedUrl(legacy);
+        return;
+      }
+    }
+    setFallbackStep(2);
+  };
+
+  if (resolvedUrl && fallbackStep < 2) {
     return (
       <img
         src={resolvedUrl}
         alt={`Foto profil ${name}`}
         referrerPolicy="no-referrer"
-        onError={() => setImgError(true)}
+        onError={handleImageError}
         className={
           isPortrait
             ? `w-full h-full object-cover object-top bg-white dark:bg-[#1A2430] ${className}`

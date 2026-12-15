@@ -1623,7 +1623,19 @@ export const dbStore = {
         console.warn('[site_settings.get fallback]', error.message);
         return mem.siteSettings;
       }
-      const mapped = data ? mapSiteSettings(data as Record<string, unknown>) : mem.siteSettings;
+      if (!data) {
+        siteSettingsCache = { value: mem.siteSettings, expiresAt: now + CACHE_TTL_MS };
+        return mem.siteSettings;
+      }
+      const row = data as Record<string, unknown>;
+      const mapped = mapSiteSettings(row);
+      if (!('favicon_url' in row) && mem.siteSettings.faviconUrl) {
+        mapped.faviconUrl = mem.siteSettings.faviconUrl;
+      }
+      if (!('favicon_file_id' in row) && mem.siteSettings.faviconFileId) {
+        mapped.faviconFileId = mem.siteSettings.faviconFileId;
+      }
+      mem.siteSettings = mapped;
       siteSettingsCache = { value: mapped, expiresAt: now + CACHE_TTL_MS };
       return mapped;
     }
@@ -1641,6 +1653,7 @@ export const dbStore = {
       ...patch,
       updatedAt: now,
     };
+    mem.siteSettings = full;
     if (supabase) {
       const basePayload = {
         id: 'default',
@@ -1666,12 +1679,14 @@ export const dbStore = {
           .from('site_settings')
           .upsert(basePayload);
         assertOk(fallbackErr, 'site_settings.upsert');
+        siteSettingsCache = { value: full, expiresAt: Date.now() + CACHE_TTL_MS };
         return full;
       }
       assertOk(error, 'site_settings.upsert');
+      siteSettingsCache = { value: full, expiresAt: Date.now() + CACHE_TTL_MS };
       return full;
     }
-    mem.siteSettings = full;
+    siteSettingsCache = { value: full, expiresAt: Date.now() + CACHE_TTL_MS };
     return full;
   },
 

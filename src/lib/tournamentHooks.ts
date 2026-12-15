@@ -17,6 +17,7 @@ import type {
 import {
   apiGet,
   getAuthUser,
+  hydrateAuthUser,
   subscribeAuthStore,
   type AuthUserProfile,
 } from './api.ts';
@@ -46,6 +47,7 @@ export function useAuthSession(): AuthSessionState {
     needsAdminSetup: boolean;
     supabaseConfigured: boolean;
     ephemeralStorageWarning?: boolean;
+    user?: AuthUserProfile | null;
   }>({
     queryKey: ['auth_status'],
     queryFn: () => apiGet('/api/auth/status'),
@@ -58,6 +60,12 @@ export function useAuthSession(): AuthSessionState {
       setUser(getAuthUser());
     });
   }, []);
+
+  useEffect(() => {
+    if (isSuccess && statusData?.user && !getAuthUser()) {
+      hydrateAuthUser(statusData.user);
+    }
+  }, [isSuccess, statusData?.user]);
 
   const activeRole = user?.role ?? null;
 

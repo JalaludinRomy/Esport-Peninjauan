@@ -10,7 +10,7 @@ import {
   validateGoogleDriveFile,
 } from './googleDrive.ts';
 
-const MAX_SERVER_FALLBACK_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_SERVER_FALLBACK_BYTES = 1 * 1024 * 1024; // 1 MB
 
 const previewCache = new Map<string, string>();
 
@@ -23,7 +23,6 @@ export function validateDocumentFile(
   mimeType?: DocumentMimeType;
   error?: string;
 } {
-  // Enforce strict PDF / JPEG / PNG validation aligned with Google Drive requirements
   const driveCheck = validateGoogleDriveFile(file, { imageOnly });
   if (!driveCheck.valid) {
     return {
@@ -32,11 +31,10 @@ export function validateDocumentFile(
     };
   }
 
-  if (!hasActiveGoogleDriveToken() && file.size > MAX_SERVER_FALLBACK_BYTES) {
+  if (file.size <= 0 || file.size > MAX_SERVER_FALLBACK_BYTES) {
     return {
       valid: false,
-      error:
-        'Ukuran file maksimal 5 MB saat mengunggah tanpa Google Drive (atau hubungkan Google Drive untuk batas 10 MB).',
+      error: 'Ukuran file/foto maksimal 1 MB.',
     };
   }
 

@@ -92,10 +92,119 @@ function roleLabel(role: CommitteeRole): string {
   }
 }
 
-async function resolveBearerUser(req: Request): Promise<SessionPayload | null> {
+const SESSION_COOKIE_NAME = 'ep_session';
+const SESSION_TTL_SECONDS = 60 * 60 * 12;
+
+function parseCookieValue(req: Request, cookieName: string): string | null {
+  const raw = req.headers.cookie;
+  if (!raw || typeof raw !== 'string') return null;
+  for (const part of raw.split(';')) {
+    const eqIdx = part.indexOf('=');
+    if (eqIdx === -1) continue;
+    const key = part.slice(0, eqIdx).trim();
+    if (key === cookieName) {
+      const val = part.slice(eqIdx + 1).trim();
+      try {
+        return decodeURIComponent(val);
+      } catch {
+        return val;
+      }
+    }
+  }
+  return null;
+}
+
+function isHttpsRequest(req: Request): boolean {
+  if (req.secure) return true;
+  const proto = String(req.headers['x-forwarded-proto'] ?? '').toLowerCase();
+  return proto.split(',').some((p) => p.trim() === 'https');
+}
+
+function setSessionCookie(req: Request, res: Response, token: string): void {
+  const https = isHttpsRequest(req);
+  const attrs = https
+    ? [
+        `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+        'Path=/',
+        `Max-Age=${SESSION_TTL_SECONDS}`,
+        'HttpOnly',
+        'Secure',
+        'SameSite=None',
+        'Partitioned',
+      ]
+    : [
+        `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+        'Path=/',
+        `Max-Age=${SESSION_TTL_SECONDS}`,
+        'HttpOnly',
+        'SameSite=Lax',
+      ];
+  res.setHeader('Set-Cookie', attrs.join('; '));
+}
+
+function clearSessionCookie(req: Request, res: Response): void {
+  const https = isHttpsRequest(req);
+  const attrs = https
+    ? [
+        `${SESSION_COOKIE_NAME}=`,
+        'Path=/',
+        'Max-Age=0',
+        'Expires=Thu, 01 Jan 1970 00:00:00 GMT',
+        'HttpOnly',
+        'Secure',
+        'SameSite=None',
+        'Partitioned',
+      ]
+    : [
+        `${SESSION_COOKIE_NAME}=`,
+        'Path=/',
+        'Max-Age=0',
+        'Expires=Thu, 01 Jan 1970 00:00:00 GMT',
+        'HttpOnly',
+        'SameSite=Lax',
+      ];
+  res.setHeader('Set-Cookie', attrs.join('; '));
+}
+
+function hasValidCookieCsrf(req: Request): boolean {
+  const customHeader = req.headers['x-requested-with'];
+  if (customHeader === 'EsportPeninjauanWeb') return true;
+  const origin = req.headers.origin;
+  const expectedHost = String(
+    req.headers['x-forwarded-host'] ?? req.headers.host ?? '',
+  )
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  if (typeof origin === 'string' && expectedHost) {
+    try {
+      const parsed = new URL(origin);
+      if (parsed.host.toLowerCase() === expectedHost) return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+async function resolveSessionUser(
+  req: Request,
+): Promise<{ user: SessionPayload; viaCookie: boolean } | null> {
   const header = req.headers.authorization;
-  if (!header || !header.startsWith('Bearer ')) return null;
-  const token = header.slice(7).trim();
+  let token: string | null = null;
+  let viaCookie = false;
+
+  if (header && header.startsWith('Bearer ')) {
+    token = header.slice(7).trim();
+  } else {
+    const cookieToken = parseCookieValue(req, SESSION_COOKIE_NAME);
+    if (cookieToken) {
+      token = cookieToken;
+      viaCookie = true;
+    }
+  }
+
+  if (!token) return null;
   const payload = verifySessionToken(token);
   if (!payload) return null;
 
@@ -106,44 +215,59 @@ async function resolveBearerUser(req: Request): Promise<SessionPayload | null> {
       const persisted = await dbStore.getCommitteeById('acc_super_admin_primary');
       if (persisted && persisted.active) {
         return {
-          sub: persisted.id,
-          username: persisted.username,
-          email: persisted.email,
-          displayName: persisted.displayName,
-          role: persisted.role,
-          avatarUrl: persisted.avatarUrl ?? null,
-          avatarFileId: persisted.avatarFileId ?? null,
-          exp: payload.exp,
+          user: {
+            sub: persisted.id,
+            username: persisted.username,
+            email: persisted.email,
+            displayName: persisted.displayName,
+            role: persisted.role,
+            avatarUrl: persisted.avatarUrl ?? null,
+            avatarFileId: persisted.avatarFileId ?? null,
+            exp: payload.exp,
+          },
+          viaCookie,
         };
       }
     } catch {
       // Ignore if committee_accounts table is not created yet
     }
-    return payload;
+    return { user: payload, viaCookie };
   }
 
   const acc = await dbStore.getCommitteeById(payload.sub);
   if (!acc || !acc.active) return null;
   return {
-    sub: acc.id,
-    username: acc.username,
-    email: acc.email,
-    displayName: acc.displayName,
-    role: acc.role,
-    avatarUrl: acc.avatarUrl ?? null,
-    avatarFileId: acc.avatarFileId ?? null,
-    exp: payload.exp,
+    user: {
+      sub: acc.id,
+      username: acc.username,
+      email: acc.email,
+      displayName: acc.displayName,
+      role: acc.role,
+      avatarUrl: acc.avatarUrl ?? null,
+      avatarFileId: acc.avatarFileId ?? null,
+      exp: payload.exp,
+    },
+    viaCookie,
   };
 }
 
 async function requireAuth(req: AuthedRequest, res: Response, next: NextFunction) {
   try {
-    const user = await resolveBearerUser(req);
-    if (!user) {
+    const resolved = await resolveSessionUser(req);
+    if (!resolved) {
       res.status(401).json({ error: 'Autentikasi diperlukan. Silakan login kembali.' });
       return;
     }
-    req.authUser = user;
+    if (
+      resolved.viaCookie &&
+      req.method !== 'GET' &&
+      req.method !== 'HEAD' &&
+      !hasValidCookieCsrf(req)
+    ) {
+      res.status(403).json({ error: 'Permintaan lintas-asal tidak diizinkan.' });
+      return;
+    }
+    req.authUser = resolved.user;
     next();
   } catch (err) {
     console.error('[AuthMiddleware]', err);
@@ -213,14 +337,29 @@ export function createApiApp(): express.Express {
   // =========================================================================
   // AUTH ROUTES
   // =========================================================================
-  app.get('/api/auth/status', async (_req: Request, res: Response) => {
+  app.get('/api/auth/status', async (req: Request, res: Response) => {
     try {
       const envPass = stripEnvQuotes(process.env.ADMIN_PASSWORD);
-      const hasAdmin = envPass ? true : await dbStore.hasAnySuperAdmin();
+      const [hasAdmin, activeSession] = await Promise.all([
+        envPass ? Promise.resolve(true) : dbStore.hasAnySuperAdmin(),
+        resolveSessionUser(req).catch(() => null),
+      ]);
+      const activeUser = activeSession
+        ? {
+            sub: activeSession.user.sub,
+            username: activeSession.user.username,
+            email: activeSession.user.email,
+            displayName: activeSession.user.displayName,
+            role: activeSession.user.role,
+            avatarUrl: activeSession.user.avatarUrl ?? null,
+            avatarFileId: activeSession.user.avatarFileId ?? null,
+          }
+        : null;
       res.json({
         needsAdminSetup: !hasAdmin,
         supabaseConfigured: isSupabaseConfigured,
         ephemeralStorageWarning: Boolean(process.env.VERCEL && !isSupabaseConfigured),
+        user: activeUser,
       });
     } catch (err) {
       console.error('[GET /api/auth/status]', err);
@@ -290,7 +429,8 @@ export function createApiApp(): express.Express {
         avatarUrl: null,
         avatarFileId: null,
       };
-      const token = signSessionToken(userPayload);
+      const token = signSessionToken(userPayload, SESSION_TTL_SECONDS);
+      setSessionCookie(req, res, token);
       res.status(201).json({ token, user: userPayload });
     } catch (err) {
       console.error('[POST /api/auth/bootstrap-admin]', err);
@@ -363,7 +503,8 @@ export function createApiApp(): express.Express {
           avatarUrl: matchedDbAcc.avatarUrl ?? null,
           avatarFileId: matchedDbAcc.avatarFileId ?? null,
         };
-        const token = signSessionToken(userPayload);
+        const token = signSessionToken(userPayload, SESSION_TTL_SECONDS);
+        setSessionCookie(req, res, token);
         res.json({ token, user: userPayload });
         return;
       }
@@ -386,7 +527,8 @@ export function createApiApp(): express.Express {
           avatarUrl: null,
           avatarFileId: null,
         };
-        const token = signSessionToken(userPayload);
+        const token = signSessionToken(userPayload, SESSION_TTL_SECONDS);
+        setSessionCookie(req, res, token);
         res.json({ token, user: userPayload });
         return;
       }
@@ -399,14 +541,19 @@ export function createApiApp(): express.Express {
     }
   });
 
+  app.post('/api/auth/logout', (req: Request, res: Response) => {
+    clearSessionCookie(req, res);
+    res.json({ ok: true });
+  });
+
   app.get('/api/auth/me', async (req: Request, res: Response) => {
     try {
-      const user = await resolveBearerUser(req);
-      if (!user) {
+      const resolved = await resolveSessionUser(req);
+      if (!resolved) {
         res.status(401).json({ error: 'Sesi tidak valid atau berakhir.' });
         return;
       }
-      res.json({ user });
+      res.json({ user: resolved.user });
     } catch (err) {
       console.error('[GET /api/auth/me]', err);
       res.status(500).json({ error: 'Gagal memeriksa sesi.' });
@@ -491,7 +638,8 @@ export function createApiApp(): express.Express {
           avatarUrl,
           avatarFileId,
         };
-        const token = signSessionToken(updatedUser);
+        const token = signSessionToken(updatedUser, SESSION_TTL_SECONDS);
+        setSessionCookie(req, res, token);
         res.json({ token, user: updatedUser });
         return;
       }
@@ -535,7 +683,8 @@ export function createApiApp(): express.Express {
         avatarUrl: resolved.avatarUrl ?? null,
         avatarFileId: resolved.avatarFileId ?? null,
       };
-      const token = signSessionToken(updatedUser);
+      const token = signSessionToken(updatedUser, SESSION_TTL_SECONDS);
+      setSessionCookie(req, res, token);
       res.json({ token, user: updatedUser });
     } catch (err) {
       console.error('[PATCH /api/auth/profile]', err);
@@ -811,7 +960,8 @@ export function createApiApp(): express.Express {
       }
 
       if (record.category === 'team_doc') {
-        const user = await resolveBearerUser(req);
+        const resolved = await resolveSessionUser(req);
+        const user = resolved?.user;
         if (
           !user ||
           (record.game !== 'all' && !canManageGame(user.role, record.game))
@@ -1378,8 +1528,8 @@ export function createApiApp(): express.Express {
       }
 
       const byteSize = Buffer.byteLength(dataBase64, 'base64');
-      if (byteSize <= 0 || byteSize > 5 * 1024 * 1024) {
-        res.status(400).json({ error: 'Ukuran file maksimal 5 MB.' });
+      if (byteSize <= 0 || byteSize > 1 * 1024 * 1024) {
+        res.status(400).json({ error: 'Ukuran file maksimal 1 MB.' });
         return;
       }
       if (!verifyBase64FileMagic(dataBase64, mimeType as DocumentMimeType)) {

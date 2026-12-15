@@ -1,5 +1,9 @@
 import { useEffect, useId, useState } from 'react';
 import type { GameSlug } from '../../types/database.ts';
+import {
+  getGoogleDriveLegacyThumbnailUrl,
+  isGoogleDriveFileId,
+} from '../../lib/googleDrive.ts';
 import { getInitials, sanitizeRealMediaUrl } from '../../lib/initials.ts';
 import { fetchCachedImageUrl } from '../../lib/storage.ts';
 import { useSiteSettingsRealtime } from '../../lib/tournamentHooks.ts';
@@ -83,19 +87,30 @@ export function GameLogo({
           : settings?.ffLogoFileId;
 
   const customSrc = useResolvedMedia(targetUrl, targetFileId);
-  const [imgError, setImgError] = useState(false);
+  const [fallbackStep, setFallbackStep] = useState<0 | 1 | 2>(0);
 
   useEffect(() => {
-    setImgError(false);
-  }, [customSrc]);
+    setFallbackStep(0);
+  }, [customSrc, targetFileId, targetUrl]);
 
-  if (customSrc && !imgError) {
+  const effectiveSrc =
+    fallbackStep === 0
+      ? customSrc
+      : fallbackStep === 1 && targetFileId && isGoogleDriveFileId(targetFileId)
+        ? getGoogleDriveLegacyThumbnailUrl(targetFileId)
+        : null;
+
+  if (effectiveSrc && fallbackStep < 2) {
     return (
       <img
-        src={customSrc}
+        src={effectiveSrc}
         alt={`Logo ${game.toUpperCase()}`}
         referrerPolicy="no-referrer"
-        onError={() => setImgError(true)}
+        onError={() =>
+          setFallbackStep((prev) =>
+            prev === 0 && targetFileId && isGoogleDriveFileId(targetFileId) ? 1 : 2,
+          )
+        }
         className={`${dim} rounded-lg object-cover bg-white shrink-0 ${className}`}
       />
     );
@@ -252,19 +267,30 @@ export function WebBrandLogo({
   const fileId =
     overrideFileId !== undefined ? overrideFileId : settings?.webLogoFileId;
   const customSrc = useResolvedMedia(url, fileId);
-  const [imgError, setImgError] = useState(false);
+  const [fallbackStep, setFallbackStep] = useState<0 | 1 | 2>(0);
 
   useEffect(() => {
-    setImgError(false);
-  }, [customSrc]);
+    setFallbackStep(0);
+  }, [customSrc, fileId, url]);
 
-  if (customSrc && !imgError) {
+  const effectiveSrc =
+    fallbackStep === 0
+      ? customSrc
+      : fallbackStep === 1 && fileId && isGoogleDriveFileId(fileId)
+        ? getGoogleDriveLegacyThumbnailUrl(fileId)
+        : null;
+
+  if (effectiveSrc && fallbackStep < 2) {
     return (
       <img
-        src={customSrc}
+        src={effectiveSrc}
         alt={settings?.siteName ?? 'Logo Web'}
         referrerPolicy="no-referrer"
-        onError={() => setImgError(true)}
+        onError={() =>
+          setFallbackStep((prev) =>
+            prev === 0 && fileId && isGoogleDriveFileId(fileId) ? 1 : 2,
+          )
+        }
         className={`${dim} rounded-2xl object-cover border border-[#E2E7EF] bg-white shrink-0 ${className}`}
       />
     );

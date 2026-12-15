@@ -71,8 +71,8 @@ export function FileUploader({
   const resolvedHelper =
     helperText ??
     (imageOnly
-      ? 'Format .png, .jpg, atau .jpeg (Maks. 10 MB via Google Drive / 5 MB Lokal)'
-      : 'Format .pdf, .jpg/.jpeg, atau .png (Maks. 10 MB via Google Drive)');
+      ? 'Format .png, .jpg, atau .jpeg (Maks. 1 MB)'
+      : 'Format .pdf, .jpg/.jpeg, atau .png (Maks. 1 MB)');
 
   const isDriveStored = isGoogleDriveFileId(currentFileId);
 
@@ -105,7 +105,11 @@ export function FileUploader({
         source: result.source,
       });
       if (result.source === 'google_drive') {
-        setDriveNotice('Berkas tersimpan aman di Google Drive Anda.');
+        setDriveNotice('Berkas tersimpan di Google Drive (folder Esport Peninjauan).');
+      } else {
+        setDriveNotice(
+          'Tersimpan di Cloud Web (untuk masuk ke Google Drive, hubungkan Drive di menu Pengaturan).',
+        );
       }
     } catch (err) {
       setError(
@@ -293,6 +297,22 @@ export function FileUploader({
         className="hidden"
         onChange={(e) => void handleFileChange(e.target.files?.[0])}
       />
+
+      {!currentFileId && (
+        <p
+          className={`text-[11px] leading-relaxed ${
+            driveAuth.connected
+              ? 'text-emerald-700 dark:text-emerald-400 font-medium'
+              : 'text-[#64748B] dark:text-[#94A3B8]'
+          }`}
+        >
+          {driveAuth.connected
+            ? `Tujuan upload: Google Drive (${driveAuth.userEmail ?? 'Terhubung'}) · Folder Esport Peninjauan`
+            : driveAuth.needsReconnect
+              ? 'Sesi Google Drive terputus setelah refresh — upload sementara ke Cloud Web (hubungkan ulang di Pengaturan agar masuk Drive).'
+              : 'Google Drive belum ditautkan — upload sementara ke Cloud Web (hubungkan di Pengaturan agar masuk Drive).'}
+        </p>
+      )}
 
       {driveNotice && (
         <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">

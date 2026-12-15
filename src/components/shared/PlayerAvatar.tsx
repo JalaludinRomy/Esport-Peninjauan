@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react';
 import { User } from 'lucide-react';
+import {
+  getGoogleDriveLegacyThumbnailUrl,
+  isGoogleDriveFileId,
+} from '../../lib/googleDrive.ts';
 import { getInitials, sanitizeRealMediaUrl } from '../../lib/initials.ts';
 import { fetchCachedImageUrl } from '../../lib/storage.ts';
 
@@ -25,10 +29,10 @@ export function PlayerAvatar({
 }: PlayerAvatarProps) {
   const realPhotoUrl = sanitizeRealMediaUrl(photoUrl);
   const [resolvedUrl, setResolvedUrl] = useState<string | null>(realPhotoUrl);
-  const [imgError, setImgError] = useState(false);
+  const [fallbackStep, setFallbackStep] = useState(0);
 
   useEffect(() => {
-    setImgError(false);
+    setFallbackStep(0);
     if (realPhotoUrl) {
       setResolvedUrl(realPhotoUrl);
       return;
@@ -43,7 +47,13 @@ export function PlayerAvatar({
         if (active) setResolvedUrl(url);
       })
       .catch(() => {
-        if (active) setResolvedUrl(null);
+        if (active) {
+          setResolvedUrl(
+            isGoogleDriveFileId(photoFileId)
+              ? getGoogleDriveLegacyThumbnailUrl(photoFileId)
+              : null,
+          );
+        }
       });
     return () => {
       active = false;
@@ -51,14 +61,28 @@ export function PlayerAvatar({
   }, [realPhotoUrl, photoFileId]);
 
   const initials = getInitials(nickname);
+  const canTryLegacyDrive =
+    fallbackStep === 0 && !realPhotoUrl && isGoogleDriveFileId(photoFileId);
 
-  if (resolvedUrl && !imgError) {
+  const handleImageError = () => {
+    if (canTryLegacyDrive && photoFileId) {
+      const legacy = getGoogleDriveLegacyThumbnailUrl(photoFileId);
+      if (legacy && legacy !== resolvedUrl) {
+        setFallbackStep(1);
+        setResolvedUrl(legacy);
+        return;
+      }
+    }
+    setFallbackStep(2);
+  };
+
+  if (resolvedUrl && fallbackStep < 2) {
     return (
       <img
         src={resolvedUrl}
         alt={`Foto player ${nickname}`}
         referrerPolicy="no-referrer"
-        onError={() => setImgError(true)}
+        onError={handleImageError}
         className={`${SIZE_MAP[size]} object-cover bg-[#F3F5F8] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#334155] shrink-0`}
       />
     );

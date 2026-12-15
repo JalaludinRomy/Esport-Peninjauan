@@ -40,10 +40,31 @@ export function setAuthSession(token: string, user: AuthUserProfile) {
   notify();
 }
 
+export function hydrateAuthUser(user: AuthUserProfile | null) {
+  if (!user) return;
+  memoryUser = user;
+  notify();
+}
+
 export function clearAuthSession() {
   memoryToken = null;
   memoryUser = null;
   notify();
+}
+
+export async function logoutAuthSession(): Promise<void> {
+  clearAuthSession();
+  try {
+    await fetch('/api/auth/logout', {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'X-Requested-With': 'EsportPeninjauanWeb',
+      },
+    });
+  } catch {
+    // Ignore network errors during logout
+  }
 }
 
 async function requestJson<T>(
@@ -61,7 +82,11 @@ async function requestJson<T>(
     headers.set('Authorization', `Bearer ${memoryToken}`);
   }
 
-  const res = await fetch(url, { ...init, headers });
+  const res = await fetch(url, {
+    ...init,
+    credentials: 'include',
+    headers,
+  });
   const text = await res.text();
   let parsed: unknown = null;
   try {
@@ -71,7 +96,7 @@ async function requestJson<T>(
   }
 
   if (!res.ok) {
-    if (res.status === 401 && memoryToken) {
+    if (res.status === 401 && !url.startsWith('/api/auth/') && (memoryToken || memoryUser)) {
       clearAuthSession();
     }
     const errMsg =

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Loader2 } from 'lucide-react';
 import type { GameSlug } from './types/database.ts';
-import { clearAuthSession } from './lib/api.ts';
+import { logoutAuthSession } from './lib/api.ts';
 import { sanitizeRealMediaUrl } from './lib/initials.ts';
 import { fetchCachedImageUrl } from './lib/storage.ts';
 import { ThemeProvider } from './lib/theme.tsx';
@@ -34,27 +35,65 @@ const queryClient = new QueryClient({
   },
 });
 
+const UI_NAV_STORAGE_KEY = 'ep_ui_nav_v1';
+
+function readStoredNavState(): {
+  currentView: AppView;
+  activeGame: GameSlug;
+  dashboardSection: DashboardSection;
+} {
+  try {
+    const raw = window.sessionStorage.getItem(UI_NAV_STORAGE_KEY);
+    if (!raw) {
+      return { currentView: 'public', activeGame: 'pubgm', dashboardSection: 'overview' };
+    }
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const currentView: AppView =
+      parsed.currentView === 'dashboard' || parsed.currentView === 'login'
+        ? parsed.currentView
+        : 'public';
+    const activeGame: GameSlug =
+      parsed.activeGame === 'ml' || parsed.activeGame === 'ff'
+        ? parsed.activeGame
+        : 'pubgm';
+    const dashboardSection: DashboardSection =
+      parsed.dashboardSection === 'pubgm' ||
+      parsed.dashboardSection === 'ml' ||
+      parsed.dashboardSection === 'ff' ||
+      parsed.dashboardSection === 'settings'
+        ? parsed.dashboardSection
+        : 'overview';
+    return { currentView, activeGame, dashboardSection };
+  } catch {
+    return { currentView: 'public', activeGame: 'pubgm', dashboardSection: 'overview' };
+  }
+}
+
 function setFaviconHref(href: string | null) {
   const rels = ['icon', 'shortcut icon', 'apple-touch-icon'];
   for (const rel of rels) {
-    let link = document.querySelector<HTMLLinkElement>(`link[rel="${rel}"]`);
+    const existing = document.querySelector<HTMLLinkElement>(`link[rel="${rel}"]`);
     if (!href) {
-      if (link) link.remove();
+      if (existing) existing.remove();
       continue;
     }
-    if (!link) {
-      link = document.createElement('link');
-      link.rel = rel;
-      document.head.appendChild(link);
+    if (existing) {
+      existing.remove();
     }
+    const link = document.createElement('link');
+    link.rel = rel;
     link.href = href;
+    document.head.appendChild(link);
   }
 }
 
 function EsportPeninjauanShell() {
-  const [currentView, setCurrentView] = useState<AppView>('public');
-  const [activeGame, setActiveGame] = useState<GameSlug>('pubgm');
-  const [dashboardSection, setDashboardSection] = useState<DashboardSection>('overview');
+  const initialNav = readStoredNavState();
+  const [currentView, setCurrentView] = useState<AppView>(initialNav.currentView);
+  const [activeGame, setActiveGame] = useState<GameSlug>(initialNav.activeGame);
+  const [dashboardSection, setDashboardSection] = useState<DashboardSection>(
+    initialNav.dashboardSection,
+  );
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const toast = useToast();
 
@@ -62,6 +101,17 @@ function EsportPeninjauanShell() {
   const { data: seasons = [], error: seasonsError } = useSeasonsRealtime();
   const { data: siteSettings } = useSiteSettingsRealtime();
   const { data: notifications = [] } = useNotificationsFeed();
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(
+        UI_NAV_STORAGE_KEY,
+        JSON.stringify({ currentView, activeGame, dashboardSection }),
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }, [currentView, activeGame, dashboardSection]);
 
   const handleOpenInputAction = () => {
     if (authSession.isAuthorized) {
@@ -76,25 +126,27 @@ function EsportPeninjauanShell() {
 
   useEffect(() => {
     document.title = `${siteName} — Klasemen & Manajemen Turnamen Real-Time`;
-    const directUrl =
-      sanitizeRealMediaUrl(siteSettings?.faviconUrl) ??
-      sanitizeRealMediaUrl(siteSettings?.webLogoUrl);
-    const fileId = siteSettings?.faviconFileId ?? siteSettings?.webLogoFileId;
-    if (directUrl) {
-      setFaviconHref(directUrl);
+    const explicitFavUrl = sanitizeRealMediaUrl(siteSettings?.faviconUrl);
+    const explicitFavFileId = siteSettings?.faviconFileId ?? null;
+    const fallbackLogoUrl = sanitizeRealMediaUrl(siteSettings?.webLogoUrl);
+    const fallbackLogoFileId = siteSettings?.webLogoFileId ?? null;
+
+    if (explicitFavUrl) {
+      setFaviconHref(explicitFavUrl);
       return;
     }
-    if (!fileId) {
-      setFaviconHref(null);
+    const targetFileId = explicitFavFileId ?? (!fallbackLogoUrl ? fallbackLogoFileId : null);
+    if (!targetFileId) {
+      setFaviconHref(fallbackLogoUrl ?? null);
       return;
     }
     let active = true;
-    fetchCachedImageUrl(fileId)
+    fetchCachedImageUrl(targetFileId)
       .then((resolved) => {
         if (active) setFaviconHref(resolved);
       })
       .catch(() => {
-        if (active) setFaviconHref(null);
+        if (active) setFaviconHref(fallbackLogoUrl ?? null);
       });
     return () => {
       active = false;
@@ -129,7 +181,8 @@ function EsportPeninjauanShell() {
         }}
         onOpenProfileModal={() => setProfileModalOpen(true)}
         onLogout={() => {
-          clearAuthSession();
+          void logoutAuthSession();
+          void queryClient.invalidateQueries({ queryKey: ['auth_status'] });
           setDashboardSection('overview');
           setCurrentView('public');
           toast.info('Berhasil keluar', 'Sesi akun Anda telah ditutup dengan aman.');
@@ -175,6 +228,11 @@ function EsportPeninjauanShell() {
               }}
               onOpenProfileModal={() => setProfileModalOpen(true)}
             />
+          ) : authSession.authStatusLoading ? (
+            <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3 text-xs text-[#64748B] dark:text-[#94A3B8]">
+              <Loader2 className="w-6 h-6 animate-spin text-[#1D4ED8]" />
+              <span>Memulihkan sesi login Anda...</span>
+            </div>
           ) : (
             <Login
               authSession={authSession}

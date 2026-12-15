@@ -24,11 +24,12 @@ export const ALLOWED_DRIVE_MIME_TYPES = [
 
 export type AllowedDriveMimeType = (typeof ALLOWED_DRIVE_MIME_TYPES)[number];
 
-export const MAX_DRIVE_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
+export const MAX_DRIVE_FILE_BYTES = 1 * 1024 * 1024; // 1 MB
 
 export interface GoogleDriveAuthState {
   configured: boolean;
   connected: boolean;
+  needsReconnect: boolean;
   loading: boolean;
   userEmail: string | null;
   userName: string | null;
@@ -39,6 +40,7 @@ export interface GoogleDriveAuthState {
 // Keep Google OAuth access token strictly in JS module memory (never localStorage/sessionStorage)
 let memoryAccessToken: string | null = null;
 let memoryTokenExpiresAt = 0;
+let cachedDriveFolderId: string | null = null;
 let firebaseAppInstance: FirebaseApp | null = null;
 let firebaseAuthInstance: Auth | null = null;
 let currentFirebaseUser: User | null = null;
@@ -75,6 +77,7 @@ function ensureFirebaseAuth(): Auth | null {
       if (!user) {
         memoryAccessToken = null;
         memoryTokenExpiresAt = 0;
+        cachedDriveFolderId = null;
       }
       notifyListeners();
     });
@@ -92,6 +95,7 @@ export function getGoogleDriveAuthState(): GoogleDriveAuthState {
   return {
     configured: hasApiKey,
     connected: Boolean(currentFirebaseUser && tokenValid),
+    needsReconnect: Boolean(currentFirebaseUser && !tokenValid),
     loading: authConnecting,
     userEmail: currentFirebaseUser?.email ?? null,
     userName: currentFirebaseUser?.displayName ?? null,
@@ -162,6 +166,7 @@ export async function signInWithGoogleDrive(): Promise<GoogleDriveAuthState> {
     currentFirebaseUser = result.user;
     memoryAccessToken = token;
     memoryTokenExpiresAt = Date.now() + 50 * 60 * 1000;
+    cachedDriveFolderId = null;
     lastAuthError = null;
     notifyListeners();
     return getGoogleDriveAuthState();
@@ -195,6 +200,7 @@ export async function signInWithGoogleDrive(): Promise<GoogleDriveAuthState> {
 export async function signOutGoogleDrive(): Promise<void> {
   memoryAccessToken = null;
   memoryTokenExpiresAt = 0;
+  cachedDriveFolderId = null;
   currentFirebaseUser = null;
   lastAuthError = null;
   const auth = ensureFirebaseAuth();
@@ -242,7 +248,7 @@ export function validateGoogleDriveFile(
   if (file.size <= 0 || file.size > MAX_DRIVE_FILE_BYTES) {
     return {
       valid: false,
-      error: 'Ukuran file maksimal 10 MB untuk Google Drive.',
+      error: 'Ukuran file/foto maksimal 1 MB.',
     };
   }
 
@@ -275,6 +281,11 @@ export function getGoogleDriveEmbedUrl(fileIdOrDriveId: string): string {
 
 export function getGoogleDriveThumbnailUrl(fileIdOrDriveId: string): string {
   const driveId = extractGoogleDriveId(fileIdOrDriveId);
+  return `https://lh3.googleusercontent.com/d/${encodeURIComponent(driveId)}=w1000`;
+}
+
+export function getGoogleDriveLegacyThumbnailUrl(fileIdOrDriveId: string): string {
+  const driveId = extractGoogleDriveId(fileIdOrDriveId);
   return `https://drive.google.com/thumbnail?id=${encodeURIComponent(driveId)}&sz=w1200`;
 }
 
@@ -282,9 +293,10 @@ async function handleDriveApiResponse(res: Response): Promise<Response> {
   if (res.status === 401) {
     memoryAccessToken = null;
     memoryTokenExpiresAt = 0;
+    cachedDriveFolderId = null;
     notifyListeners();
     throw new Error(
-      'Sesi Google Drive kedaluwarsa (401). Silakan klik Hubungkan Google Drive kembali.',
+      'Sesi Google Drive kedaluwarsa (401). Silakan hubungkan Google Drive kembali di menu Pengaturan.',
     );
   }
   if (!res.ok) {
@@ -300,6 +312,58 @@ async function handleDriveApiResponse(res: Response): Promise<Response> {
     );
   }
   return res;
+}
+
+async function resolveTargetDriveFolderId(accessToken: string): Promise<string | null> {
+  const configuredFolderId = (import.meta.env.VITE_GOOGLE_DRIVE_FOLDER_ID ?? '')
+    .trim()
+    .replace(/^['"]+|['"]+$/g, '');
+  if (configuredFolderId) return configuredFolderId;
+  if (cachedDriveFolderId) return cachedDriveFolderId;
+
+  try {
+    const query = encodeURIComponent(
+      "name = 'Esport Peninjauan' and mimeType = 'application/vnd.google-apps.folder' and trashed = false",
+    );
+    const searchRes = await fetch(
+      `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name)&pageSize=1`,
+      {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      },
+    );
+    if (searchRes.ok) {
+      const data = (await searchRes.json()) as { files?: { id: string }[] };
+      const foundId = data.files?.[0]?.id;
+      if (foundId) {
+        cachedDriveFolderId = foundId;
+        return foundId;
+      }
+    }
+
+    const createRes = await fetch('https://www.googleapis.com/drive/v3/files?fields=id', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        name: 'Esport Peninjauan',
+        mimeType: 'application/vnd.google-apps.folder',
+      }),
+    });
+    if (createRes.ok) {
+      const created = (await createRes.json()) as { id?: string };
+      if (created.id) {
+        cachedDriveFolderId = created.id;
+        return created.id;
+      }
+    }
+  } catch {
+    // Best-effort folder organization; falls back to My Drive root
+  }
+  return null;
 }
 
 export async function uploadFileToGoogleDrive(
@@ -321,13 +385,11 @@ export async function uploadFileToGoogleDrive(
 
   if (!hasActiveGoogleDriveToken() || !memoryAccessToken) {
     throw new Error(
-      'Akun Google Drive belum terhubung. Klik tombol "Hubungkan Google Drive" terlebih dahulu.',
+      'Akun Google Drive belum terhubung. Hubungkan Google Drive di menu Pengaturan terlebih dahulu.',
     );
   }
 
-  const folderId = (import.meta.env.VITE_GOOGLE_DRIVE_FOLDER_ID ?? '')
-    .trim()
-    .replace(/^['"]+|['"]+$/g, '');
+  const folderId = await resolveTargetDriveFolderId(memoryAccessToken);
 
   const safeName = file.name.slice(0, 180);
   const metadata: Record<string, unknown> = {
@@ -356,6 +418,7 @@ export async function uploadFileToGoogleDrive(
       method: 'POST',
       headers: {
         Authorization: `Bearer ${memoryAccessToken}`,
+        'Content-Type': `multipart/related; boundary=${boundary}`,
       },
       body: bodyBlob,
     },

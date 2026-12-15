@@ -206,6 +206,8 @@ CREATE TABLE IF NOT EXISTS public.site_settings (
   site_name TEXT NOT NULL DEFAULT 'Esport Peninjauan',
   web_logo_url TEXT,
   web_logo_file_id TEXT,
+  favicon_url TEXT,
+  favicon_file_id TEXT,
   pubgm_logo_url TEXT,
   pubgm_logo_file_id TEXT,
   ml_logo_url TEXT,
@@ -215,6 +217,13 @@ CREATE TABLE IF NOT EXISTS public.site_settings (
   updated_by TEXT NOT NULL DEFAULT 'system',
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+DO $$
+BEGIN
+  ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS favicon_url TEXT;
+  ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS favicon_file_id TEXT;
+EXCEPTION WHEN OTHERS THEN NULL;
+END $$;
 
 INSERT INTO public.site_settings (id, site_name, updated_by)
 VALUES ('default', 'Esport Peninjauan', 'system')

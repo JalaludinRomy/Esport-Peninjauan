@@ -130,6 +130,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
   const [dbActionErr, setDbActionErr] = useState<string | null>(null);
   const [driveErr, setDriveErr] = useState<string | null>(null);
 
+  const lastSyncedStampRef = useRef<string | null>(null);
   const activeHostname =
     typeof window !== 'undefined' && window.location.hostname
       ? window.location.hostname
@@ -137,6 +138,22 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
 
   useEffect(() => {
     if (!settings) return;
+    const stamp = JSON.stringify({
+      updatedAt: settings.updatedAt ?? null,
+      siteName: settings.siteName,
+      webLogoUrl: settings.webLogoUrl,
+      webLogoFileId: settings.webLogoFileId,
+      faviconUrl: settings.faviconUrl,
+      faviconFileId: settings.faviconFileId,
+      pubgmLogoUrl: settings.pubgmLogoUrl,
+      pubgmLogoFileId: settings.pubgmLogoFileId,
+      mlLogoUrl: settings.mlLogoUrl,
+      mlLogoFileId: settings.mlLogoFileId,
+      ffLogoUrl: settings.ffLogoUrl,
+      ffLogoFileId: settings.ffLogoFileId,
+    });
+    if (lastSyncedStampRef.current === stamp) return;
+    lastSyncedStampRef.current = stamp;
     setSiteName(settings.siteName || 'Esport Peninjauan');
     setWebLogoUrl(sanitizeRealMediaUrl(settings.webLogoUrl) ?? '');
     setWebLogoFileId(settings.webLogoFileId ?? null);
@@ -150,28 +167,89 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
     setFfLogoFileId(settings.ffLogoFileId ?? null);
   }, [settings]);
 
-  const handleSaveSettings = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const persistSettingsPayload = async (
+    overrides: Partial<{
+      siteName: string;
+      webLogoUrl: string | null;
+      webLogoFileId: string | null;
+      faviconUrl: string | null;
+      faviconFileId: string | null;
+      pubgmLogoUrl: string | null;
+      pubgmLogoFileId: string | null;
+      mlLogoUrl: string | null;
+      mlLogoFileId: string | null;
+      ffLogoUrl: string | null;
+      ffLogoFileId: string | null;
+    }> = {},
+    customToastTitle?: string,
+  ) => {
     setSavingSettings(true);
     setSettingsMsg(null);
     setSettingsErr(null);
     try {
+      const nextWebFileId =
+        overrides.webLogoFileId !== undefined ? overrides.webLogoFileId : webLogoFileId;
+      const nextWebUrl =
+        overrides.webLogoUrl !== undefined
+          ? overrides.webLogoUrl
+          : nextWebFileId
+            ? null
+            : webLogoUrl.trim() || null;
+
+      const nextFavFileId =
+        overrides.faviconFileId !== undefined ? overrides.faviconFileId : faviconFileId;
+      const nextFavUrl =
+        overrides.faviconUrl !== undefined
+          ? overrides.faviconUrl
+          : nextFavFileId
+            ? null
+            : faviconUrl.trim() || null;
+
+      const nextPubgmFileId =
+        overrides.pubgmLogoFileId !== undefined ? overrides.pubgmLogoFileId : pubgmLogoFileId;
+      const nextPubgmUrl =
+        overrides.pubgmLogoUrl !== undefined
+          ? overrides.pubgmLogoUrl
+          : nextPubgmFileId
+            ? null
+            : pubgmLogoUrl.trim() || null;
+
+      const nextMlFileId =
+        overrides.mlLogoFileId !== undefined ? overrides.mlLogoFileId : mlLogoFileId;
+      const nextMlUrl =
+        overrides.mlLogoUrl !== undefined
+          ? overrides.mlLogoUrl
+          : nextMlFileId
+            ? null
+            : mlLogoUrl.trim() || null;
+
+      const nextFfFileId =
+        overrides.ffLogoFileId !== undefined ? overrides.ffLogoFileId : ffLogoFileId;
+      const nextFfUrl =
+        overrides.ffLogoUrl !== undefined
+          ? overrides.ffLogoUrl
+          : nextFfFileId
+            ? null
+            : ffLogoUrl.trim() || null;
+
       const saved = await apiPatch<SiteSettings>('/api/admin/settings', {
-        siteName: siteName.trim() || 'Esport Peninjauan',
-        webLogoUrl: webLogoFileId ? null : webLogoUrl.trim() || null,
-        webLogoFileId,
-        faviconUrl: faviconFileId ? null : faviconUrl.trim() || null,
-        faviconFileId,
-        pubgmLogoUrl: pubgmLogoFileId ? null : pubgmLogoUrl.trim() || null,
-        pubgmLogoFileId,
-        mlLogoUrl: mlLogoFileId ? null : mlLogoUrl.trim() || null,
-        mlLogoFileId,
-        ffLogoUrl: ffLogoFileId ? null : ffLogoUrl.trim() || null,
-        ffLogoFileId,
+        siteName: (overrides.siteName ?? siteName).trim() || 'Esport Peninjauan',
+        webLogoUrl: nextWebUrl,
+        webLogoFileId: nextWebFileId,
+        faviconUrl: nextFavUrl,
+        faviconFileId: nextFavFileId,
+        pubgmLogoUrl: nextPubgmUrl,
+        pubgmLogoFileId: nextPubgmFileId,
+        mlLogoUrl: nextMlUrl,
+        mlLogoFileId: nextMlFileId,
+        ffLogoUrl: nextFfUrl,
+        ffLogoFileId: nextFfFileId,
       });
       queryClient.setQueryData(['site_settings'], saved);
       void queryClient.invalidateQueries({ queryKey: ['site_settings'] });
-      const msg = 'Pengaturan Web, Logo Falcon/Favicon & Logo Game berhasil disimpan.';
+      const msg =
+        customToastTitle ??
+        'Pengaturan Web, Logo Falcon/Favicon & Logo Game berhasil disimpan.';
       setSettingsMsg(msg);
       toast.success('Pengaturan tersimpan', msg);
     } catch (err) {
@@ -181,6 +259,11 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
     } finally {
       setSavingSettings(false);
     }
+  };
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await persistSettingsPayload();
   };
 
   const handleTestSupabase = async () => {
@@ -321,6 +404,13 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
               setFileId(null);
               setFileName(null);
               setMime(null);
+              const patch =
+                game === 'pubgm'
+                  ? { pubgmLogoFileId: null, pubgmLogoUrl: null }
+                  : game === 'ml'
+                    ? { mlLogoFileId: null, mlLogoUrl: null }
+                    : { ffLogoFileId: null, ffLogoUrl: null };
+              void persistSettingsPayload(patch, `Logo ${GAME_META[game].shortName} direset ke emblem bawaan.`);
             }}
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
           >
@@ -345,11 +435,25 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
           setFileName(meta.fileName);
           setMime(meta.mimeType);
           setUrlVal('');
+          const patch =
+            game === 'pubgm'
+              ? { pubgmLogoFileId: meta.fileId, pubgmLogoUrl: null }
+              : game === 'ml'
+                ? { mlLogoFileId: meta.fileId, mlLogoUrl: null }
+                : { ffLogoFileId: meta.fileId, ffLogoUrl: null };
+          void persistSettingsPayload(patch, `Logo ${GAME_META[game].shortName} berhasil diperbarui!`);
         }}
         onClear={() => {
           setFileId(null);
           setFileName(null);
           setMime(null);
+          const patch =
+            game === 'pubgm'
+              ? { pubgmLogoFileId: null, pubgmLogoUrl: null }
+              : game === 'ml'
+                ? { mlLogoFileId: null, mlLogoUrl: null }
+                : { ffLogoFileId: null, ffLogoUrl: null };
+          void persistSettingsPayload(patch, `Logo ${GAME_META[game].shortName} dihapus.`);
         }}
       />
 
@@ -391,7 +495,9 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
               <h2 className="text-base font-display font-extrabold text-[#12161F] dark:text-[#F1F5F9]">
                 {driveAuth.connected
                   ? `Google Drive Aktif (${driveAuth.userEmail ?? 'Akun Terhubung'})`
-                  : 'Hubungkan Google Drive untuk Upload Berkas'}
+                  : driveAuth.needsReconnect
+                    ? `Otorisasi Ulang Google Drive (${driveAuth.userEmail ?? 'Sesi Refresh'})`
+                    : 'Hubungkan Google Drive untuk Upload Berkas'}
               </h2>
             </div>
           </div>
@@ -414,6 +520,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
                   setDriveErr(null);
                   try {
                     await signInWithGoogleDrive();
+                    toast.success('Google Drive terhubung', 'Upload file/foto sekarang otomatis masuk ke folder Esport Peninjauan di Drive Anda.');
                   } catch (err) {
                     setDriveErr(
                       err instanceof Error ? err.message : 'Gagal menghubungkan Google Drive.',
@@ -446,7 +553,9 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
                   <span className="gsi-material-button-contents">
                     {driveAuth.loading
                       ? 'Menghubungkan...'
-                      : 'Sign in with Google — Hubungkan Drive'}
+                      : driveAuth.needsReconnect
+                        ? 'Otorisasi Ulang Google Drive'
+                        : 'Sign in with Google — Hubungkan Drive'}
                   </span>
                 </span>
               </button>
@@ -601,6 +710,10 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
                     setWebLogoFileId(null);
                     setWebLogoFileName(null);
                     setWebLogoMime(null);
+                    void persistSettingsPayload(
+                      { webLogoFileId: null, webLogoUrl: null },
+                      'Logo Web utama berhasil direset.',
+                    );
                   }}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
                   title="Reset logo web"
@@ -640,11 +753,19 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
                 setWebLogoFileName(meta.fileName);
                 setWebLogoMime(meta.mimeType);
                 setWebLogoUrl('');
+                void persistSettingsPayload(
+                  { webLogoFileId: meta.fileId, webLogoUrl: null },
+                  'Logo Web Utama berhasil disimpan & diperbarui!',
+                );
               }}
               onClear={() => {
                 setWebLogoFileId(null);
                 setWebLogoFileName(null);
                 setWebLogoMime(null);
+                void persistSettingsPayload(
+                  { webLogoFileId: null, webLogoUrl: null },
+                  'Logo Web Utama berhasil dihapus.',
+                );
               }}
             />
 
@@ -658,7 +779,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
                   setWebLogoFileName(null);
                 }
               }}
-              placeholder="Atau tempel URL gambar Logo Web..."
+              placeholder="Atau tempel URL gambar Logo Web (lalu klik Simpan)..."
               className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#2563EB]"
             />
           </div>
@@ -696,6 +817,10 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
                     setFaviconFileId(null);
                     setFaviconFileName(null);
                     setFaviconMime(null);
+                    void persistSettingsPayload(
+                      { faviconFileId: null, faviconUrl: null },
+                      'Logo Falcon / Favicon berhasil direset.',
+                    );
                   }}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
                   title="Reset logo favicon / falcon"
@@ -721,11 +846,19 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
                 setFaviconFileName(meta.fileName);
                 setFaviconMime(meta.mimeType);
                 setFaviconUrl('');
+                void persistSettingsPayload(
+                  { faviconFileId: meta.fileId, faviconUrl: null },
+                  'Logo Falcon / Favicon berhasil disimpan & diterapkan di tab browser!',
+                );
               }}
               onClear={() => {
                 setFaviconFileId(null);
                 setFaviconFileName(null);
                 setFaviconMime(null);
+                void persistSettingsPayload(
+                  { faviconFileId: null, faviconUrl: null },
+                  'Logo Falcon / Favicon berhasil dihapus.',
+                );
               }}
             />
 
