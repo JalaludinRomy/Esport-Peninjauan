@@ -7,6 +7,7 @@ import type {
   TeamStandingRow,
 } from '../types/database.ts';
 import { GAME_META } from './assets.ts';
+import { rankMvpPlayers } from './scoring.ts';
 import { fetchCachedImageUrl } from './storage.ts';
 
 export type PosterKind =
@@ -265,15 +266,25 @@ export async function renderTournamentPoster(
   const padX = 56;
   const headerY = 48;
 
+  const gameLogoUrl =
+    game === 'pubgm'
+      ? input.siteSettings?.pubgmLogoUrl
+      : game === 'ml'
+        ? input.siteSettings?.mlLogoUrl
+        : input.siteSettings?.ffLogoUrl;
+  const gameLogoFileId =
+    game === 'pubgm'
+      ? input.siteSettings?.pubgmLogoFileId
+      : game === 'ml'
+        ? input.siteSettings?.mlLogoFileId
+        : input.siteSettings?.ffLogoFileId;
+
   const [brandImg, gameImg] = await Promise.all([
     resolveSafeCanvasImage(
-      input.siteSettings?.brandLogoUrl,
-      input.siteSettings?.brandLogoFileId,
+      input.siteSettings?.webLogoUrl,
+      input.siteSettings?.webLogoFileId,
     ),
-    resolveSafeCanvasImage(
-      input.siteSettings?.gameLogos?.[game]?.logoUrl,
-      input.siteSettings?.gameLogos?.[game]?.logoFileId,
-    ),
+    resolveSafeCanvasImage(gameLogoUrl, gameLogoFileId),
   ]);
 
   if (brandImg) {
@@ -472,15 +483,16 @@ export async function renderTournamentPoster(
       }
 
       // Rank pill
-      const pillColor = index === 0 ? palette.accent : index < 3 ? '#3B82F6' : palette.cardAltBg;
-      const pillText = index === 0 ? palette.accentText : index < 3 ? '#FFFFFF' : palette.textMuted;
+      const displayRank = row.rank > 0 ? row.rank : index + 1;
+      const pillColor = displayRank === 1 ? palette.accent : displayRank <= 3 ? '#3B82F6' : palette.cardAltBg;
+      const pillText = displayRank === 1 ? palette.accentText : displayRank <= 3 ? '#FFFFFF' : palette.textMuted;
       drawRoundedRect(ctx, padX + 24, midY - 16, 44, 32, 10);
       ctx.fillStyle = pillColor;
       ctx.fill();
       ctx.fillStyle = pillText;
       ctx.font = '800 17px "Plus Jakarta Sans", system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(`#${index + 1}`, padX + 46, midY);
+      ctx.fillText(`#${displayRank}`, padX + 46, midY);
 
       // Team name
       ctx.textAlign = 'left';
@@ -503,9 +515,7 @@ export async function renderTournamentPoster(
       ctx.textAlign = 'left';
     });
   } else if (input.kind === 'pubgm_mvp' || input.kind === 'ff_mvp') {
-    const sortedPlayers = [...(input.players ?? [])].sort(
-      (a, b) => b.totalKills - a.totalKills,
-    );
+    const sortedPlayers = rankMvpPlayers(input.players ?? [], input.standings ?? []);
     const mvp = sortedPlayers[0];
 
     const mvpHeroImg = mvp
@@ -634,7 +644,7 @@ export async function renderTournamentPoster(
       ctx.fillStyle = palette.textPrimary;
       ctx.font = '800 18px "Plus Jakarta Sans", system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(`#${i + 2}`, padX + 46, midY);
+      ctx.fillText(`#${p.mvpRank}`, padX + 46, midY);
 
       ctx.textAlign = 'left';
       ctx.fillStyle = palette.textPrimary;
@@ -920,7 +930,7 @@ export function buildPosterCaption(input: PosterRenderInput): string {
   if (input.kind === 'pubgm_standings' || input.kind === 'ff_standings') {
     const top3 = (input.standings ?? []).slice(0, 3);
     const lines = top3.map(
-      (r, i) => `#${i + 1} ${r.teamName} — ${r.totalPoints} Pts (${r.winsCount} ${gameMeta.winLabel})`,
+      (r, i) => `#${r.rank > 0 ? r.rank : i + 1} ${r.teamName} — ${r.totalPoints} Pts (${r.winsCount} ${gameMeta.winLabel})`,
     );
     return [
       `🏆 UPDATE KLASEMEN SEMENTARA ${gameMeta.name.toUpperCase()}`,
@@ -933,11 +943,9 @@ export function buildPosterCaption(input: PosterRenderInput): string {
   }
 
   if (input.kind === 'pubgm_mvp' || input.kind === 'ff_mvp') {
-    const top3 = [...(input.players ?? [])]
-      .sort((a, b) => b.totalKills - a.totalKills)
-      .slice(0, 3);
+    const top3 = rankMvpPlayers(input.players ?? [], input.standings ?? []).slice(0, 3);
     const lines = top3.map(
-      (p, i) => `#${i + 1} ${p.nickname} (${p.teamName}) — ${p.totalKills} Kills`,
+      (p) => `#${p.mvpRank} ${p.nickname} (${p.teamName}) — ${p.totalKills} Kills`,
     );
     return [
       `🎯 TOP MVP SEMENTARA ${gameMeta.name.toUpperCase()}`,

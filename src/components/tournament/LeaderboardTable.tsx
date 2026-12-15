@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Award, Crosshair, Search } from 'lucide-react';
 import type { Player, TeamStandingRow } from '../../types/database.ts';
+import { rankMvpPlayers } from '../../lib/scoring.ts';
 import { PlayerAvatar } from '../shared/PlayerAvatar.tsx';
 import { GameLogo } from '../shared/GameLogo.tsx';
 import { TeamAvatar } from '../shared/TeamAvatar.tsx';
@@ -26,10 +27,10 @@ export function LeaderboardTable({
       s.shortTag.toLowerCase().includes(search.toLowerCase()),
   );
 
-  const topMvps = [...players]
-    .filter((p) => p.game === game)
-    .sort((a, b) => b.totalKills - a.totalKills)
-    .slice(0, 10);
+  const topMvps = rankMvpPlayers(
+    players.filter((p) => p.game === game),
+    standings,
+  ).slice(0, 10);
 
   const isPubgm = game === 'pubgm';
   const rank1Badge = isPubgm
@@ -54,7 +55,7 @@ export function LeaderboardTable({
                 Klasemen Tim Real-Time
               </h2>
               <p className="text-xs text-[#64748B] dark:text-[#94A3B8] truncate">
-                Total Poin = Placement Point + Kill Tim ({winLabel} tie-breaker)
+                Total Poin = Placement + Kill ({winLabel} · Place Pts · Kill · Skor/Rank Terbaik)
               </p>
             </div>
           </div>
@@ -105,6 +106,11 @@ export function LeaderboardTable({
                     >
                       <td className="py-3 pl-4 pr-2 font-mono-tabular font-bold">
                         <span
+                          title={
+                            row.isTied
+                              ? 'Peringkat seri — seluruh tie-breaker poin, win, dan placement terbaik identik'
+                              : undefined
+                          }
                           className={`inline-flex items-center justify-center w-6 h-6 rounded-lg text-[11px] ${
                             row.rank === 1
                               ? rank1Badge
@@ -125,12 +131,22 @@ export function LeaderboardTable({
                             size="sm"
                           />
                           <div className="min-w-0 flex-1">
-                            <p
-                              title={row.teamName}
-                              className="font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
-                            >
-                              {row.teamName}
-                            </p>
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <p
+                                title={row.teamName}
+                                className="font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                              >
+                                {row.teamName}
+                              </p>
+                              {row.isTied && (
+                                <span
+                                  title="Nilai total dan seluruh tie-breaker seri dengan tim lain"
+                                  className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 text-[9px] font-extrabold shrink-0"
+                                >
+                                  SERI
+                                </span>
+                              )}
+                            </div>
                             <p
                               title={row.shortTag}
                               className="text-[11px] text-[#64748B] dark:text-[#94A3B8] font-mono-tabular truncate"
@@ -190,7 +206,7 @@ export function LeaderboardTable({
               Belum ada data kill pemain individu.
             </div>
           ) : (
-            topMvps.map((player, index) => (
+            topMvps.map((player) => (
               <div
                 key={player.id}
                 className="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3"
@@ -198,12 +214,12 @@ export function LeaderboardTable({
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
                   <span
                     className={`w-6 h-6 rounded-lg font-mono-tabular text-[11px] font-bold flex items-center justify-center shrink-0 ${
-                      index === 0
+                      player.mvpRank === 1
                         ? rank1Badge
                         : 'bg-[#F1F4F8] dark:bg-[#1A2430] text-[#64748B] dark:text-[#94A3B8]'
                     }`}
                   >
-                    {index + 1}
+                    {player.mvpRank}
                   </span>
                   <PlayerAvatar
                     nickname={player.nickname}
@@ -212,17 +228,27 @@ export function LeaderboardTable({
                     size="sm"
                   />
                   <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <p
+                        title={player.nickname}
+                        className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                      >
+                        {player.nickname}
+                      </p>
+                      {player.isTied && (
+                        <span
+                          title="Total kill, rata-rata kill, dan poin tim seri"
+                          className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 text-[9px] font-extrabold shrink-0"
+                        >
+                          SERI
+                        </span>
+                      )}
+                    </div>
                     <p
-                      title={player.nickname}
-                      className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
-                    >
-                      {player.nickname}
-                    </p>
-                    <p
-                      title={`${player.teamName} · ${player.roleInTeam}`}
+                      title={`${player.teamName} · ${player.roleInTeam} · Avg ${player.avgKills}/match`}
                       className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate"
                     >
-                      {player.teamName} · {player.roleInTeam}
+                      {player.teamName} · {player.matchesPlayed > 0 ? `Avg ${player.avgKills}/m` : player.roleInTeam}
                     </p>
                   </div>
                 </div>

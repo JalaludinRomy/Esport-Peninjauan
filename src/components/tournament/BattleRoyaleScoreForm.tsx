@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Trash2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Trash2 } from 'lucide-react';
 import type {
+  ActivityFeedItem,
   MatchPlayerLog,
   MatchResult,
   Player,
@@ -43,6 +44,21 @@ export function BattleRoyaleScoreForm({
   const activeTeamId = selectedTeamId || teams[0]?.id || '';
   const selectedTeam = teams.find((t) => t.id === activeTeamId);
 
+  const submittedTeamIdsForMatch = useMemo(() => {
+    const cleanMatch = Math.max(1, Math.floor(matchNumber));
+    const set = new Set<string>();
+    for (const r of results) {
+      if (r.matchNumber === cleanMatch) {
+        set.add(r.teamId);
+      }
+    }
+    return set;
+  }, [results, matchNumber]);
+
+  const isDuplicateForTeam = Boolean(
+    selectedTeam && submittedTeamIdsForMatch.has(selectedTeam.id),
+  );
+
   const teamPlayers = useMemo(
     () => players.filter((p) => p.teamId === activeTeamId),
     [players, activeTeamId],
@@ -68,26 +84,77 @@ export function BattleRoyaleScoreForm({
       return;
     }
 
+    const cleanMatch = Math.max(1, Math.floor(matchNumber));
+    if (submittedTeamIdsForMatch.has(selectedTeam.id)) {
+      const dupMsg = `Skor ${selectedTeam.name} pada ${meta.unitLabel} #${cleanMatch} sudah tercatat. Hapus entri lama di Riwayat Input jika ingin mengganti nilai.`;
+      setFeedback({ type: 'err', text: dupMsg });
+      toast.error('Skor ganda dicegah', dupMsg);
+      return;
+    }
+
+    const submittedKills = teamPlayers.map((p) => ({
+      playerId: p.id,
+      kills: Math.max(0, Math.floor(Number(killInputs[p.id] ?? 0))),
+    }));
+    const killDeltaMap = new Map(submittedKills.map((k) => [k.playerId, k.kills]));
+
     setSaving(true);
     try {
-      await apiPost('/api/match-results', {
+      const resp = await apiPost<{
+        id: string;
+        totalPoints: number;
+        result?: MatchResult;
+        logs?: MatchPlayerLog[];
+        feedItem?: ActivityFeedItem;
+      }>('/api/match-results', {
         seasonId,
         game,
-        matchNumber: Math.max(1, Math.floor(matchNumber)),
+        matchNumber: cleanMatch,
         mapName,
         teamId: selectedTeam.id,
         placement: Math.max(1, Math.floor(placement)),
-        playerKills: teamPlayers.map((p) => ({
-          playerId: p.id,
-          kills: Math.max(0, Math.floor(Number(killInputs[p.id] ?? 0))),
-        })),
+        playerKills: submittedKills,
       });
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['match_results'] }),
-        queryClient.invalidateQueries({ queryKey: ['match_player_logs'] }),
-        queryClient.invalidateQueries({ queryKey: ['players'] }),
-        queryClient.invalidateQueries({ queryKey: ['activity_feed'] }),
-      ]);
+
+      // Instant optimistic/cache update so UI responds in 0ms
+      if (resp.result) {
+        queryClient.setQueryData<MatchResult[]>(
+          ['match_results', seasonId, game],
+          (prev = []) => [...prev, resp.result!],
+        );
+      }
+      if (resp.logs && resp.logs.length > 0) {
+        queryClient.setQueryData<MatchPlayerLog[]>(
+          ['match_player_logs', seasonId, game],
+          (prev = []) => [...prev, ...resp.logs!],
+        );
+      }
+      queryClient.setQueryData<Player[]>(
+        ['players', seasonId, game],
+        (prev = []) =>
+          prev.map((p) => {
+            if (p.teamId !== selectedTeam.id) return p;
+            const added = killDeltaMap.get(p.id) ?? 0;
+            return {
+              ...p,
+              totalKills: p.totalKills + added,
+              matchesPlayed: p.matchesPlayed + 1,
+            };
+          }),
+      );
+      if (resp.feedItem) {
+        queryClient.setQueryData<ActivityFeedItem[]>(
+          ['activity_feed', seasonId],
+          (prev = []) => [resp.feedItem!, ...prev].slice(0, 40),
+        );
+      }
+
+      // Non-blocking background sync
+      void queryClient.invalidateQueries({ queryKey: ['match_results'] });
+      void queryClient.invalidateQueries({ queryKey: ['match_player_logs'] });
+      void queryClient.invalidateQueries({ queryKey: ['players'] });
+      void queryClient.invalidateQueries({ queryKey: ['activity_feed'] });
+
       setKillInputs({});
       const okMsg = `Skor ${selectedTeam.name} (${previewScore.totalPoints} Pts) tersimpan & live di Homepage!`;
       setFeedback({ type: 'ok', text: okMsg });
@@ -104,11 +171,13 @@ export function BattleRoyaleScoreForm({
   const handleDeleteResult = async (result: MatchResult) => {
     try {
       await apiDelete(`/api/match-results/${encodeURIComponent(result.id)}`);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['match_results'] }),
-        queryClient.invalidateQueries({ queryKey: ['match_player_logs'] }),
-        queryClient.invalidateQueries({ queryKey: ['players'] }),
-      ]);
+      queryClient.setQueryData<MatchResult[]>(
+        ['match_results', seasonId, game],
+        (prev = []) => prev.filter((r) => r.id !== result.id),
+      );
+      void queryClient.invalidateQueries({ queryKey: ['match_results'] });
+      void queryClient.invalidateQueries({ queryKey: ['match_player_logs'] });
+      void queryClient.invalidateQueries({ queryKey: ['players'] });
       toast.info('Hasil match dihapus', `${result.teamName} (#${result.matchNumber}) telah dihapus.`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal menghapus hasil.';
@@ -185,17 +254,22 @@ export function BattleRoyaleScoreForm({
               onChange={(e) => {
                 setSelectedTeamId(e.target.value);
                 setKillInputs({});
+                setFeedback(null);
               }}
               className="w-full px-3.5 py-2.5 rounded-xl bg-[#F1F4F8] dark:bg-[#1A2430] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none truncate border border-transparent focus:border-[#2563EB]"
             >
               {teams.length === 0 ? (
                 <option value="">Belum ada tim terdaftar</option>
               ) : (
-                teams.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name} ({t.shortTag})
-                  </option>
-                ))
+                teams.map((t) => {
+                  const done = submittedTeamIdsForMatch.has(t.id);
+                  return (
+                    <option key={t.id} value={t.id}>
+                      {done ? '✓ ' : ''}
+                      {t.name} ({t.shortTag}){done ? ' — Sudah Input' : ''}
+                    </option>
+                  );
+                })
               )}
             </select>
           </div>
@@ -214,6 +288,19 @@ export function BattleRoyaleScoreForm({
             />
           </div>
         </div>
+
+        {isDuplicateForTeam && selectedTeam && (
+          <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-xs font-medium text-amber-800 dark:text-amber-300 flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>
+              Tim <strong>{selectedTeam.name}</strong> sudah diinput pada{' '}
+              <strong>
+                {meta.unitLabel} #{Math.max(1, Math.floor(matchNumber))}
+              </strong>
+              . Ubah nomor match atau hapus entri lama di tabel sebelah kanan untuk mengganti nilai.
+            </span>
+          </div>
+        )}
 
         {/* Per-player kill inputs with locked scroll container */}
         <div className="space-y-2">
@@ -299,10 +386,14 @@ export function BattleRoyaleScoreForm({
 
         <button
           type="submit"
-          disabled={saving || teams.length === 0}
+          disabled={saving || teams.length === 0 || isDuplicateForTeam}
           className={`w-full py-3 rounded-full text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer ${submitBtnClass}`}
         >
-          {saving ? 'Mempublikasikan Skor...' : `Publikasikan Skor ${meta.unitLabel}`}
+          {saving
+            ? 'Menyimpan Skor...'
+            : isDuplicateForTeam
+              ? `Skor ${meta.unitLabel} #${Math.max(1, Math.floor(matchNumber))} Sudah Terinput`
+              : `Publikasikan Skor ${meta.unitLabel}`}
         </button>
       </form>
 

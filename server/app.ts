@@ -973,7 +973,7 @@ export function createApiApp(): express.Express {
         }
 
         const id = `season_${game}_${seasonNumber}_${Date.now().toString(36)}`;
-        await dbStore.createSeason({
+        const createdSeason = await dbStore.createSeason({
           id,
           game,
           name: name.slice(0, 120),
@@ -994,7 +994,7 @@ export function createApiApp(): express.Express {
           createdBy: req.authUser!.sub,
         });
 
-        res.status(201).json({ id, game });
+        res.status(201).json({ id, game, season: createdSeason });
       } catch (err) {
         console.error('[POST /api/seasons]', err);
         res.status(500).json({ error: 'Gagal membuat season baru.' });
@@ -1017,6 +1017,35 @@ export function createApiApp(): express.Express {
         if (typeof req.body?.game === 'string' && VALID_GAMES.has(req.body.game)) {
           patch.game = req.body.game as GameSlug;
         }
+        if (typeof req.body?.name === 'string') {
+          const cleanName = req.body.name.trim().slice(0, 120);
+          if (cleanName.length < 2) {
+            res.status(400).json({ error: 'Nama season minimal 2 karakter.' });
+            return;
+          }
+          patch.name = cleanName;
+        }
+        if (req.body?.seasonNumber !== undefined) {
+          patch.seasonNumber = Math.max(
+            1,
+            Math.min(999, Math.floor(Number(req.body.seasonNumber))),
+          );
+        }
+        if (typeof req.body?.prizePool === 'string' && req.body.prizePool.trim()) {
+          patch.prizePool = req.body.prizePool.trim().slice(0, 60);
+        }
+        if (req.body?.maxTeamsPerGame !== undefined) {
+          patch.maxTeamsPerGame = Math.max(
+            4,
+            Math.min(64, Math.floor(Number(req.body.maxTeamsPerGame))),
+          );
+        }
+        if (typeof req.body?.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.body.startDate)) {
+          patch.startDate = req.body.startDate;
+        }
+        if (typeof req.body?.endDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.body.endDate)) {
+          patch.endDate = req.body.endDate;
+        }
         if (req.body?.status === 'ACTIVE' || req.body?.status === 'ARCHIVED') {
           patch.status = req.body.status;
         }
@@ -1030,8 +1059,8 @@ export function createApiApp(): express.Express {
               ? req.body.skMimeType
               : null;
         }
-        await dbStore.updateSeason(id, patch);
-        res.json({ ok: true });
+        const updated = await dbStore.updateSeason(id, patch);
+        res.json({ ok: true, season: updated });
       } catch (err) {
         console.error('[PATCH /api/seasons/:id]', err);
         res.status(500).json({ error: 'Gagal memperbarui season.' });
@@ -1449,7 +1478,7 @@ export function createApiApp(): express.Express {
         }),
       );
 
-      await dbStore.createTeamWithPlayers(
+      const savedTeam = await dbStore.createTeamWithPlayers(
         {
           id: teamId,
           seasonId,
@@ -1484,7 +1513,12 @@ export function createApiApp(): express.Express {
         },
       );
 
-      res.status(201).json({ id: teamId });
+      res.status(201).json({
+        id: teamId,
+        team: savedTeam.team,
+        players: savedTeam.players,
+        feedItem: savedTeam.feedItem,
+      });
     } catch (err) {
       console.error('[POST /api/teams]', err);
       res.status(500).json({ error: 'Gagal mendaftarkan tim.' });
@@ -1566,14 +1600,23 @@ export function createApiApp(): express.Express {
         return;
       }
 
-      const team = await dbStore.getTeam(teamId);
+      const [team, teamPlayers, existingDuplicate] = await Promise.all([
+        dbStore.getTeam(teamId),
+        dbStore.listTeamPlayers(teamId),
+        dbStore.findDuplicateMatchResult(seasonId, game, matchNumber, teamId),
+      ]);
+
       if (!team || team.game !== game || team.seasonId !== seasonId) {
         res.status(404).json({ error: 'Tim tidak ditemukan pada cabang/season ini.' });
         return;
       }
+      if (existingDuplicate) {
+        res.status(409).json({
+          error: `Skor ${team.name} untuk ${GAME_META[game].unitLabel} #${matchNumber} sudah tercatat. Hapus entri lama di Riwayat Input jika ingin mengubah nilai.`,
+        });
+        return;
+      }
 
-      const seasonPlayers = await dbStore.listPlayers(seasonId, game);
-      const teamPlayers = seasonPlayers.filter((p) => p.teamId === team.id);
       const killMap = new Map<string, number>();
       for (const entry of playerKillsInput) {
         const pid = cleanId(entry?.playerId);
@@ -1602,7 +1645,7 @@ export function createApiApp(): express.Express {
         recordedBy: req.authUser!.sub,
       }));
 
-      await dbStore.createMatchResultWithLogs(
+      const saved = await dbStore.createMatchResultWithLogs(
         {
           id: resultId,
           seasonId,
@@ -1634,7 +1677,13 @@ export function createApiApp(): express.Express {
         },
       );
 
-      res.status(201).json({ id: resultId, totalPoints: calc.totalPoints });
+      res.status(201).json({
+        id: resultId,
+        totalPoints: calc.totalPoints,
+        result: saved.result,
+        logs: saved.logs,
+        feedItem: saved.feedItem,
+      });
     } catch (err) {
       console.error('[POST /api/match-results]', err);
       res.status(500).json({ error: 'Gagal menyimpan skor pertandingan.' });
@@ -1847,9 +1896,12 @@ export function createApiApp(): express.Express {
         return;
       }
 
-      const mlTeams = await dbStore.listTeams(existing.seasonId, 'ml');
       const editTeamAId = cleanId(req.body?.teamAId) || null;
       const editTeamBId = cleanId(req.body?.teamBId) || null;
+      const mlTeams =
+        editTeamAId || editTeamBId
+          ? await dbStore.listTeams(existing.seasonId, 'ml')
+          : [];
       const teamA = mlTeams.find((t) => t.id === editTeamAId);
       const teamB = mlTeams.find((t) => t.id === editTeamBId);
 
@@ -1866,6 +1918,13 @@ export function createApiApp(): express.Express {
       const mvpPlayerName = req.body?.mvpPlayerName
         ? String(req.body.mvpPlayerName).trim().slice(0, 60)
         : null;
+
+      if (status === 'DONE' && scoreA === scoreB) {
+        res.status(400).json({
+          error: 'Skor seri tidak diperbolehkan saat match selesai (DONE). Tentukan pemenang dengan skor berbeda.',
+        });
+        return;
+      }
 
       let winnerId: string | null = null;
       let winnerName: string | null = null;

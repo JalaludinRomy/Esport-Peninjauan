@@ -104,8 +104,10 @@ interface TimedCache<T> {
 }
 
 const CACHE_TTL_MS = 4000;
+const COMMITTEE_CACHE_TTL_MS = 15_000;
 let seasonsCache: TimedCache<Season[]> | null = null;
 let siteSettingsCache: TimedCache<SiteSettings> | null = null;
+const committeeByIdCache = new Map<string, TimedCache<StoredCommitteeRecord>>();
 let notificationsCache: TimedCache<
   {
     id: string;
@@ -127,6 +129,14 @@ function invalidateSiteSettingsCache() {
 
 function invalidateNotificationsCache() {
   notificationsCache = null;
+}
+
+function invalidateCommitteeCache(id?: string) {
+  if (id) {
+    committeeByIdCache.delete(id);
+  } else {
+    committeeByIdCache.clear();
+  }
 }
 
 function mapSiteSettings(row: Record<string, unknown>): SiteSettings {
@@ -389,6 +399,11 @@ export const dbStore = {
   },
 
   async getCommitteeById(id: string): Promise<StoredCommitteeRecord | null> {
+    const now = Date.now();
+    const cached = committeeByIdCache.get(id);
+    if (cached && cached.expiresAt > now) {
+      return cached.value;
+    }
     if (supabase) {
       const { data, error } = await supabase
         .from('committee_accounts')
@@ -396,7 +411,14 @@ export const dbStore = {
         .eq('id', id)
         .maybeSingle();
       assertOk(error, 'committee_accounts.get');
-      return data ? mapCommittee(data as Record<string, unknown>) : null;
+      const mapped = data ? mapCommittee(data as Record<string, unknown>) : null;
+      if (mapped) {
+        committeeByIdCache.set(id, {
+          value: mapped,
+          expiresAt: now + COMMITTEE_CACHE_TTL_MS,
+        });
+      }
+      return mapped;
     }
     return mem.committeeAccounts.get(id) ?? null;
   },
@@ -421,6 +443,7 @@ export const dbStore = {
 
   async upsertCommitteeAccount(record: StoredCommitteeRecord): Promise<void> {
     const now = new Date().toISOString();
+    invalidateCommitteeCache(record.id);
     const full: StoredCommitteeRecord = {
       ...record,
       createdAt: record.createdAt ?? now,
@@ -469,6 +492,7 @@ export const dbStore = {
     }>,
   ): Promise<StoredCommitteeRecord | null> {
     const now = new Date().toISOString();
+    invalidateCommitteeCache(id);
     if (supabase) {
       const dbPatch: Record<string, unknown> = { updated_at: now };
       if (patch.email !== undefined) dbPatch.email = patch.email;
@@ -522,6 +546,7 @@ export const dbStore = {
     assignedBy: string,
   ): Promise<void> {
     const now = new Date().toISOString();
+    invalidateCommitteeCache(id);
     if (supabase) {
       const { error } = await supabase
         .from('committee_accounts')
@@ -547,20 +572,28 @@ export const dbStore = {
     if (seasonsCache && seasonsCache.expiresAt > now) {
       return seasonsCache.value;
     }
+    const sortSeasons = (list: Season[]): Season[] =>
+      [...list].sort((a, b) => {
+        if (a.status !== b.status) return a.status === 'ACTIVE' ? -1 : 1;
+        const aTime = a.updatedAt ?? a.createdAt ?? '';
+        const bTime = b.updatedAt ?? b.createdAt ?? '';
+        if (bTime !== aTime) return bTime.localeCompare(aTime);
+        return b.seasonNumber - a.seasonNumber;
+      });
     if (supabase) {
       const { data, error } = await supabase
         .from('seasons')
         .select('*')
-        .order('season_number', { ascending: false })
+        .order('updated_at', { ascending: false })
         .limit(40);
       assertOk(error, 'seasons.list');
-      const result = (data ?? []).map((r) => mapSeason(r as Record<string, unknown>));
+      const result = sortSeasons(
+        (data ?? []).map((r) => mapSeason(r as Record<string, unknown>)),
+      );
       seasonsCache = { value: result, expiresAt: now + CACHE_TTL_MS };
       return result;
     }
-    const result = Array.from(mem.seasons.values()).sort(
-      (a, b) => b.seasonNumber - a.seasonNumber,
-    );
+    const result = sortSeasons(Array.from(mem.seasons.values()));
     seasonsCache = { value: result, expiresAt: now + CACHE_TTL_MS };
     return result;
   },
@@ -578,13 +611,19 @@ export const dbStore = {
     return mem.seasons.get(id) ?? null;
   },
 
-  async createSeason(season: Season): Promise<void> {
+  async createSeason(season: Season): Promise<Season> {
     const now = new Date().toISOString();
     invalidateSeasonsCache();
     const targetGame: GameSlug =
       season.game === 'pubgm' || season.game === 'ml' || season.game === 'ff'
         ? season.game
         : 'pubgm';
+    const created: Season = {
+      ...season,
+      game: targetGame,
+      createdAt: now,
+      updatedAt: now,
+    };
 
     if (supabase) {
       if (season.status === 'ACTIVE') {
@@ -628,10 +667,10 @@ export const dbStore = {
         console.warn('[seasons.insert fallback] Kolom game belum dimigrasi di Supabase.');
         const { error: fbErr } = await supabase.from('seasons').insert(baseRow);
         assertOk(fbErr, 'seasons.insert');
-        return;
+        return created;
       }
       assertOk(error, 'seasons.insert');
-      return;
+      return created;
     }
     if (season.status === 'ACTIVE') {
       for (const [key, s] of mem.seasons.entries()) {
@@ -640,24 +679,32 @@ export const dbStore = {
         }
       }
     }
-    mem.seasons.set(season.id, { ...season, game: targetGame, createdAt: now, updatedAt: now });
+    mem.seasons.set(season.id, created);
+    return created;
   },
 
   async updateSeason(
     id: string,
     patch: Partial<{
       game: GameSlug;
+      name: string;
+      seasonNumber: number;
+      prizePool: string;
+      maxTeamsPerGame: number;
+      startDate: string;
+      endDate: string;
       status: 'ACTIVE' | 'ARCHIVED';
       skFileId: string | null;
       skFileName: string | null;
       skMimeType: 'image/jpeg' | 'image/png' | 'application/pdf' | null;
     }>,
-  ): Promise<void> {
+  ): Promise<Season | null> {
     const now = new Date().toISOString();
     invalidateSeasonsCache();
     if (supabase) {
       const targetSeason = await this.getSeason(id);
-      const targetGame: GameSlug = patch.game ?? targetSeason?.game ?? 'pubgm';
+      if (!targetSeason) return null;
+      const targetGame: GameSlug = patch.game ?? targetSeason.game ?? 'pubgm';
 
       if (patch.status === 'ACTIVE') {
         const { error: archErr } = await supabase
@@ -679,25 +726,42 @@ export const dbStore = {
       }
       const dbPatch: Record<string, unknown> = { updated_at: now };
       if (patch.game !== undefined) dbPatch.game = patch.game;
+      if (patch.name !== undefined) dbPatch.name = patch.name;
+      if (patch.seasonNumber !== undefined) dbPatch.season_number = patch.seasonNumber;
+      if (patch.prizePool !== undefined) dbPatch.prize_pool = patch.prizePool;
+      if (patch.maxTeamsPerGame !== undefined) dbPatch.max_teams_per_game = patch.maxTeamsPerGame;
+      if (patch.startDate !== undefined) dbPatch.start_date = patch.startDate;
+      if (patch.endDate !== undefined) dbPatch.end_date = patch.endDate;
       if (patch.status !== undefined) dbPatch.status = patch.status;
       if (patch.skFileId !== undefined) dbPatch.sk_file_id = patch.skFileId;
       if (patch.skFileName !== undefined) dbPatch.sk_file_name = patch.skFileName;
       if (patch.skMimeType !== undefined) dbPatch.sk_mime_type = patch.skMimeType;
 
-      const { error } = await supabase.from('seasons').update(dbPatch).eq('id', id);
+      const { data, error } = await supabase
+        .from('seasons')
+        .update(dbPatch)
+        .eq('id', id)
+        .select('*')
+        .maybeSingle();
       if (error && error.message.toLowerCase().includes('game')) {
         const fbPatch = { ...dbPatch };
         delete fbPatch.game;
-        const { error: fbErr } = await supabase.from('seasons').update(fbPatch).eq('id', id);
+        const { data: fbData, error: fbErr } = await supabase
+          .from('seasons')
+          .update(fbPatch)
+          .eq('id', id)
+          .select('*')
+          .maybeSingle();
         assertOk(fbErr, 'seasons.update');
-        return;
+        return fbData ? mapSeason(fbData as Record<string, unknown>) : null;
       }
       assertOk(error, 'seasons.update');
-      return;
+      return data ? mapSeason(data as Record<string, unknown>) : null;
     }
 
     const existing = mem.seasons.get(id);
-    const targetGame: GameSlug = patch.game ?? existing?.game ?? 'pubgm';
+    if (!existing) return null;
+    const targetGame: GameSlug = patch.game ?? existing.game ?? 'pubgm';
     if (patch.status === 'ACTIVE') {
       for (const [key, s] of mem.seasons.entries()) {
         if (key !== id && s.status === 'ACTIVE' && (s.game ?? 'pubgm') === targetGame) {
@@ -705,9 +769,9 @@ export const dbStore = {
         }
       }
     }
-    if (existing) {
-      mem.seasons.set(id, { ...existing, ...patch, updatedAt: now });
-    }
+    const updated: Season = { ...existing, ...patch, updatedAt: now };
+    mem.seasons.set(id, updated);
+    return updated;
   },
 
   async deleteSeason(id: string): Promise<void> {
@@ -825,8 +889,16 @@ export const dbStore = {
     team: Team,
     rosterPlayers: Player[],
     feedItem: ActivityFeedItem,
-  ): Promise<void> {
+  ): Promise<{ team: Team; players: Player[]; feedItem: ActivityFeedItem }> {
     const now = new Date().toISOString();
+    const createdTeam: Team = { ...team, createdAt: now, updatedAt: now };
+    const createdPlayers: Player[] = rosterPlayers.map((p) => ({
+      ...p,
+      createdAt: now,
+      updatedAt: now,
+    }));
+    const createdFeed: ActivityFeedItem = { ...feedItem, createdAt: now };
+
     if (supabase) {
       const { error: tErr } = await supabase.from('teams').insert({
         id: team.id,
@@ -846,38 +918,43 @@ export const dbStore = {
       });
       assertOk(tErr, 'teams.insert');
 
+      const tasks: Promise<unknown>[] = [this.addActivityFeed(feedItem)];
       if (rosterPlayers.length > 0) {
-        const { error: pErr } = await supabase.from('players').insert(
-          rosterPlayers.map((p) => ({
-            id: p.id,
-            season_id: p.seasonId,
-            team_id: p.teamId,
-            team_name: p.teamName,
-            game: p.game,
-            nickname: p.nickname,
-            in_game_id: p.inGameId,
-            role_in_team: p.roleInTeam,
-            photo_url: p.photoUrl ?? null,
-            photo_file_id: p.photoFileId ?? null,
-            total_kills: p.totalKills,
-            matches_played: p.matchesPlayed,
-            created_by: p.createdBy,
-            created_at: now,
-            updated_at: now,
-          })),
+        tasks.push(
+          (async () => {
+            const { error: pErr } = await supabase.from('players').insert(
+              rosterPlayers.map((p) => ({
+                id: p.id,
+                season_id: p.seasonId,
+                team_id: p.teamId,
+                team_name: p.teamName,
+                game: p.game,
+                nickname: p.nickname,
+                in_game_id: p.inGameId,
+                role_in_team: p.roleInTeam,
+                photo_url: p.photoUrl ?? null,
+                photo_file_id: p.photoFileId ?? null,
+                total_kills: p.totalKills,
+                matches_played: p.matchesPlayed,
+                created_by: p.createdBy,
+                created_at: now,
+                updated_at: now,
+              })),
+            );
+            assertOk(pErr, 'players.insert');
+          })(),
         );
-        assertOk(pErr, 'players.insert');
       }
-
-      await this.addActivityFeed(feedItem);
-      return;
+      await Promise.all(tasks);
+      return { team: createdTeam, players: createdPlayers, feedItem: createdFeed };
     }
 
-    mem.teams.set(team.id, { ...team, createdAt: now, updatedAt: now });
-    for (const p of rosterPlayers) {
-      mem.players.set(p.id, { ...p, createdAt: now, updatedAt: now });
+    mem.teams.set(team.id, createdTeam);
+    for (const p of createdPlayers) {
+      mem.players.set(p.id, p);
     }
-    mem.activityFeed.set(feedItem.id, { ...feedItem, createdAt: now });
+    mem.activityFeed.set(feedItem.id, createdFeed);
+    return { team: createdTeam, players: createdPlayers, feedItem: createdFeed };
   },
 
   async deleteTeam(teamId: string): Promise<void> {
@@ -903,6 +980,19 @@ export const dbStore = {
     return Array.from(mem.players.values()).filter(
       (p) => p.seasonId === seasonId && (!game || p.game === game),
     );
+  },
+
+  async listTeamPlayers(teamId: string): Promise<Player[]> {
+    if (supabase) {
+      const { data, error } = await supabase
+        .from('players')
+        .select('*')
+        .eq('team_id', teamId)
+        .limit(12);
+      assertOk(error, 'players.listByTeam');
+      return (data ?? []).map((r) => mapPlayer(r as Record<string, unknown>));
+    }
+    return Array.from(mem.players.values()).filter((p) => p.teamId === teamId);
   },
 
   async getPlayer(id: string): Promise<Player | null> {
@@ -1001,91 +1091,143 @@ export const dbStore = {
     return mem.matchResults.get(id) ?? null;
   },
 
+  async findDuplicateMatchResult(
+    seasonId: string,
+    game: 'pubgm' | 'ff',
+    matchNumber: number,
+    teamId: string,
+  ): Promise<MatchResult | null> {
+    if (supabase) {
+      const { data, error } = await supabase
+        .from('match_results')
+        .select('*')
+        .eq('season_id', seasonId)
+        .eq('game', game)
+        .eq('match_number', matchNumber)
+        .eq('team_id', teamId)
+        .limit(1)
+        .maybeSingle();
+      assertOk(error, 'match_results.findDuplicate');
+      return data ? mapMatchResult(data as Record<string, unknown>) : null;
+    }
+    for (const r of mem.matchResults.values()) {
+      if (
+        r.seasonId === seasonId &&
+        r.game === game &&
+        r.matchNumber === matchNumber &&
+        r.teamId === teamId
+      ) {
+        return r;
+      }
+    }
+    return null;
+  },
+
   async createMatchResultWithLogs(
     result: MatchResult,
     logs: MatchPlayerLog[],
     feedItem: ActivityFeedItem,
-  ): Promise<void> {
+  ): Promise<{
+    result: MatchResult;
+    logs: MatchPlayerLog[];
+    feedItem: ActivityFeedItem;
+  }> {
     const now = new Date().toISOString();
+    const createdResult: MatchResult = { ...result, createdAt: now, updatedAt: now };
+    const createdLogs: MatchPlayerLog[] = logs.map((l) => ({ ...l, createdAt: now }));
+    const createdFeed: ActivityFeedItem = { ...feedItem, createdAt: now };
+
     if (supabase) {
-      const { error: rErr } = await supabase.from('match_results').insert({
-        id: result.id,
-        season_id: result.seasonId,
-        game: result.game,
-        match_number: result.matchNumber,
-        map_name: result.mapName,
-        team_id: result.teamId,
-        team_name: result.teamName,
-        placement: result.placement,
-        placement_points: result.placementPoints,
-        team_kills: result.teamKills,
-        total_points: result.totalPoints,
-        is_winner: result.isWinner,
-        status: result.status,
-        recorded_by: result.recordedBy,
-        created_at: now,
-        updated_at: now,
-      });
-      assertOk(rErr, 'match_results.insert');
+      const playerIds = logs.map((l) => l.playerId);
 
-      if (logs.length > 0) {
-        const { error: lErr } = await supabase.from('match_player_logs').insert(
-          logs.map((l) => ({
-            id: l.id,
-            match_result_id: l.matchResultId,
-            season_id: l.seasonId,
-            game: l.game,
-            match_number: l.matchNumber,
-            team_id: l.teamId,
-            player_id: l.playerId,
-            nickname: l.nickname,
-            kills: l.kills,
-            recorded_by: l.recordedBy,
-            created_at: now,
-          })),
-        );
-        assertOk(lErr, 'match_player_logs.insert');
-
-        const playerIds = logs.map((l) => l.playerId);
-        const { data: playerRows, error: pReadErr } = await supabase
-          .from('players')
-          .select('id, total_kills, matches_played')
-          .in('id', playerIds);
-        assertOk(pReadErr, 'players.batchReadForKills');
-
-        const playerMap = new Map<string, { totalKills: number; matchesPlayed: number }>();
-        for (const row of playerRows ?? []) {
-          const r = row as Record<string, unknown>;
-          playerMap.set(String(r.id), {
-            totalKills: Number(r.total_kills ?? 0),
-            matchesPlayed: Number(r.matches_played ?? 0),
-          });
-        }
-
-        await Promise.all(
-          logs.map(async (l) => {
-            const current = playerMap.get(l.playerId);
-            if (!current) return;
-            const { error: pErr } = await supabase
+      const [{ error: rErr }, playersReadRes] = await Promise.all([
+        supabase.from('match_results').insert({
+          id: result.id,
+          season_id: result.seasonId,
+          game: result.game,
+          match_number: result.matchNumber,
+          map_name: result.mapName,
+          team_id: result.teamId,
+          team_name: result.teamName,
+          placement: result.placement,
+          placement_points: result.placementPoints,
+          team_kills: result.teamKills,
+          total_points: result.totalPoints,
+          is_winner: result.isWinner,
+          status: result.status,
+          recorded_by: result.recordedBy,
+          created_at: now,
+          updated_at: now,
+        }),
+        playerIds.length > 0
+          ? supabase
               .from('players')
-              .update({
-                total_kills: current.totalKills + l.kills,
-                matches_played: current.matchesPlayed + 1,
-                updated_at: now,
-              })
-              .eq('id', l.playerId);
-            assertOk(pErr, 'players.incrementKills');
-          }),
-        );
+              .select('id, total_kills, matches_played')
+              .in('id', playerIds)
+          : Promise.resolve({ data: [], error: null }),
+      ]);
+      assertOk(rErr, 'match_results.insert');
+      assertOk(playersReadRes.error, 'players.batchReadForKills');
+
+      const playerMap = new Map<string, { totalKills: number; matchesPlayed: number }>();
+      for (const row of playersReadRes.data ?? []) {
+        const r = row as Record<string, unknown>;
+        playerMap.set(String(r.id), {
+          totalKills: Number(r.total_kills ?? 0),
+          matchesPlayed: Number(r.matches_played ?? 0),
+        });
       }
 
-      await this.addActivityFeed(feedItem);
-      return;
+      const parallelWrites: Promise<unknown>[] = [this.addActivityFeed(feedItem)];
+
+      if (logs.length > 0) {
+        parallelWrites.push(
+          (async () => {
+            const { error: lErr } = await supabase.from('match_player_logs').insert(
+              logs.map((l) => ({
+                id: l.id,
+                match_result_id: l.matchResultId,
+                season_id: l.seasonId,
+                game: l.game,
+                match_number: l.matchNumber,
+                team_id: l.teamId,
+                player_id: l.playerId,
+                nickname: l.nickname,
+                kills: l.kills,
+                recorded_by: l.recordedBy,
+                created_at: now,
+              })),
+            );
+            assertOk(lErr, 'match_player_logs.insert');
+          })(),
+        );
+
+        for (const l of logs) {
+          const current = playerMap.get(l.playerId);
+          if (!current) continue;
+          parallelWrites.push(
+            (async () => {
+              const { error: pErr } = await supabase
+                .from('players')
+                .update({
+                  total_kills: current.totalKills + l.kills,
+                  matches_played: current.matchesPlayed + 1,
+                  updated_at: now,
+                })
+                .eq('id', l.playerId);
+              assertOk(pErr, 'players.incrementKills');
+            })(),
+          );
+        }
+      }
+
+      await Promise.all(parallelWrites);
+      return { result: createdResult, logs: createdLogs, feedItem: createdFeed };
     }
 
-    mem.matchResults.set(result.id, { ...result, createdAt: now, updatedAt: now });
-    for (const l of logs) {
-      mem.matchPlayerLogs.set(l.id, { ...l, createdAt: now });
+    mem.matchResults.set(result.id, createdResult);
+    for (const l of createdLogs) {
+      mem.matchPlayerLogs.set(l.id, l);
       const pl = mem.players.get(l.playerId);
       if (pl) {
         mem.players.set(pl.id, {
@@ -1096,7 +1238,8 @@ export const dbStore = {
         });
       }
     }
-    mem.activityFeed.set(feedItem.id, { ...feedItem, createdAt: now });
+    mem.activityFeed.set(feedItem.id, createdFeed);
+    return { result: createdResult, logs: createdLogs, feedItem: createdFeed };
   },
 
   async deleteMatchResult(resultId: string): Promise<void> {
@@ -1277,6 +1420,7 @@ export const dbStore = {
         .eq('id', matchId);
       assertOk(error, 'ml_brackets.update');
 
+      const parallelFollowUps: Promise<unknown>[] = [];
       if (advance) {
         const nextPatch =
           advance.nextSlot === 'A'
@@ -1292,13 +1436,22 @@ export const dbStore = {
                 updated_by: advance.updatedBy,
                 updated_at: now,
               };
-        await supabase
-          .from('ml_brackets')
-          .update(nextPatch)
-          .eq('id', advance.nextMatchId);
+        parallelFollowUps.push(
+          (async () => {
+            const { error: advErr } = await supabase
+              .from('ml_brackets')
+              .update(nextPatch)
+              .eq('id', advance.nextMatchId);
+            assertOk(advErr, 'ml_brackets.advance');
+          })(),
+        );
       }
-
-      if (feedItem) await this.addActivityFeed(feedItem);
+      if (feedItem) {
+        parallelFollowUps.push(this.addActivityFeed(feedItem));
+      }
+      if (parallelFollowUps.length > 0) {
+        await Promise.all(parallelFollowUps);
+      }
       return;
     }
 

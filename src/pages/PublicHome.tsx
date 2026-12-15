@@ -19,7 +19,7 @@ import {
 import type { GameSlug, PostCategory, Season } from '../types/database.ts';
 import { GAME_META, GAME_THEME } from '../lib/assets.ts';
 import { parseTimestampMillis } from '../lib/date.ts';
-import { aggregateStandings } from '../lib/scoring.ts';
+import { aggregateStandings, rankMvpPlayers } from '../lib/scoring.ts';
 import { fetchCachedImageUrl } from '../lib/storage.ts';
 import { useToast } from '../lib/toast.tsx';
 import {
@@ -240,8 +240,8 @@ export function PublicHome({
   }, [activeGame, teams, brResults]);
 
   const topMvpPlayers = useMemo(
-    () => [...players].sort((a, b) => b.totalKills - a.totalKills),
-    [players],
+    () => rankMvpPlayers(players, standings),
+    [players, standings],
   );
 
   const mlLiveOrDoneWinner = useMemo(() => {
@@ -272,9 +272,7 @@ export function PublicHome({
         text: `Klasemen 1 Sementara: ${pubgmStandings[0].teamName} (${pubgmStandings[0].totalPoints} Poin · ${pubgmStandings[0].winsCount} WWCD)`,
       });
     }
-    const pubgmMvp = [...tickerPubgmPlayers].sort(
-      (a, b) => b.totalKills - a.totalKills,
-    )[0];
+    const pubgmMvp = rankMvpPlayers(tickerPubgmPlayers, pubgmStandings)[0];
     if (pubgmMvp && pubgmMvp.totalKills > 0) {
       items.push({
         id: 'marquee-pubgm-mvp',
@@ -294,9 +292,7 @@ export function PublicHome({
         text: `Klasemen 1 Sementara: ${ffStandings[0].teamName} (${ffStandings[0].totalPoints} Poin · ${ffStandings[0].winsCount} Booyah)`,
       });
     }
-    const ffMvp = [...tickerFfPlayers].sort(
-      (a, b) => b.totalKills - a.totalKills,
-    )[0];
+    const ffMvp = rankMvpPlayers(tickerFfPlayers, ffStandings)[0];
     if (ffMvp && ffMvp.totalKills > 0) {
       items.push({
         id: 'marquee-ff-mvp',
@@ -308,7 +304,7 @@ export function PublicHome({
 
     // 3. Mobile Legends Match Scores & Advancing Teams
     const interestingMl = tickerMlMatches.filter(
-      (m) => m.status !== 'SCHEDULED' || Boolean(m.winnerName),
+      (m) => m.status !== 'WAITING' || Boolean(m.winnerName),
     );
     interestingMl.slice(0, 4).forEach((m) => {
       const adv = m.winnerName
@@ -537,7 +533,7 @@ export function PublicHome({
               >
                 {gameSeasons.map((s) => (
                   <option key={s.id} value={s.id}>
-                    Season {s.seasonNumber} ({s.status === 'ACTIVE' ? 'Aktif' : 'Arsip'})
+                    {s.name} · S{s.seasonNumber} ({s.status === 'ACTIVE' ? 'Aktif' : 'Arsip'})
                   </option>
                 ))}
               </select>

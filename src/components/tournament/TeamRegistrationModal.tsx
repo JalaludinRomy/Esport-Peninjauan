@@ -1,7 +1,13 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Camera, Loader2, Plus, Trash2, UserPlus, X } from 'lucide-react';
-import type { DocumentMimeType, GameSlug } from '../../types/database.ts';
+import type {
+  ActivityFeedItem,
+  DocumentMimeType,
+  GameSlug,
+  Player,
+  Team,
+} from '../../types/database.ts';
 import { apiPost } from '../../lib/api.ts';
 import {
   GAME_META,
@@ -160,7 +166,12 @@ export function TeamRegistrationModal({
 
     setSaving(true);
     try {
-      await apiPost('/api/teams', {
+      const resp = await apiPost<{
+        id: string;
+        team?: Team;
+        players?: Player[];
+        feedItem?: ActivityFeedItem;
+      }>('/api/teams', {
         seasonId,
         game,
         name: cleanName,
@@ -172,11 +183,28 @@ export function TeamRegistrationModal({
         docMimeType: docMeta?.mimeType ?? null,
         roster: validPlayers.slice(0, 5),
       });
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['teams'] }),
-        queryClient.invalidateQueries({ queryKey: ['players'] }),
-        queryClient.invalidateQueries({ queryKey: ['activity_feed'] }),
-      ]);
+      if (resp.team) {
+        queryClient.setQueryData<Team[]>(
+          ['teams', seasonId, game],
+          (prev = []) => [...prev, resp.team!],
+        );
+      }
+      if (resp.players && resp.players.length > 0) {
+        queryClient.setQueryData<Player[]>(
+          ['players', seasonId, game],
+          (prev = []) => [...prev, ...resp.players!],
+        );
+      }
+      if (resp.feedItem) {
+        queryClient.setQueryData<ActivityFeedItem[]>(
+          ['activity_feed', seasonId],
+          (prev = []) => [resp.feedItem!, ...prev].slice(0, 40),
+        );
+      }
+      void queryClient.invalidateQueries({ queryKey: ['teams'] });
+      void queryClient.invalidateQueries({ queryKey: ['players'] });
+      void queryClient.invalidateQueries({ queryKey: ['activity_feed'] });
+
       setName('');
       setShortTag('');
       setDocMeta(null);

@@ -49,7 +49,7 @@ import {
   signInWithGoogleDrive,
   useGoogleDriveAuth,
 } from '../lib/googleDrive.ts';
-import { aggregateStandings } from '../lib/scoring.ts';
+import { aggregateStandings, rankMvpPlayers } from '../lib/scoring.ts';
 import { uploadTournamentDocument } from '../lib/storage.ts';
 import { isSupabaseRealtimeAvailable } from '../lib/supabase.ts';
 import { useToast } from '../lib/toast.tsx';
@@ -177,6 +177,10 @@ export function Dashboard({
   }, [seasons]);
 
   const [manageSeasonId, setManageSeasonId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setManageSeasonId(null);
+  }, [selectedGame, bentoGame]);
 
   const selectedGameSeasons = useMemo(
     () => seasons.filter((s) => (s.game ?? 'pubgm') === selectedGame),
@@ -359,15 +363,17 @@ export function Dashboard({
   }, [selectedGame, teams, pubgmResults, ffResults]);
 
   const bentoTopMvps = useMemo(() => {
-    return [...allPlayers]
-      .filter((p) => (isAdmin ? true : p.game === allowedGames[0]))
-      .sort((a, b) => b.totalKills - a.totalKills)
-      .slice(0, 3);
-  }, [allPlayers, isAdmin, allowedGames]);
+    const filtered = allPlayers.filter((p) =>
+      isAdmin ? true : p.game === allowedGames[0],
+    );
+    const activeStandings =
+      bentoGame === 'ml' ? [] : bentoStandings;
+    return rankMvpPlayers(filtered, activeStandings).slice(0, 3);
+  }, [allPlayers, isAdmin, allowedGames, bentoGame, bentoStandings]);
 
   const sortedGamePlayers = useMemo(
-    () => [...players].sort((a, b) => b.totalKills - a.totalKills),
-    [players],
+    () => rankMvpPlayers(players, selectedGameStandings),
+    [players, selectedGameStandings],
   );
 
   const docStats = useMemo(() => {
@@ -452,26 +458,99 @@ export function Dashboard({
   } | null>(null);
   const [savingPost, setSavingPost] = useState(false);
 
+  const [savingSeason, setSavingSeason] = useState(false);
+  const [editingSeasonId, setEditingSeasonId] = useState<string | null>(null);
+  const [editSeasonName, setEditSeasonName] = useState('');
+  const [editSeasonNum, setEditSeasonNum] = useState(1);
+  const [editSeasonPrize, setEditSeasonPrize] = useState('');
+  const [editSeasonMaxTeams, setEditSeasonMaxTeams] = useState(16);
+  const [editSeasonStart, setEditSeasonStart] = useState('');
+  const [editSeasonEnd, setEditSeasonEnd] = useState('');
+
+  const startEditSeason = (s: Season) => {
+    setEditingSeasonId(s.id);
+    setEditSeasonName(s.name);
+    setEditSeasonNum(s.seasonNumber);
+    setEditSeasonPrize(s.prizePool);
+    setEditSeasonMaxTeams(s.maxTeamsPerGame);
+    setEditSeasonStart(s.startDate);
+    setEditSeasonEnd(s.endDate);
+  };
+
+  const handleSaveEditSeason = async (target: Season) => {
+    const cleanName = editSeasonName.trim();
+    if (cleanName.length < 2) {
+      toast.error('Nama Season minimal 2 karakter');
+      return;
+    }
+    setSavingSeason(true);
+    setStatusMsg(null);
+    setErrorMsg(null);
+    try {
+      const resp = await apiPatch<{ ok: boolean; season?: Season }>(
+        `/api/seasons/${encodeURIComponent(target.id)}`,
+        {
+          name: cleanName,
+          seasonNumber: Math.max(1, Math.floor(editSeasonNum)),
+          prizePool: editSeasonPrize.trim() || target.prizePool,
+          maxTeamsPerGame: Math.max(4, Math.min(64, editSeasonMaxTeams)),
+          startDate: editSeasonStart || target.startDate,
+          endDate: editSeasonEnd || target.endDate,
+        },
+      );
+      if (resp.season) {
+        queryClient.setQueryData<Season[]>(['seasons'], (prev = []) =>
+          prev.map((row) => (row.id === target.id ? resp.season! : row)),
+        );
+      }
+      void queryClient.invalidateQueries({ queryKey: ['seasons'] });
+      setEditingSeasonId(null);
+      const msg = `Data "${cleanName}" (Season ${Math.max(1, Math.floor(editSeasonNum))}) berhasil diperbarui!`;
+      setStatusMsg(msg);
+      toast.success(msg);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal memperbarui season.';
+      setErrorMsg(msg);
+      toast.error(msg);
+    } finally {
+      setSavingSeason(false);
+    }
+  };
+
   const handleCreateSeason = async (e: React.FormEvent) => {
     e.preventDefault();
     setStatusMsg(null);
     setErrorMsg(null);
+    setSavingSeason(true);
     try {
-      await apiPost('/api/seasons', {
-        game: seasonGame,
-        name:
-          seasonName.trim() ||
-          `${GAME_META[seasonGame].name} — Season ${seasonNumber}`,
-        seasonNumber: Math.max(1, Math.floor(seasonNumber)),
-        prizePool: prizePool.trim() || 'Rp 10.000.000',
-        maxTeamsPerGame: Math.max(4, Math.min(64, maxTeams)),
-        startDate,
-        endDate,
-        skFileId: skMeta?.fileId ?? null,
-        skFileName: skMeta?.fileName ?? null,
-        skMimeType: skMeta?.mimeType ?? null,
-      });
-      await queryClient.invalidateQueries({ queryKey: ['seasons'] });
+      const resp = await apiPost<{ id: string; game: GameSlug; season?: Season }>(
+        '/api/seasons',
+        {
+          game: seasonGame,
+          name:
+            seasonName.trim() ||
+            `${GAME_META[seasonGame].name} — Season ${seasonNumber}`,
+          seasonNumber: Math.max(1, Math.floor(seasonNumber)),
+          prizePool: prizePool.trim() || 'Rp 10.000.000',
+          maxTeamsPerGame: Math.max(4, Math.min(64, maxTeams)),
+          startDate,
+          endDate,
+          skFileId: skMeta?.fileId ?? null,
+          skFileName: skMeta?.fileName ?? null,
+          skMimeType: skMeta?.mimeType ?? null,
+        },
+      );
+      if (resp.season) {
+        queryClient.setQueryData<Season[]>(['seasons'], (prev = []) => {
+          const archivedPrev = prev.map((s) =>
+            (s.game ?? 'pubgm') === seasonGame && s.status === 'ACTIVE'
+              ? { ...s, status: 'ARCHIVED' as const }
+              : s,
+          );
+          return [resp.season!, ...archivedPrev];
+        });
+      }
+      void queryClient.invalidateQueries({ queryKey: ['seasons'] });
       setSkMeta(null);
       const msg = `Season ${seasonNumber} (${GAME_META[seasonGame].shortName}) berhasil dibuat & diaktifkan!`;
       setStatusMsg(msg);
@@ -480,6 +559,8 @@ export function Dashboard({
       const msg = err instanceof Error ? err.message : 'Gagal membuat season.';
       setErrorMsg(msg);
       toast.error(msg);
+    } finally {
+      setSavingSeason(false);
     }
   };
 
@@ -487,11 +568,22 @@ export function Dashboard({
     setStatusMsg(null);
     setErrorMsg(null);
     try {
-      await apiPatch(`/api/seasons/${encodeURIComponent(target.id)}`, {
-        status: 'ACTIVE',
-      });
-      await queryClient.invalidateQueries({ queryKey: ['seasons'] });
-      const msg = `${target.name} kini menjadi Season ACTIVE untuk ${GAME_META[target.game ?? 'pubgm'].shortName}.`;
+      const resp = await apiPatch<{ ok: boolean; season?: Season }>(
+        `/api/seasons/${encodeURIComponent(target.id)}`,
+        { status: 'ACTIVE' },
+      );
+      const targetGame = target.game ?? 'pubgm';
+      queryClient.setQueryData<Season[]>(['seasons'], (prev = []) =>
+        prev.map((s) => {
+          if (s.id === target.id) return resp.season ?? { ...s, status: 'ACTIVE' };
+          if ((s.game ?? 'pubgm') === targetGame && s.status === 'ACTIVE') {
+            return { ...s, status: 'ARCHIVED' };
+          }
+          return s;
+        }),
+      );
+      void queryClient.invalidateQueries({ queryKey: ['seasons'] });
+      const msg = `${target.name} kini menjadi Season ACTIVE untuk ${GAME_META[targetGame].shortName}.`;
       setStatusMsg(msg);
       toast.success(msg);
     } catch (err) {
@@ -508,12 +600,27 @@ export function Dashboard({
     setStatusMsg(null);
     setErrorMsg(null);
     try {
-      await apiPatch(`/api/seasons/${encodeURIComponent(target.id)}`, {
-        skFileId: meta.fileId,
-        skFileName: meta.fileName,
-        skMimeType: meta.mimeType,
-      });
-      await queryClient.invalidateQueries({ queryKey: ['seasons'] });
+      const resp = await apiPatch<{ ok: boolean; season?: Season }>(
+        `/api/seasons/${encodeURIComponent(target.id)}`,
+        {
+          skFileId: meta.fileId,
+          skFileName: meta.fileName,
+          skMimeType: meta.mimeType,
+        },
+      );
+      queryClient.setQueryData<Season[]>(['seasons'], (prev = []) =>
+        prev.map((s) =>
+          s.id === target.id
+            ? resp.season ?? {
+                ...s,
+                skFileId: meta.fileId,
+                skFileName: meta.fileName,
+                skMimeType: meta.mimeType,
+              }
+            : s,
+        ),
+      );
+      void queryClient.invalidateQueries({ queryKey: ['seasons'] });
       const msg = `SK Kepanitiaan berhasil ditautkan ke ${target.name}.`;
       setStatusMsg(msg);
       toast.success(msg);
@@ -527,7 +634,10 @@ export function Dashboard({
   const handleDeleteSeason = async (target: Season) => {
     try {
       await apiDelete(`/api/seasons/${encodeURIComponent(target.id)}`);
-      await queryClient.invalidateQueries({ queryKey: ['seasons'] });
+      queryClient.setQueryData<Season[]>(['seasons'], (prev = []) =>
+        prev.filter((s) => s.id !== target.id),
+      );
+      void queryClient.invalidateQueries({ queryKey: ['seasons'] });
       toast.success(`Season "${target.name}" berhasil dihapus.`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal menghapus season.';
@@ -564,7 +674,7 @@ export function Dashboard({
         coverFileId: postCoverMeta?.fileId ?? null,
         pinned: postPinned,
       });
-      await queryClient.invalidateQueries({ queryKey: ['posts'] });
+      void queryClient.invalidateQueries({ queryKey: ['posts'] });
       setPostTitle('');
       setPostContent('');
       setPostCoverMeta(null);
@@ -586,7 +696,10 @@ export function Dashboard({
       await apiPatch(`/api/posts/${encodeURIComponent(post.id)}`, {
         pinned: !post.pinned,
       });
-      await queryClient.invalidateQueries({ queryKey: ['posts'] });
+      queryClient.setQueryData<Post[]>(['posts', targetSeason?.id ?? null], (prev = []) =>
+        prev.map((p) => (p.id === post.id ? { ...p, pinned: !post.pinned } : p)),
+      );
+      void queryClient.invalidateQueries({ queryKey: ['posts'] });
       toast.success(
         !post.pinned ? 'Postingan disematkan di atas.' : 'Sematan postingan dilepas.',
       );
@@ -601,7 +714,10 @@ export function Dashboard({
   const handleDeletePost = async (postId: string) => {
     try {
       await apiDelete(`/api/posts/${encodeURIComponent(postId)}`);
-      await queryClient.invalidateQueries({ queryKey: ['posts'] });
+      queryClient.setQueryData<Post[]>(['posts', targetSeason?.id ?? null], (prev = []) =>
+        prev.filter((p) => p.id !== postId),
+      );
+      void queryClient.invalidateQueries({ queryKey: ['posts'] });
       const msg = 'Postingan dihapus dari Halaman Utama.';
       setStatusMsg(msg);
       toast.success(msg);
@@ -633,7 +749,16 @@ export function Dashboard({
         photoFileId: uploaded.fileId,
         photoUrl: null,
       });
-      await queryClient.invalidateQueries({ queryKey: ['players'] });
+      queryClient.setQueryData<Player[]>(
+        ['players', targetSeason.id, player.game],
+        (prev = []) =>
+          prev.map((pl) =>
+            pl.id === player.id
+              ? { ...pl, photoFileId: uploaded.fileId, photoUrl: null }
+              : pl,
+          ),
+      );
+      void queryClient.invalidateQueries({ queryKey: ['players'] });
       const msg = `Foto player ${player.nickname} berhasil diperbarui!`;
       setStatusMsg(msg);
       toast.success(msg);
@@ -650,10 +775,16 @@ export function Dashboard({
   const handleDeleteTeam = async (teamId: string) => {
     try {
       await apiDelete(`/api/teams/${encodeURIComponent(teamId)}`);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['teams'] }),
-        queryClient.invalidateQueries({ queryKey: ['players'] }),
-      ]);
+      queryClient.setQueryData(
+        ['teams', targetSeason?.id ?? null, selectedGame],
+        (prev: { id: string }[] = []) => prev.filter((t) => t.id !== teamId),
+      );
+      queryClient.setQueryData<Player[]>(
+        ['players', targetSeason?.id ?? null, selectedGame],
+        (prev = []) => prev.filter((p) => p.teamId !== teamId),
+      );
+      void queryClient.invalidateQueries({ queryKey: ['teams'] });
+      void queryClient.invalidateQueries({ queryKey: ['players'] });
       toast.success('Tim berhasil dihapus dari pendaftaran.');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal menghapus tim.';
@@ -769,7 +900,10 @@ export function Dashboard({
                 Selamat datang, {displayName}
               </h1>
               <p className="text-xs text-[#64748B] dark:text-[#94A3B8] truncate">
-                {targetSeason ? targetSeason.name : 'Esport Peninjauan'} · Dashboard Statistik & Manajemen ({actorRoleLabel})
+                {targetSeason
+                  ? `${targetSeason.name} (Season ${targetSeason.seasonNumber})`
+                  : 'Esport Peninjauan'}{' '}
+                · Dashboard Statistik & Manajemen ({actorRoleLabel})
               </p>
             </div>
 
@@ -883,7 +1017,7 @@ export function Dashboard({
                       <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#12161F]/90 backdrop-blur-xs text-[#F2A900] text-[11px] font-bold shadow-md border border-white/10">
                         <Star className="w-3 h-3 fill-[#F2A900]" />
                         {targetSeason
-                          ? `SK Aktif · Season ${targetSeason.seasonNumber}`
+                          ? `${GAME_META[(targetSeason.game ?? 'pubgm') as GameSlug].shortName} · Season ${targetSeason.seasonNumber}`
                           : 'Portal Terverifikasi'}
                       </span>
                     </div>
@@ -1034,13 +1168,18 @@ export function Dashboard({
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
                     <div className="sm:col-span-5 space-y-2.5">
                       <div>
-                        <p className="text-sm font-display font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
+                        <p
+                          title={bentoSeason ? bentoSeason.name : undefined}
+                          className="text-sm font-display font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                        >
                           {bentoSeason
-                            ? `${GAME_META[bentoGame].shortName} S${bentoSeason.seasonNumber} — Aktif`
+                            ? `${GAME_META[bentoGame].shortName} Season ${bentoSeason.seasonNumber} — Aktif`
                             : 'Ringkasan Season Aktif'}
                         </p>
-                        <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-                          PUBG Mobile · MLBB · Free Fire (Season Terpisah)
+                        <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate">
+                          {bentoSeason
+                            ? `${bentoSeason.name} · ${bentoSeason.status}`
+                            : 'PUBG Mobile · MLBB · Free Fire (Season Terpisah)'}
                         </p>
                       </div>
 
@@ -1259,10 +1398,11 @@ export function Dashboard({
                               </td>
                             </tr>
                           ) : (
-                            bentoStandings.map((row, idx) => (
+                            bentoStandings.map((row) => (
                               <tr key={row.teamId}>
                                 <td className="py-2.5 pl-3 pr-2 font-mono-tabular font-bold text-[#64748B] dark:text-[#94A3B8]">
-                                  {idx + 1}
+                                  {row.rank}
+                                  {row.isTied ? '=' : ''}
                                 </td>
                                 <td className="py-2.5 px-2">
                                   <div className="flex items-center gap-2 min-w-0">
@@ -1869,9 +2009,10 @@ export function Dashboard({
 
                 <button
                   type="submit"
-                  className="w-full py-3 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold cursor-pointer"
+                  disabled={savingSeason}
+                  className="w-full py-3 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 text-white text-xs font-bold cursor-pointer"
                 >
-                  Simpan & Aktifkan Season
+                  {savingSeason ? 'Menyimpan Season...' : 'Simpan & Aktifkan Season'}
                 </button>
               </form>
 
@@ -1893,19 +2034,20 @@ export function Dashboard({
                   ) : (
                     seasons.map((s) => {
                       const sGame: GameSlug = s.game ?? 'pubgm';
+                      const isEditingThis = editingSeasonId === s.id;
                       return (
                       <div
                         key={s.id}
                         className="p-4 rounded-2xl border border-[#E2E7EF] dark:border-[#243242] bg-[#F8FAFC] dark:bg-[#1A2430] space-y-3"
                       >
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                          <div>
+                          <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
                               <GameLogo game={sGame} size="xs" className="rounded" />
                               <span
                                 className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${GAME_THEME[sGame].softBadge}`}
                               >
-                                {GAME_META[sGame].shortName}
+                                {GAME_META[sGame].shortName} · S{s.seasonNumber}
                               </span>
                               <span className="text-sm font-bold text-[#12161F] dark:text-[#F1F5F9]">
                                 {s.name}
@@ -1925,7 +2067,17 @@ export function Dashboard({
                             </p>
                           </div>
 
-                          <div className="flex items-center gap-2 shrink-0">
+                          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                isEditingThis ? setEditingSeasonId(null) : startEditSeason(s)
+                              }
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white dark:bg-[#131C26] border border-[#CBD5E1] dark:border-[#334155] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] hover:border-[#2563EB] cursor-pointer"
+                            >
+                              <Edit3 className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA]" />
+                              {isEditingThis ? 'Tutup' : 'Edit'}
+                            </button>
                             {s.status !== 'ACTIVE' && (
                               <button
                                 type="button"
@@ -1955,6 +2107,97 @@ export function Dashboard({
                             </button>
                           </div>
                         </div>
+
+                        {isEditingThis && (
+                          <div className="p-3.5 rounded-2xl bg-white dark:bg-[#131C26] border border-[#CBD5E1] dark:border-[#334155] grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                            <div className="sm:col-span-6 space-y-1">
+                              <label className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                                Nama Season
+                              </label>
+                              <input
+                                type="text"
+                                value={editSeasonName}
+                                onChange={(e) => setEditSeasonName(e.target.value)}
+                                className="w-full px-3 py-2 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
+                              />
+                            </div>
+                            <div className="sm:col-span-3 space-y-1">
+                              <label className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                                Nomor Season
+                              </label>
+                              <input
+                                type="number"
+                                min={1}
+                                value={editSeasonNum}
+                                onChange={(e) => setEditSeasonNum(Number(e.target.value))}
+                                className="w-full px-3 py-2 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-xs font-mono-tabular text-[#12161F] dark:text-[#F1F5F9] outline-none"
+                              />
+                            </div>
+                            <div className="sm:col-span-3 space-y-1">
+                              <label className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                                Kuota Tim
+                              </label>
+                              <input
+                                type="number"
+                                min={4}
+                                max={64}
+                                value={editSeasonMaxTeams}
+                                onChange={(e) => setEditSeasonMaxTeams(Number(e.target.value))}
+                                className="w-full px-3 py-2 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-xs font-mono-tabular text-[#12161F] dark:text-[#F1F5F9] outline-none"
+                              />
+                            </div>
+                            <div className="sm:col-span-4 space-y-1">
+                              <label className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                                Prize Pool
+                              </label>
+                              <input
+                                type="text"
+                                value={editSeasonPrize}
+                                onChange={(e) => setEditSeasonPrize(e.target.value)}
+                                className="w-full px-3 py-2 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
+                              />
+                            </div>
+                            <div className="sm:col-span-4 space-y-1">
+                              <label className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                                Mulai
+                              </label>
+                              <input
+                                type="date"
+                                value={editSeasonStart}
+                                onChange={(e) => setEditSeasonStart(e.target.value)}
+                                className="w-full px-3 py-2 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-xs font-mono-tabular text-[#12161F] dark:text-[#F1F5F9] outline-none"
+                              />
+                            </div>
+                            <div className="sm:col-span-4 space-y-1">
+                              <label className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                                Selesai
+                              </label>
+                              <input
+                                type="date"
+                                value={editSeasonEnd}
+                                onChange={(e) => setEditSeasonEnd(e.target.value)}
+                                className="w-full px-3 py-2 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-xs font-mono-tabular text-[#12161F] dark:text-[#F1F5F9] outline-none"
+                              />
+                            </div>
+                            <div className="sm:col-span-12 flex justify-end gap-2 pt-1">
+                              <button
+                                type="button"
+                                onClick={() => setEditingSeasonId(null)}
+                                className="px-3.5 py-1.5 rounded-full bg-[#F1F4F8] dark:bg-[#1A2430] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer"
+                              >
+                                Batal
+                              </button>
+                              <button
+                                type="button"
+                                disabled={savingSeason}
+                                onClick={() => void handleSaveEditSeason(s)}
+                                className="px-4 py-1.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 text-white text-xs font-bold cursor-pointer"
+                              >
+                                {savingSeason ? 'Menyimpan...' : 'Simpan Perubahan'}
+                              </button>
+                            </div>
+                          </div>
+                        )}
 
                         {!s.skFileId && (
                           <FileUploader
@@ -2384,7 +2627,7 @@ export function Dashboard({
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 max-h-[540px] overflow-y-auto pr-1">
-                      {sortedGamePlayers.map((player, index) => {
+                      {sortedGamePlayers.map((player) => {
                         const isMlMatchMvp =
                           selectedGame === 'ml' &&
                           mlMatches.some(
@@ -2393,7 +2636,7 @@ export function Dashboard({
                               m.mvpPlayerName.toLowerCase() ===
                                 player.nickname.toLowerCase(),
                           );
-                        const isHighlight = index < 3 || isMlMatchMvp;
+                        const isHighlight = player.mvpRank <= 3 || isMlMatchMvp;
                         return (
                           <div
                             key={player.id}
@@ -2406,12 +2649,12 @@ export function Dashboard({
                             <div className="flex items-center gap-3 min-w-0 flex-1">
                               <span
                                 className={`w-7 h-7 rounded-xl font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0 ${
-                                  index === 0 || isMlMatchMvp
+                                  player.mvpRank === 1 || isMlMatchMvp
                                     ? GAME_THEME[selectedGame].activePill
                                     : 'bg-[#E2E8F0] dark:bg-[#243242] text-[#475569] dark:text-[#CBD5E1]'
                                 }`}
                               >
-                                {isMlMatchMvp ? 'MVP' : `#${index + 1}`}
+                                {isMlMatchMvp ? 'MVP' : `#${player.mvpRank}`}
                               </span>
                               <PlayerAvatar
                                 nickname={player.nickname}
@@ -2420,17 +2663,30 @@ export function Dashboard({
                                 size="md"
                               />
                               <div className="min-w-0 flex-1">
-                                <p
-                                  title={player.nickname}
-                                  className="text-sm font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
-                                >
-                                  {player.nickname}
-                                </p>
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <p
+                                    title={player.nickname}
+                                    className="text-sm font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                                  >
+                                    {player.nickname}
+                                  </p>
+                                  {player.isTied && (
+                                    <span
+                                      title="Total kill, rata-rata kill, dan poin tim seri"
+                                      className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 text-[9px] font-extrabold shrink-0"
+                                    >
+                                      SERI
+                                    </span>
+                                  )}
+                                </div>
                                 <p
                                   title={`${player.teamName} · ${player.roleInTeam}`}
                                   className="text-xs text-[#64748B] dark:text-[#94A3B8] truncate"
                                 >
-                                  {player.teamName} · {player.roleInTeam}
+                                  {player.teamName} ·{' '}
+                                  {player.matchesPlayed > 0
+                                    ? `Avg ${player.avgKills}/m`
+                                    : player.roleInTeam}
                                 </p>
                               </div>
                             </div>

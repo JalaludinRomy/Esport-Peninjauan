@@ -44,18 +44,16 @@ export function MlBracketEditor({
   const [editTeamBId, setEditTeamBId] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const refreshBrackets = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['ml_brackets'] }),
-      queryClient.invalidateQueries({ queryKey: ['activity_feed'] }),
-    ]);
+  const refreshBrackets = () => {
+    void queryClient.invalidateQueries({ queryKey: ['ml_brackets'] });
+    void queryClient.invalidateQueries({ queryKey: ['activity_feed'] });
   };
 
   const handleGenerateTemplate = async () => {
     setSaving(true);
     try {
       await apiPost('/api/ml-brackets/template', { seasonId });
-      await refreshBrackets();
+      refreshBrackets();
       toast.success('Template sket ML dibuat', 'Match Semi Final & Grand Final siap diisi.');
     } catch (err) {
       toast.error(
@@ -84,7 +82,7 @@ export function MlBracketEditor({
         nextMatchId: nextMatchId || null,
         nextSlot: nextMatchId ? nextSlot : null,
       });
-      await refreshBrackets();
+      refreshBrackets();
       setCreating(false);
       toast.success('Node sket ditambahkan', matchLabel.trim() || 'Match MLBB');
     } catch (err) {
@@ -108,17 +106,73 @@ export function MlBracketEditor({
   };
 
   const saveEdit = async (m: MlBracketMatch) => {
+    const cleanA = Math.max(0, editScoreA);
+    const cleanB = Math.max(0, editScoreB);
+    if (editStatus === 'DONE' && cleanA === cleanB) {
+      toast.error(
+        'Skor seri tidak diperbolehkan',
+        'Tentukan pemenang dengan skor berbeda sebelum memilih status Done.',
+      );
+      return;
+    }
+
     setSaving(true);
     try {
       await apiPatch(`/api/ml-brackets/${encodeURIComponent(m.id)}`, {
         teamAId: editTeamAId || null,
         teamBId: editTeamBId || null,
-        scoreA: Math.max(0, editScoreA),
-        scoreB: Math.max(0, editScoreB),
+        scoreA: cleanA,
+        scoreB: cleanB,
         status: editStatus,
         mvpPlayerName: editMvp.trim() || null,
       });
-      await refreshBrackets();
+
+      const resolvedA = teams.find((t) => t.id === editTeamAId);
+      const resolvedB = teams.find((t) => t.id === editTeamBId);
+      const resolvedAName = resolvedA?.name ?? m.teamAName;
+      const resolvedBName = resolvedB?.name ?? m.teamBName;
+      const winnerId =
+        editStatus === 'DONE'
+          ? cleanA > cleanB
+            ? (resolvedA?.id ?? m.teamAId ?? null)
+            : (resolvedB?.id ?? m.teamBId ?? null)
+          : null;
+      const winnerName =
+        editStatus === 'DONE'
+          ? cleanA > cleanB
+            ? resolvedAName
+            : resolvedBName
+          : null;
+
+      queryClient.setQueryData<MlBracketMatch[]>(
+        ['ml_brackets', seasonId],
+        (prev = []) =>
+          prev.map((row) => {
+            if (row.id === m.id) {
+              return {
+                ...row,
+                teamAId: resolvedA?.id ?? m.teamAId ?? null,
+                teamAName: resolvedAName,
+                teamBId: resolvedB?.id ?? m.teamBId ?? null,
+                teamBName: resolvedBName,
+                scoreA: cleanA,
+                scoreB: cleanB,
+                status: editStatus,
+                mvpPlayerName: editMvp.trim() || null,
+                winnerId,
+                winnerName,
+              };
+            }
+            if (winnerName && m.nextMatchId === row.id && m.nextSlot) {
+              return m.nextSlot === 'A'
+                ? { ...row, teamAId: winnerId, teamAName: winnerName }
+                : { ...row, teamBId: winnerId, teamBName: winnerName };
+            }
+            return row;
+          }),
+      );
+
+      refreshBrackets();
       setEditingId(null);
       toast.success(
         'Skor bracket disimpan',
@@ -139,7 +193,11 @@ export function MlBracketEditor({
   const handleDeleteMatch = async (matchId: string) => {
     try {
       await apiDelete(`/api/ml-brackets/${encodeURIComponent(matchId)}`);
-      await refreshBrackets();
+      queryClient.setQueryData<MlBracketMatch[]>(
+        ['ml_brackets', seasonId],
+        (prev = []) => prev.filter((row) => row.id !== matchId),
+      );
+      refreshBrackets();
       toast.info('Match bracket dihapus');
     } catch (err) {
       toast.error(

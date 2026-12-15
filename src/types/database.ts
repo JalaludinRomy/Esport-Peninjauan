@@ -17,7 +17,7 @@ export interface Season {
   endDate: string;
   skFileId?: string | null;
   skFileName?: string | null;
-  skMimeType?: 'image/jpeg' | 'image/png' | 'application/pdf' | null;
+  skMimeType?: DocumentMimeType | null;
   createdBy: string;
   createdAt?: string | null;
   updatedAt?: string | null;
@@ -65,7 +65,7 @@ export interface Team {
   playerNames: string[];
   docFileId?: string | null;
   docFileName?: string | null;
-  docMimeType?: 'image/jpeg' | 'image/png' | 'application/pdf' | null;
+  docMimeType?: DocumentMimeType | null;
   createdBy: string;
   createdAt?: string | null;
   updatedAt?: string | null;
@@ -214,6 +214,18 @@ export interface TeamStandingRow {
   killPoints: number;
   totalPoints: number;
   avgPoints: number;
+  bestMatchPoints?: number;
+  bestPlacement?: number;
+  lastMatchPlacement?: number;
+  isTied?: boolean;
+}
+
+export interface RankedPlayer extends Player {
+  mvpRank: number;
+  isTied: boolean;
+  avgKills: number;
+  teamPoints: number;
+  teamWins: number;
 }
 
 export interface DriveFileMetadata {
