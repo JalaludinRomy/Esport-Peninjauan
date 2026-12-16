@@ -17,6 +17,7 @@ import {
   useGoogleDriveAuth,
 } from '../../lib/googleDrive.ts';
 import { uploadTournamentDocument, validateDocumentFile } from '../../lib/storage.ts';
+import { useToast } from '../../lib/toast.tsx';
 
 interface FileUploaderProps {
   label: string;
@@ -63,10 +64,15 @@ export function FileUploader({
 }: FileUploaderProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const driveAuth = useGoogleDriveAuth();
+  const toast = useToast();
   const [uploading, setUploading] = useState(false);
   const [confirmRemoveDrive, setConfirmRemoveDrive] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [driveNotice, setDriveNotice] = useState<string | null>(null);
+  const [driveNotice, setDriveNotice] = useState<{
+    source: 'google_drive' | 'supabase_storage';
+    text: string;
+    webViewLink?: string;
+  } | null>(null);
 
   const resolvedHelper =
     helperText ??
@@ -105,10 +111,23 @@ export function FileUploader({
         source: result.source,
       });
       if (result.source === 'google_drive') {
-        setDriveNotice('Berkas tersimpan di Google Drive (folder Esport Peninjauan).');
+        setDriveNotice({
+          source: 'google_drive',
+          text: 'Tersimpan di Google Drive (folder Esport Peninjauan).',
+          webViewLink: result.webViewLink,
+        });
+        toast.success(
+          'Masuk ke Google Drive',
+          `${result.fileName} berhasil diunggah ke folder Esport Peninjauan.`,
+        );
       } else {
-        setDriveNotice(
-          'Tersimpan di Cloud Web (untuk masuk ke Google Drive, hubungkan Drive di menu Pengaturan).',
+        setDriveNotice({
+          source: 'supabase_storage',
+          text: 'Tersimpan di Cloud Web (bukan Google Drive karena Drive belum aktif di sesi ini). Hubungkan Drive di Pengaturan agar masuk Google Drive.',
+        });
+        toast.info(
+          'Tersimpan di Cloud Web (Belum di Drive)',
+          'Hubungkan Google Drive di Pengaturan lalu klik Pindahkan ke Google Drive.',
         );
       }
     } catch (err) {
@@ -169,7 +188,16 @@ export function FileUploader({
                     : currentMimeType === 'image/png'
                       ? 'Gambar PNG'
                       : 'Gambar JPEG'}{' '}
-                  · {isDriveStored ? 'Google Drive' : 'Penyimpanan Cloud'}
+                  ·{' '}
+                  <span
+                    className={
+                      isDriveStored
+                        ? 'font-bold text-emerald-700 dark:text-emerald-400'
+                        : 'font-semibold text-amber-700 dark:text-amber-300'
+                    }
+                  >
+                    {isDriveStored ? 'Google Drive' : 'Cloud Web (Non-Drive)'}
+                  </span>
                 </p>
               </div>
             </div>
@@ -269,7 +297,7 @@ export function FileUploader({
                 {uploading
                   ? driveAuth.connected
                     ? 'Mengunggah ke Google Drive...'
-                    : 'Mengunggah berkas...'
+                    : 'Mengunggah ke Cloud Web...'
                   : imageOnly
                     ? 'Pilih gambar (.png / .jpg / .jpeg)'
                     : 'Pilih berkas (.pdf / .jpg / .png)'}
@@ -300,24 +328,40 @@ export function FileUploader({
 
       {!currentFileId && (
         <p
-          className={`text-[11px] leading-relaxed ${
+          className={`text-[11px] leading-relaxed px-3 py-2 rounded-xl border ${
             driveAuth.connected
-              ? 'text-emerald-700 dark:text-emerald-400 font-medium'
-              : 'text-[#64748B] dark:text-[#94A3B8]'
+              ? 'bg-emerald-50/70 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300 font-medium'
+              : 'bg-amber-50/80 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30 text-amber-900 dark:text-amber-200 font-medium'
           }`}
         >
           {driveAuth.connected
-            ? `Tujuan upload: Google Drive (${driveAuth.userEmail ?? 'Terhubung'}) · Folder Esport Peninjauan`
+            ? `Aktif: file akan masuk ke Google Drive (${driveAuth.userEmail ?? 'Terhubung'}) · folder Esport Peninjauan`
             : driveAuth.needsReconnect
-              ? 'Sesi Google Drive terputus setelah refresh — upload sementara ke Cloud Web (hubungkan ulang di Pengaturan agar masuk Drive).'
-              : 'Google Drive belum ditautkan — upload sementara ke Cloud Web (hubungkan di Pengaturan agar masuk Drive).'}
+              ? 'Sesi Drive berakhir saat halaman dimuat ulang — upload saat ini masuk ke Cloud Web. Buka menu Pengaturan → Otorisasi Ulang Google Drive jika ingin masuk ke Drive.'
+              : 'Google Drive belum diaktifkan di sesi ini — upload sementara masuk ke Cloud Web. Aktifkan Google Drive di menu Pengaturan agar masuk ke Drive Anda.'}
         </p>
       )}
 
       {driveNotice && (
-        <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+        <p
+          className={`text-[11px] font-medium flex items-center gap-1.5 flex-wrap ${
+            driveNotice.source === 'google_drive'
+              ? 'text-emerald-700 dark:text-emerald-300'
+              : 'text-amber-700 dark:text-amber-300'
+          }`}
+        >
           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-          <span>{driveNotice}</span>
+          <span>{driveNotice.text}</span>
+          {driveNotice.webViewLink && (
+            <a
+              href={driveNotice.webViewLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline font-bold"
+            >
+              Lihat File
+            </a>
+          )}
         </p>
       )}
 

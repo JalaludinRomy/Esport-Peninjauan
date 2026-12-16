@@ -53,11 +53,31 @@ export function RightActivitySidebar({
           </span>
         </div>
 
-        <div className="max-h-[300px] overflow-y-auto divide-y divide-[#F1F5F9] dark:divide-[#1E293B] pr-1">
+        <div className="h-[300px] min-h-[300px] max-h-[300px] overflow-y-auto divide-y divide-[#F1F5F9] dark:divide-[#1E293B] pr-1">
           {feedItems.length === 0 ? (
-            <div className="py-8 text-center text-xs text-[#64748B] dark:text-[#94A3B8]">
-              Belum ada aktivitas pertandingan untuk Season ini.
-            </div>
+            [1, 2, 3, 4].map((slotNo) => (
+              <div
+                key={`empty-feed-${slotNo}`}
+                className="py-3.5 first:pt-1 last:pb-1 flex items-start justify-between gap-3 opacity-70"
+              >
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-[#F1F4F8] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[#64748B] dark:text-[#94A3B8] truncate">
+                      {slotNo === 1
+                        ? 'Belum ada aktivitas pertandingan'
+                        : `Slot Aktivitas #${slotNo}`}
+                    </p>
+                    <p className="text-[11px] text-[#94A3B8] mt-0.5 truncate">
+                      Menunggu pembaruan skor panitia
+                    </p>
+                  </div>
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-[#F1F4F8] dark:bg-[#1A2430] text-[10px] font-bold text-[#94A3B8] shrink-0">
+                  WAITING
+                </span>
+              </div>
+            ))
           ) : (
             feedItems.slice(0, 10).map((item) => (
               <div

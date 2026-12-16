@@ -1392,7 +1392,7 @@ export function Dashboard({
                     </span>
                   </div>
 
-                  <div className="h-[205px] max-h-[205px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#E2E7EF] dark:border-[#243242]">
+                  <div className="h-[205px] min-h-[205px] max-h-[205px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#E2E7EF] dark:border-[#243242]">
                     {bentoGame === 'ml' ? (
                       <table className="w-full min-w-[420px] table-fixed text-left border-collapse text-xs">
                         <thead className="sticky top-0 z-10 bg-[#F8FAFC] dark:bg-[#1A2430] border-b border-[#E2E7EF] dark:border-[#243242]">
@@ -1404,14 +1404,23 @@ export function Dashboard({
                         </thead>
                         <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#1E293B]">
                           {mlMatches.length === 0 ? (
-                            <tr>
-                              <td
-                                colSpan={3}
-                                className="py-12 text-center text-[#64748B] dark:text-[#94A3B8]"
-                              >
-                                Belum ada pertandingan Bracket Mobile Legends.
-                              </td>
-                            </tr>
+                            ['Match 1', 'Match 2', 'Semi Final', 'Grand Final'].map(
+                              (stageLabel, idx) => (
+                                <tr key={`empty-ml-${idx}`} className="opacity-70">
+                                  <td className="py-2.5 pl-3 pr-2 font-mono-tabular text-[11px] font-bold text-[#94A3B8] truncate">
+                                    {stageLabel}
+                                  </td>
+                                  <td className="py-2.5 px-2 text-[#64748B] dark:text-[#94A3B8] truncate">
+                                    {idx === 0
+                                      ? 'Belum ada pertandingan Bracket Mobile Legends'
+                                      : 'Slot Pertandingan TBD vs TBD'}
+                                  </td>
+                                  <td className="py-2.5 pl-2 pr-3 text-right font-mono-tabular font-bold text-[#94A3B8]">
+                                    0 - 0
+                                  </td>
+                                </tr>
+                              ),
+                            )
                           ) : (
                             mlMatches.map((m) => (
                               <tr key={m.id}>
@@ -1443,14 +1452,21 @@ export function Dashboard({
                         </thead>
                         <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#1E293B]">
                           {bentoStandings.length === 0 ? (
-                            <tr>
-                              <td
-                                colSpan={3}
-                                className="py-12 text-center text-[#64748B] dark:text-[#94A3B8]"
-                              >
-                                Belum ada data klasemen {GAME_META[bentoGame].shortName}.
-                              </td>
-                            </tr>
+                            [1, 2, 3, 4].map((rankNo) => (
+                              <tr key={`empty-br-${rankNo}`} className="opacity-70">
+                                <td className="py-2.5 pl-3 pr-2 font-mono-tabular font-bold text-[#94A3B8]">
+                                  {rankNo}
+                                </td>
+                                <td className="py-2.5 px-2 text-[#64748B] dark:text-[#94A3B8] truncate">
+                                  {rankNo === 1
+                                    ? `Belum ada data klasemen ${GAME_META[bentoGame].shortName}`
+                                    : `Slot Tim #${rankNo}`}
+                                </td>
+                                <td className="py-2.5 pl-2 pr-3 text-right font-mono-tabular font-bold text-[#94A3B8]">
+                                  0 Poin
+                                </td>
+                              </tr>
+                            ))
                           ) : (
                             bentoStandings.map((row) => (
                               <tr key={row.teamId}>
@@ -1494,41 +1510,54 @@ export function Dashboard({
                     <Award className="w-4 h-4 text-[#F2A900]" />
                   </div>
 
-                  {bentoTopMvps.length === 0 ? (
-                    <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                      Belum ada statistik eliminasi pemain pada Season ini.
-                    </p>
-                  ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      {bentoTopMvps.map((pl) => (
-                        <div
-                          key={pl.id}
-                          className="p-2.5 rounded-2xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] flex items-center gap-2.5 min-w-0"
-                        >
-                          <PlayerAvatar
-                            nickname={pl.nickname}
-                            photoUrl={pl.photoUrl}
-                            photoFileId={pl.photoFileId}
-                            size="sm"
-                          />
-                          <div className="min-w-0">
-                            <p
-                              title={pl.nickname}
-                              className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
-                            >
-                              {pl.nickname}
-                            </p>
-                            <p
-                              title={`${pl.teamName} · ${pl.totalKills} Kills`}
-                              className="text-[10px] text-[#64748B] dark:text-[#94A3B8] truncate font-mono-tabular"
-                            >
-                              {pl.teamName} · {pl.totalKills} Kills
-                            </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 min-h-[60px]">
+                    {bentoTopMvps.length === 0
+                      ? [1, 2, 3].map((slotNo) => (
+                          <div
+                            key={`empty-mvp-${slotNo}`}
+                            className="p-2.5 rounded-2xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-dashed border-[#CBD5E1] dark:border-[#334155] flex items-center gap-2.5 min-w-0 opacity-75"
+                          >
+                            <div className="w-8 h-8 rounded-xl bg-[#E2E7EF] dark:bg-[#243242] text-[10px] font-mono-tabular font-bold text-[#64748B] dark:text-[#94A3B8] flex items-center justify-center shrink-0">
+                              #{slotNo}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-[#64748B] dark:text-[#94A3B8] truncate">
+                                Slot MVP #{slotNo}
+                              </p>
+                              <p className="text-[10px] text-[#94A3B8] truncate font-mono-tabular">
+                                Belum ada eliminasi · 0 Kills
+                              </p>
+                            </div>
                           </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                        ))
+                      : bentoTopMvps.map((pl) => (
+                          <div
+                            key={pl.id}
+                            className="p-2.5 rounded-2xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] flex items-center gap-2.5 min-w-0"
+                          >
+                            <PlayerAvatar
+                              nickname={pl.nickname}
+                              photoUrl={pl.photoUrl}
+                              photoFileId={pl.photoFileId}
+                              size="sm"
+                            />
+                            <div className="min-w-0">
+                              <p
+                                title={pl.nickname}
+                                className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                              >
+                                {pl.nickname}
+                              </p>
+                              <p
+                                title={`${pl.teamName} · ${pl.totalKills} Kills`}
+                                className="text-[10px] text-[#64748B] dark:text-[#94A3B8] truncate font-mono-tabular"
+                              >
+                                {pl.teamName} · {pl.totalKills} Kills
+                              </p>
+                            </div>
+                          </div>
+                        ))}
+                  </div>
                 </div>
               </div>
 
@@ -1622,11 +1651,31 @@ export function Dashboard({
                     <Activity className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA] shrink-0" />
                   </div>
 
-                  <div className="flex-1 min-h-[180px] max-h-[260px] overflow-y-auto pr-1 space-y-2.5">
+                  <div className="h-[240px] min-h-[240px] max-h-[240px] overflow-y-auto pr-1 space-y-2.5">
                     {feedItems.length === 0 ? (
-                      <p className="py-8 px-3 text-center text-xs text-[#64748B] dark:text-[#94A3B8] bg-[#F8FAFC] dark:bg-[#1A2430] rounded-2xl">
-                        Belum ada aktivitas input skor terbaru.
-                      </p>
+                      [1, 2, 3].map((slotNo) => (
+                        <div
+                          key={`empty-feed-${slotNo}`}
+                          className="p-3 rounded-2xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-dashed border-[#CBD5E1] dark:border-[#334155] space-y-1 opacity-70"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[10px] font-bold text-[#94A3B8] uppercase tracking-wide">
+                              TURNAMEN
+                            </span>
+                            <span className="text-[10px] font-mono-tabular text-[#94A3B8]">
+                              —
+                            </span>
+                          </div>
+                          <p className="text-xs font-bold text-[#64748B] dark:text-[#94A3B8] truncate">
+                            {slotNo === 1
+                              ? 'Belum ada aktivitas input skor terbaru'
+                              : `Slot Aktivitas #${slotNo}`}
+                          </p>
+                          <p className="text-[11px] text-[#94A3B8] truncate">
+                            Menunggu pembaruan skor atau pendaftaran
+                          </p>
+                        </div>
+                      ))
                     ) : (
                       feedItems.slice(0, 10).map((item) => (
                         <div
@@ -1830,11 +1879,11 @@ export function Dashboard({
                   <Megaphone className="w-5 h-5 text-[#1D4ED8] dark:text-[#60A5FA]" />
                 </div>
 
-                <div className="space-y-3 max-h-[540px] overflow-y-auto pr-1">
+                <div className="space-y-3 h-[520px] min-h-[520px] max-h-[520px] overflow-y-auto pr-1">
                   {posts.length === 0 ? (
-                    <p className="py-10 text-center text-xs text-[#64748B] dark:text-[#94A3B8] bg-[#F8FAFC] dark:bg-[#1A2430] rounded-2xl">
+                    <div className="h-full min-h-[460px] flex items-center justify-center px-4 text-center text-xs text-[#64748B] dark:text-[#94A3B8] bg-[#F8FAFC] dark:bg-[#1A2430] rounded-2xl border border-dashed border-[#CBD5E1] dark:border-[#334155]">
                       Belum ada postingan pada Season ini. Buat pengumuman baru di formulir sebelah kiri.
-                    </p>
+                    </div>
                   ) : (
                     posts.map((post) => (
                       <div
@@ -2043,11 +2092,11 @@ export function Dashboard({
                   </p>
                 </div>
 
-                <div className="space-y-3 max-h-[540px] overflow-y-auto pr-1">
+                <div className="space-y-3 h-[520px] min-h-[520px] max-h-[520px] overflow-y-auto pr-1">
                   {seasons.length === 0 ? (
-                    <p className="py-10 text-center text-xs text-[#64748B] dark:text-[#94A3B8] bg-[#F8FAFC] dark:bg-[#1A2430] rounded-2xl">
+                    <div className="h-full min-h-[460px] flex items-center justify-center px-4 text-center text-xs text-[#64748B] dark:text-[#94A3B8] bg-[#F8FAFC] dark:bg-[#1A2430] rounded-2xl border border-dashed border-[#CBD5E1] dark:border-[#334155]">
                       Belum ada Season tersimpan. Buat Season baru pada formulir di samping.
-                    </p>
+                    </div>
                   ) : (
                     seasons.map((s) => {
                       const sGame: GameSlug = s.game ?? 'pubgm';
@@ -2385,16 +2434,18 @@ export function Dashboard({
             </div>
           </div>
 
-          {!targetSeason ? (
-            <div className="bg-white dark:bg-[#131C26] rounded-3xl p-10 border border-[#E2E7EF] dark:border-[#243242] text-center space-y-3">
-              <p className="text-sm font-bold text-[#12161F] dark:text-[#F1F5F9]">
-                Belum ada Season aktif.
-              </p>
-              <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                {isAdmin
-                  ? 'Buka menu Dashboard → Manajemen Season & SK untuk membuat dan mengaktifkan Season turnamen.'
-                  : 'Hubungi Super Admin untuk mengaktifkan Season turnamen terbaru.'}
-              </p>
+          {!targetSeason && (
+            <div className="bg-amber-50 dark:bg-amber-500/10 rounded-2xl px-4 py-3 border border-amber-200 dark:border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold text-amber-800 dark:text-amber-300">
+                  Belum ada Season aktif untuk {GAME_META[selectedGame].name} — tabel tetap ditampilkan dalam ukuran penuh.
+                </p>
+                <p className="text-[11px] text-amber-700/80 dark:text-amber-200/80">
+                  {isAdmin
+                    ? 'Aktifkan atau buat Season baru untuk mulai mendaftarkan tim dan menginput skor match.'
+                    : 'Hubungi Super Admin untuk mengaktifkan Season turnamen cabang ini.'}
+                </p>
+              </div>
               {isAdmin && (
                 <button
                   type="button"
@@ -2402,397 +2453,532 @@ export function Dashboard({
                     setOverviewTab('seasons');
                     onChangeSection('overview');
                   }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1D4ED8] text-white text-xs font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold shrink-0 cursor-pointer"
                 >
-                  Buat Season Baru
+                  Buat / Aktifkan Season
                 </button>
               )}
             </div>
-          ) : (
-            <>
-              {/* SUB-TAB 1: DAFTAR TIM & BERKAS */}
-              {gameSubTab === 'daftar' && (
-                <div className="bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div>
-                      <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
-                        Daftar Tim Terdaftar — {GAME_META[selectedGame].name} ({teams.length})
-                      </h2>
-                      <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                        Roster pemain, unggah foto player, dan verifikasi berkas pendaftaran (PDF / JPEG / PNG)
-                      </p>
-                    </div>
-                    <Users className="w-5 h-5 text-[#1D4ED8] dark:text-[#60A5FA] shrink-0" />
-                  </div>
+          )}
 
-                  {teams.length === 0 ? (
-                    <div className="py-10 px-4 text-center space-y-3 bg-[#F8FAFC] dark:bg-[#1A2430] rounded-2xl border border-dashed border-[#CBD5E1] dark:border-[#334155]">
-                      <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                        Belum ada tim terdaftar untuk {GAME_META[selectedGame].name} pada Season ini.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setRegModalOpen(true)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold cursor-pointer"
+          {/* SUB-TAB 1: DAFTAR TIM & BERKAS */}
+          {gameSubTab === 'daftar' && (
+            <div className="bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
+                    Daftar Tim Terdaftar — {GAME_META[selectedGame].name} ({teams.length})
+                  </h2>
+                  <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+                    Roster pemain, unggah foto player, dan verifikasi berkas pendaftaran (PDF / JPEG / PNG)
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {targetSeason && (
+                    <button
+                      type="button"
+                      onClick={() => setRegModalOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Tambah Tim
+                    </button>
+                  )}
+                  <Users className="w-5 h-5 text-[#1D4ED8] dark:text-[#60A5FA]" />
+                </div>
+              </div>
+
+              {teams.length === 0 ? (
+                <div className="h-[440px] min-h-[440px] max-h-[440px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#E2E7EF] dark:border-[#243242]">
+                  <table className="w-full min-w-[680px] table-fixed text-left border-collapse text-xs">
+                    <thead className="sticky top-0 z-10 bg-[#F8FAFC] dark:bg-[#1A2430] border-b border-[#E2E7EF] dark:border-[#243242]">
+                      <tr className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                        <th className="w-14 py-3 pl-4 pr-2">No</th>
+                        <th className="w-56 py-3 px-2">Nama Tim</th>
+                        <th className="w-24 py-3 px-2">Tag</th>
+                        <th className="py-3 px-2">Roster Pemain &amp; Foto</th>
+                        <th className="w-36 py-3 px-2">Berkas</th>
+                        <th className="w-28 py-3 pl-2 pr-4 text-right">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#EEF2F6] dark:divide-[#243242]">
+                      {[1, 2, 3, 4, 5, 6, 7].map((slotIdx) => (
+                        <tr key={`empty-team-${slotIdx}`} className="opacity-70">
+                          <td className="py-3.5 pl-4 pr-2 font-mono-tabular font-bold text-[#94A3B8]">
+                            #{slotIdx}
+                          </td>
+                          <td className="py-3.5 px-2 font-semibold text-[#64748B] dark:text-[#94A3B8] truncate">
+                            {slotIdx === 1
+                              ? `Belum ada tim ${GAME_META[selectedGame].shortName}`
+                              : `Slot Tim #${slotIdx}`}
+                          </td>
+                          <td className="py-3.5 px-2 font-mono-tabular text-[#94A3B8]">
+                            —
+                          </td>
+                          <td className="py-3.5 px-2 text-[#94A3B8] truncate">
+                            {slotIdx === 1
+                              ? 'Daftarkan tim untuk mengisi roster & foto pemain'
+                              : 'Menunggu pendaftaran roster'}
+                          </td>
+                          <td className="py-3.5 px-2 text-[#94A3B8]">—</td>
+                          <td className="py-3.5 pl-2 pr-4 text-right text-[#94A3B8]">
+                            Kosong
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 content-start h-[440px] min-h-[440px] max-h-[440px] overflow-y-auto pr-1">
+                  {teams.map((t) => {
+                    const teamPlayers = players.filter((p) => p.teamId === t.id);
+                    const docFormatLabel =
+                      t.docMimeType === 'application/pdf'
+                        ? 'PDF'
+                        : t.docMimeType === 'image/png'
+                          ? 'PNG'
+                          : 'JPG';
+                    return (
+                      <div
+                        key={t.id}
+                        className="p-4 rounded-2xl border border-[#E2E7EF] dark:border-[#243242] bg-[#F8FAFC] dark:bg-[#1A2430] flex flex-col justify-between gap-3"
                       >
-                        <Plus className="w-3.5 h-3.5" />
-                        Daftarkan Tim Pertama
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 max-h-[540px] overflow-y-auto pr-1">
-                      {teams.map((t) => {
-                        const teamPlayers = players.filter((p) => p.teamId === t.id);
-                        const docFormatLabel =
-                          t.docMimeType === 'application/pdf'
-                            ? 'PDF'
-                            : t.docMimeType === 'image/png'
-                              ? 'PNG'
-                              : 'JPG';
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <TeamAvatar
+                              name={t.name}
+                              shortTag={t.shortTag}
+                              crestUrl={t.crestUrl}
+                              size="md"
+                            />
+                            <div className="min-w-0">
+                              <p
+                                title={t.name}
+                                className="text-sm font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                              >
+                                {t.name}
+                              </p>
+                              <p className="text-[11px] font-mono-tabular text-[#64748B] dark:text-[#94A3B8] truncate">
+                                {t.shortTag} · {t.status}
+                              </p>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteTeam(t.id)}
+                            aria-label="Hapus tim"
+                            className="p-1.5 rounded-lg text-[#64748B] dark:text-[#94A3B8] hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/15 cursor-pointer shrink-0"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+
+                        {/* Player Roster with Photo & Quick Photo Update */}
+                        <div className="space-y-1.5 max-h-[200px] overflow-y-auto pr-0.5">
+                          {teamPlayers.length > 0 ? (
+                            teamPlayers.map((pl) => (
+                              <div
+                                key={pl.id}
+                                className="flex items-center justify-between gap-2 bg-white dark:bg-[#131C26] px-2.5 py-1.5 rounded-xl border border-[#E2E7EF] dark:border-[#243242]"
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <PlayerAvatar
+                                    nickname={pl.nickname}
+                                    photoUrl={pl.photoUrl}
+                                    photoFileId={pl.photoFileId}
+                                    size="sm"
+                                  />
+                                  <div className="min-w-0">
+                                    <p
+                                      title={pl.nickname}
+                                      className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                                    >
+                                      {pl.nickname}
+                                    </p>
+                                    <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8] truncate">
+                                      {pl.roleInTeam}
+                                    </p>
+                                  </div>
+                                </div>
+
+                                <label
+                                  title="Ganti Foto Player (.jpg / .jpeg / .png)"
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[#F1F4F8] dark:bg-[#1A2430] hover:bg-[#DBEAFE] dark:hover:bg-[#1D4ED8]/25 text-[10px] font-semibold text-[#1D4ED8] dark:text-[#60A5FA] shrink-0 cursor-pointer"
+                                >
+                                  <Camera className="w-3 h-3" />
+                                  <span>
+                                    {updatingPlayerPhotoId === pl.id
+                                      ? '...'
+                                      : 'Foto'}
+                                  </span>
+                                  <input
+                                    type="file"
+                                    accept=".png,.jpg,.jpeg,image/png,image/jpeg"
+                                    className="hidden"
+                                    onChange={(e) =>
+                                      void handleUpdatePlayerPhoto(
+                                        pl,
+                                        e.target.files?.[0],
+                                      )
+                                    }
+                                  />
+                                </label>
+                              </div>
+                            ))
+                          ) : (
+                            <div className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+                              <span className="font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+                                Roster:{' '}
+                              </span>
+                              {t.playerNames.join(', ')}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex items-center justify-between pt-1.5 border-t border-[#E2E7EF] dark:border-[#243242]">
+                          {t.docFileId ? (
+                            <button
+                              type="button"
+                              onClick={() => setPreviewFileId(t.docFileId!)}
+                              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D4ED8] dark:text-[#60A5FA] hover:underline cursor-pointer"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              Preview Berkas ({docFormatLabel})
+                            </button>
+                          ) : (
+                            <span className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+                              Tanpa lampiran berkas
+                            </span>
+                          )}
+                          {isGoogleDriveFileId(t.docFileId) && (
+                            <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                              Drive
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* SUB-TAB 2: INPUT NILAI (Always render table/bracket layout even if empty) */}
+          {gameSubTab === 'input' && (
+            <div>
+              {selectedGame === 'ml' ? (
+                <MlBracketEditor
+                  key={`ml-editor-${targetSeason?.id ?? 'empty'}`}
+                  seasonId={targetSeason?.id ?? ''}
+                  matches={mlMatches}
+                  teams={teams}
+                  actorRoleLabel={actorRoleLabel}
+                />
+              ) : (
+                <BattleRoyaleScoreForm
+                  key={`${selectedGame}-${targetSeason?.id ?? 'empty'}`}
+                  seasonId={targetSeason?.id ?? ''}
+                  game={selectedGame}
+                  teams={teams}
+                  players={players}
+                  results={selectedGame === 'pubgm' ? pubgmResults : ffResults}
+                  playerLogs={selectedGame === 'pubgm' ? pubgmLogs : ffLogs}
+                  actorRoleLabel={actorRoleLabel}
+                />
+              )}
+            </div>
+          )}
+
+          {/* SUB-TAB 3: KLASEMEN / BRACKET */}
+          {gameSubTab === 'klasemen' && (
+            <div>
+              {selectedGame === 'ml' ? (
+                <MlBracketView matches={mlMatches} teams={teams} />
+              ) : (
+                <LeaderboardTable
+                  game={selectedGame}
+                  standings={selectedGameStandings}
+                  players={players}
+                  winLabel={GAME_META[selectedGame].winLabel}
+                />
+              )}
+            </div>
+          )}
+
+          {/* SUB-TAB 4: MVP & PEMAIN (Urutan Kebawah + Page Size Selector) */}
+          {gameSubTab === 'mvp' && (
+            <div className="bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <GameLogo game={selectedGame} size="lg" />
+                  <div className="min-w-0">
+                    <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
+                      Peringkat MVP &amp; Roster — {GAME_META[selectedGame].name}
+                    </h2>
+                    <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+                      {selectedGame === 'ml'
+                        ? 'Pemain inti & MVP pertandingan Bracket Mobile Legends · Ubah foto peserta tersedia di tab Daftar'
+                        : 'Kandidat MVP diurutkan menurun berdasarkan total eliminasi real-time · Ubah foto peserta tersedia di tab Daftar'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                    <span>Baris / Halaman:</span>
+                    <select
+                      aria-label="Jumlah baris MVP per halaman"
+                      value={String(mvpPageSize)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setMvpPageSize(
+                          val === 'all'
+                            ? 'all'
+                            : (Number(val) as 10 | 20 | 50),
+                        );
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#2563EB] cursor-pointer"
+                    >
+                      <option value="10">10 baris</option>
+                      <option value="20">20 baris</option>
+                      <option value="50">50 baris</option>
+                      <option value="all">Semua</option>
+                    </select>
+                  </label>
+                  <Award className="w-5 h-5 text-[#F2A900] shrink-0" />
+                </div>
+              </div>
+
+              {sortedGamePlayers.length === 0 ? (
+                <>
+                  <div className="h-[640px] min-h-[640px] max-h-[640px] overflow-y-auto rounded-2xl border border-[#E2E7EF] dark:border-[#243242] divide-y divide-[#EEF2F6] dark:divide-[#243242]">
+                    {Array.from({ length: 10 }, (_, idx) => {
+                      const rankNo = idx + 1;
+                      return (
+                        <div
+                          key={`empty-mvp-row-${rankNo}`}
+                          className={`px-4 py-3 h-[64px] flex items-center justify-between gap-3 opacity-70 ${
+                            rankNo <= 3
+                              ? 'bg-[#F8FAFC] dark:bg-[#1A2430]/90'
+                              : 'bg-white dark:bg-[#131C26]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0 flex-1">
+                            <span
+                              className={`w-8 h-8 rounded-xl font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0 ${
+                                rankNo === 1
+                                  ? GAME_THEME[selectedGame].activePill
+                                  : rankNo <= 3
+                                    ? 'bg-[#DBEAFE] dark:bg-[#1D4ED8]/25 text-[#1D4ED8] dark:text-[#93C5FD]'
+                                    : 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#475569] dark:text-[#CBD5E1]'
+                              }`}
+                            >
+                              #{rankNo}
+                            </span>
+                            <div className="w-10 h-10 rounded-2xl bg-[#EEF2F6] dark:bg-[#1E293B] flex items-center justify-center text-[10px] font-bold text-[#94A3B8] shrink-0">
+                              --
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-sm font-bold text-[#64748B] dark:text-[#94A3B8] truncate">
+                                {rankNo === 1
+                                  ? `Belum ada data pemain ${GAME_META[selectedGame].shortName}`
+                                  : `Slot Peringkat MVP #${rankNo}`}
+                              </p>
+                              <p className="text-xs text-[#94A3B8] truncate">
+                                {rankNo === 1
+                                  ? 'Daftarkan tim pada tab Daftar terlebih dahulu'
+                                  : 'Menunggu pendaftaran roster'}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-3 shrink-0">
+                            {selectedGame !== 'ml' ? (
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] font-mono-tabular text-xs font-bold text-[#94A3B8]">
+                                <Crosshair className="w-3.5 h-3.5" />0 Kills
+                              </span>
+                            ) : (
+                              <span className="text-[11px] font-semibold text-[#94A3B8]">
+                                Menunggu
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="flex items-center justify-between pt-1 text-xs text-[#64748B] dark:text-[#94A3B8]">
+                    <span>
+                      Menampilkan{' '}
+                      <strong className="text-[#12161F] dark:text-[#F1F5F9]">
+                        0
+                      </strong>{' '}
+                      dari{' '}
+                      <strong className="text-[#12161F] dark:text-[#F1F5F9]">
+                        0
+                      </strong>{' '}
+                      pemain
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="h-[640px] min-h-[640px] max-h-[640px] overflow-y-auto rounded-2xl border border-[#E2E7EF] dark:border-[#243242] divide-y divide-[#EEF2F6] dark:divide-[#243242]">
+                    {pagedGamePlayers.map((player) => {
+                      const isMlMatchMvp =
+                        selectedGame === 'ml' &&
+                        mlMatches.some(
+                          (m) =>
+                            m.mvpPlayerName &&
+                            m.mvpPlayerName.toLowerCase() ===
+                              player.nickname.toLowerCase(),
+                        );
+                      const isHighlight = player.mvpRank <= 3 || isMlMatchMvp;
+                      return (
+                        <div
+                          key={player.id}
+                          className={`px-4 py-3 min-h-[64px] flex items-center justify-between gap-3 transition-colors ${
+                            isHighlight
+                              ? 'bg-[#F8FAFC] dark:bg-[#1A2430]/90'
+                              : 'bg-white dark:bg-[#131C26] hover:bg-[#F8FAFC] dark:hover:bg-[#1A2430]/50'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0 flex-1">
+                            <span
+                              className={`w-8 h-8 rounded-xl font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0 ${
+                                player.mvpRank === 1 || isMlMatchMvp
+                                  ? GAME_THEME[selectedGame].activePill
+                                  : isHighlight
+                                    ? 'bg-[#DBEAFE] dark:bg-[#1D4ED8]/25 text-[#1D4ED8] dark:text-[#93C5FD]'
+                                    : 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#475569] dark:text-[#CBD5E1]'
+                              }`}
+                            >
+                              {isMlMatchMvp ? 'MVP' : `#${player.mvpRank}`}
+                            </span>
+                            <PlayerAvatar
+                              nickname={player.nickname}
+                              photoUrl={player.photoUrl}
+                              photoFileId={player.photoFileId}
+                              size="md"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p
+                                title={player.nickname}
+                                className="text-sm font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                              >
+                                {player.nickname}
+                              </p>
+                              <p
+                                title={`${player.teamName} · ${player.roleInTeam}`}
+                                className="text-xs text-[#64748B] dark:text-[#94A3B8] truncate"
+                              >
+                                {player.teamName} · {player.roleInTeam}
+                                {player.matchesPlayed > 0
+                                  ? ` · ${player.matchesPlayed} Match (Avg ${player.avgKills}/m)`
+                                  : ''}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-3 shrink-0">
+                            {selectedGame !== 'ml' ? (
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFF7ED] dark:bg-[#EA580C]/15 border border-[#FED7AA] dark:border-[#EA580C]/30 font-mono-tabular text-xs font-extrabold text-[#EA580C] dark:text-[#FDBA74]">
+                                <Crosshair className="w-3.5 h-3.5" />
+                                {player.totalKills} Kills
+                              </span>
+                            ) : (
+                              <span className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                                {isMlMatchMvp ? 'Match MVP' : player.roleInTeam}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                    {pagedGamePlayers.length < 10 &&
+                      Array.from({ length: 10 - pagedGamePlayers.length }, (_, idx) => {
+                        const slotNo = mvpStartIndex + pagedGamePlayers.length + idx + 1;
                         return (
                           <div
-                            key={t.id}
-                            className="p-4 rounded-2xl border border-[#E2E7EF] dark:border-[#243242] bg-[#F8FAFC] dark:bg-[#1A2430] flex flex-col justify-between gap-3"
+                            key={`pad-mvp-slot-${slotNo}`}
+                            className="px-4 py-3 h-[64px] flex items-center justify-between gap-3 bg-white dark:bg-[#131C26] opacity-55"
                           >
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="flex items-center gap-3 min-w-0">
-                                <TeamAvatar
-                                  name={t.name}
-                                  shortTag={t.shortTag}
-                                  crestUrl={t.crestUrl}
-                                  size="md"
-                                />
-                                <div className="min-w-0">
-                                  <p
-                                    title={t.name}
-                                    className="text-sm font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
-                                  >
-                                    {t.name}
-                                  </p>
-                                  <p className="text-[11px] font-mono-tabular text-[#64748B] dark:text-[#94A3B8] truncate">
-                                    {t.shortTag} · {t.status}
-                                  </p>
-                                </div>
+                            <div className="flex items-center gap-3 min-w-0 flex-1">
+                              <span className="w-8 h-8 rounded-xl font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0 bg-[#F1F5F9] dark:bg-[#1E293B] text-[#94A3B8]">
+                                #{slotNo}
+                              </span>
+                              <div className="w-10 h-10 rounded-2xl bg-[#EEF2F6] dark:bg-[#1E293B] flex items-center justify-center text-[10px] font-bold text-[#94A3B8] shrink-0">
+                                --
                               </div>
-
-                              <button
-                                type="button"
-                                onClick={() => void handleDeleteTeam(t.id)}
-                                aria-label="Hapus tim"
-                                className="p-1.5 rounded-lg text-[#64748B] dark:text-[#94A3B8] hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/15 cursor-pointer shrink-0"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                              <div className="min-w-0 flex-1">
+                                <p className="text-sm font-bold text-[#94A3B8] truncate">
+                                  Slot Peringkat MVP #{slotNo}
+                                </p>
+                                <p className="text-xs text-[#94A3B8] truncate">
+                                  Menunggu pendaftaran pemain tambahan
+                                </p>
+                              </div>
                             </div>
-
-                            {/* Player Roster with Photo & Quick Photo Update */}
-                            <div className="space-y-1.5 max-h-[200px] overflow-y-auto pr-0.5">
-                              {teamPlayers.length > 0 ? (
-                                teamPlayers.map((pl) => (
-                                  <div
-                                    key={pl.id}
-                                    className="flex items-center justify-between gap-2 bg-white dark:bg-[#131C26] px-2.5 py-1.5 rounded-xl border border-[#E2E7EF] dark:border-[#243242]"
-                                  >
-                                    <div className="flex items-center gap-2 min-w-0">
-                                      <PlayerAvatar
-                                        nickname={pl.nickname}
-                                        photoUrl={pl.photoUrl}
-                                        photoFileId={pl.photoFileId}
-                                        size="sm"
-                                      />
-                                      <div className="min-w-0">
-                                        <p
-                                          title={pl.nickname}
-                                          className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
-                                        >
-                                          {pl.nickname}
-                                        </p>
-                                        <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8] truncate">
-                                          {pl.roleInTeam}
-                                        </p>
-                                      </div>
-                                    </div>
-
-                                    <label
-                                      title="Ganti Foto Player (.jpg / .jpeg / .png)"
-                                      className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[#F1F4F8] dark:bg-[#1A2430] hover:bg-[#DBEAFE] dark:hover:bg-[#1D4ED8]/25 text-[10px] font-semibold text-[#1D4ED8] dark:text-[#60A5FA] shrink-0 cursor-pointer"
-                                    >
-                                      <Camera className="w-3 h-3" />
-                                      <span>
-                                        {updatingPlayerPhotoId === pl.id
-                                          ? '...'
-                                          : 'Foto'}
-                                      </span>
-                                      <input
-                                        type="file"
-                                        accept=".png,.jpg,.jpeg,image/png,image/jpeg"
-                                        className="hidden"
-                                        onChange={(e) =>
-                                          void handleUpdatePlayerPhoto(
-                                            pl,
-                                            e.target.files?.[0],
-                                          )
-                                        }
-                                      />
-                                    </label>
-                                  </div>
-                                ))
-                              ) : (
-                                <div className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                                  <span className="font-semibold text-[#12161F] dark:text-[#F1F5F9]">
-                                    Roster:{' '}
-                                  </span>
-                                  {t.playerNames.join(', ')}
-                                </div>
-                              )}
-                            </div>
-
-                            <div className="flex items-center justify-between pt-1.5 border-t border-[#E2E7EF] dark:border-[#243242]">
-                              {t.docFileId ? (
-                                <button
-                                  type="button"
-                                  onClick={() => setPreviewFileId(t.docFileId!)}
-                                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D4ED8] dark:text-[#60A5FA] hover:underline cursor-pointer"
-                                >
-                                  <Eye className="w-3.5 h-3.5" />
-                                  Preview Berkas ({docFormatLabel})
-                                </button>
-                              ) : (
-                                <span className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-                                  Tanpa lampiran berkas
-                                </span>
-                              )}
-                              {isGoogleDriveFileId(t.docFileId) && (
-                                <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
-                                  Drive
-                                </span>
-                              )}
-                            </div>
+                            <span className="text-[11px] font-mono-tabular text-[#94A3B8] shrink-0">
+                              —
+                            </span>
                           </div>
                         );
                       })}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* SUB-TAB 2: INPUT NILAI */}
-              {gameSubTab === 'input' && (
-                <div>
-                  {selectedGame === 'ml' ? (
-                    <MlBracketEditor
-                      key={`ml-editor-${targetSeason.id}`}
-                      seasonId={targetSeason.id}
-                      matches={mlMatches}
-                      teams={teams}
-                      actorRoleLabel={actorRoleLabel}
-                    />
-                  ) : (
-                    <BattleRoyaleScoreForm
-                      key={`${selectedGame}-${targetSeason.id}`}
-                      seasonId={targetSeason.id}
-                      game={selectedGame}
-                      teams={teams}
-                      players={players}
-                      results={selectedGame === 'pubgm' ? pubgmResults : ffResults}
-                      playerLogs={selectedGame === 'pubgm' ? pubgmLogs : ffLogs}
-                      actorRoleLabel={actorRoleLabel}
-                    />
-                  )}
-                </div>
-              )}
-
-              {/* SUB-TAB 3: KLASEMEN / BRACKET */}
-              {gameSubTab === 'klasemen' && (
-                <div>
-                  {selectedGame === 'ml' ? (
-                    <MlBracketView matches={mlMatches} teams={teams} />
-                  ) : (
-                    <LeaderboardTable
-                      game={selectedGame}
-                      standings={selectedGameStandings}
-                      players={players}
-                      winLabel={GAME_META[selectedGame].winLabel}
-                    />
-                  )}
-                </div>
-              )}
-
-              {/* SUB-TAB 4: MVP & PEMAIN (Urutan Kebawah + Page Size Selector) */}
-              {gameSubTab === 'mvp' && (
-                <div className="bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-5">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <GameLogo game={selectedGame} size="lg" />
-                      <div className="min-w-0">
-                        <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
-                          Peringkat MVP &amp; Roster — {GAME_META[selectedGame].name}
-                        </h2>
-                        <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                          {selectedGame === 'ml'
-                            ? 'Pemain inti & MVP pertandingan Bracket Mobile Legends · Ubah foto peserta tersedia di tab Daftar'
-                            : 'Kandidat MVP diurutkan menurun berdasarkan total eliminasi real-time · Ubah foto peserta tersedia di tab Daftar'}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2.5 shrink-0">
-                      <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#64748B] dark:text-[#94A3B8]">
-                        <span>Baris / Halaman:</span>
-                        <select
-                          aria-label="Jumlah baris MVP per halaman"
-                          value={String(mvpPageSize)}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setMvpPageSize(
-                              val === 'all'
-                                ? 'all'
-                                : (Number(val) as 10 | 20 | 50),
-                            );
-                          }}
-                          className="px-3 py-1.5 rounded-xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#2563EB] cursor-pointer"
-                        >
-                          <option value="10">10 baris</option>
-                          <option value="20">20 baris</option>
-                          <option value="50">50 baris</option>
-                          <option value="all">Semua</option>
-                        </select>
-                      </label>
-                      <Award className="w-5 h-5 text-[#F2A900] shrink-0" />
-                    </div>
                   </div>
 
-                  {sortedGamePlayers.length === 0 ? (
-                    <div className="py-10 text-center text-xs text-[#64748B] dark:text-[#94A3B8] bg-[#F8FAFC] dark:bg-[#1A2430] rounded-2xl">
-                      Belum ada pemain terdaftar untuk {GAME_META[selectedGame].name}. Daftarkan tim pada tab Daftar terlebih dahulu.
-                    </div>
-                  ) : (
-                    <>
-                      <div className="rounded-2xl border border-[#E2E7EF] dark:border-[#243242] divide-y divide-[#EEF2F6] dark:divide-[#243242] overflow-hidden">
-                        {pagedGamePlayers.map((player) => {
-                          const isMlMatchMvp =
-                            selectedGame === 'ml' &&
-                            mlMatches.some(
-                              (m) =>
-                                m.mvpPlayerName &&
-                                m.mvpPlayerName.toLowerCase() ===
-                                  player.nickname.toLowerCase(),
-                            );
-                          const isHighlight = player.mvpRank <= 3 || isMlMatchMvp;
-                          return (
-                            <div
-                              key={player.id}
-                              className={`px-4 py-3 flex items-center justify-between gap-3 transition-colors ${
-                                isHighlight
-                                  ? 'bg-[#F8FAFC] dark:bg-[#1A2430]/90'
-                                  : 'bg-white dark:bg-[#131C26] hover:bg-[#F8FAFC] dark:hover:bg-[#1A2430]/50'
-                              }`}
-                            >
-                              <div className="flex items-center gap-3 min-w-0 flex-1">
-                                <span
-                                  className={`w-8 h-8 rounded-xl font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0 ${
-                                    player.mvpRank === 1 || isMlMatchMvp
-                                      ? GAME_THEME[selectedGame].activePill
-                                      : isHighlight
-                                        ? 'bg-[#DBEAFE] dark:bg-[#1D4ED8]/25 text-[#1D4ED8] dark:text-[#93C5FD]'
-                                        : 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#475569] dark:text-[#CBD5E1]'
-                                  }`}
-                                >
-                                  {isMlMatchMvp ? 'MVP' : `#${player.mvpRank}`}
-                                </span>
-                                <PlayerAvatar
-                                  nickname={player.nickname}
-                                  photoUrl={player.photoUrl}
-                                  photoFileId={player.photoFileId}
-                                  size="md"
-                                />
-                                <div className="min-w-0 flex-1">
-                                  <p
-                                    title={player.nickname}
-                                    className="text-sm font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
-                                  >
-                                    {player.nickname}
-                                  </p>
-                                  <p
-                                    title={`${player.teamName} · ${player.roleInTeam}`}
-                                    className="text-xs text-[#64748B] dark:text-[#94A3B8] truncate"
-                                  >
-                                    {player.teamName} · {player.roleInTeam}
-                                    {player.matchesPlayed > 0
-                                      ? ` · ${player.matchesPlayed} Match (Avg ${player.avgKills}/m)`
-                                      : ''}
-                                  </p>
-                                </div>
-                              </div>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 text-xs text-[#64748B] dark:text-[#94A3B8]">
+                    <span>
+                      Menampilkan{' '}
+                      <strong className="text-[#12161F] dark:text-[#F1F5F9]">
+                        {mvpStartIndex + 1}–
+                        {mvpStartIndex + pagedGamePlayers.length}
+                      </strong>{' '}
+                      dari{' '}
+                      <strong className="text-[#12161F] dark:text-[#F1F5F9]">
+                        {sortedGamePlayers.length}
+                      </strong>{' '}
+                      pemain
+                    </span>
 
-                              <div className="flex items-center gap-3 shrink-0">
-                                {selectedGame !== 'ml' ? (
-                                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFF7ED] dark:bg-[#EA580C]/15 border border-[#FED7AA] dark:border-[#EA580C]/30 font-mono-tabular text-xs font-extrabold text-[#EA580C] dark:text-[#FDBA74]">
-                                    <Crosshair className="w-3.5 h-3.5" />
-                                    {player.totalKills} Kills
-                                  </span>
-                                ) : (
-                                  <span className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
-                                    {isMlMatchMvp ? 'Match MVP' : player.roleInTeam}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 text-xs text-[#64748B] dark:text-[#94A3B8]">
-                        <span>
-                          Menampilkan{' '}
-                          <strong className="text-[#12161F] dark:text-[#F1F5F9]">
-                            {mvpStartIndex + 1}–
-                            {mvpStartIndex + pagedGamePlayers.length}
-                          </strong>{' '}
-                          dari{' '}
-                          <strong className="text-[#12161F] dark:text-[#F1F5F9]">
-                            {sortedGamePlayers.length}
-                          </strong>{' '}
-                          pemain
+                    {mvpPageSize !== 'all' && totalMvpPages > 1 && (
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={safeMvpPage <= 1}
+                          onClick={() =>
+                            setMvpPage((p) => Math.max(1, p - 1))
+                          }
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] font-semibold text-[#12161F] dark:text-[#F1F5F9] disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
+                        >
+                          <ChevronLeft className="w-3.5 h-3.5" />
+                          Sebelumnya
+                        </button>
+                        <span className="px-2.5 font-mono-tabular font-bold text-[#12161F] dark:text-[#F1F5F9]">
+                          {safeMvpPage} / {totalMvpPages}
                         </span>
-
-                        {mvpPageSize !== 'all' && totalMvpPages > 1 && (
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              disabled={safeMvpPage <= 1}
-                              onClick={() =>
-                                setMvpPage((p) => Math.max(1, p - 1))
-                              }
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] font-semibold text-[#12161F] dark:text-[#F1F5F9] disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
-                            >
-                              <ChevronLeft className="w-3.5 h-3.5" />
-                              Sebelumnya
-                            </button>
-                            <span className="px-2.5 font-mono-tabular font-bold text-[#12161F] dark:text-[#F1F5F9]">
-                              {safeMvpPage} / {totalMvpPages}
-                            </span>
-                            <button
-                              type="button"
-                              disabled={safeMvpPage >= totalMvpPages}
-                              onClick={() =>
-                                setMvpPage((p) =>
-                                  Math.min(totalMvpPages, p + 1),
-                                )
-                              }
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] font-semibold text-[#12161F] dark:text-[#F1F5F9] disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
-                            >
-                              Berikutnya
-                              <ChevronRight className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        )}
+                        <button
+                          type="button"
+                          disabled={safeMvpPage >= totalMvpPages}
+                          onClick={() =>
+                            setMvpPage((p) =>
+                              Math.min(totalMvpPages, p + 1),
+                            )
+                          }
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] font-semibold text-[#12161F] dark:text-[#F1F5F9] disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
+                        >
+                          Berikutnya
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
                       </div>
-                    </>
-                  )}
-                </div>
+                    )}
+                  </div>
+                </>
               )}
-            </>
+            </div>
           )}
         </section>
       )}

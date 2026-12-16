@@ -73,7 +73,7 @@ export function LeaderboardTable({
         </div>
 
         {/* Fixed-height, table-fixed container with sticky header */}
-        <div className="h-[420px] max-h-[420px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#E2E7EF] dark:border-[#243242]">
+        <div className="h-[420px] min-h-[420px] max-h-[420px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#E2E7EF] dark:border-[#243242] relative">
           <table className="w-full min-w-[660px] table-fixed text-left border-collapse">
             <thead className="sticky top-0 z-10 bg-[#F8FAFC] dark:bg-[#1A2430] border-b border-[#E2E7EF] dark:border-[#243242]">
               <tr className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
@@ -88,14 +88,42 @@ export function LeaderboardTable({
             </thead>
             <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#1E293B] text-xs">
               {filteredStandings.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={7}
-                    className="py-14 text-center text-[#64748B] dark:text-[#94A3B8]"
+                Array.from({ length: 8 }).map((_, idx) => (
+                  <tr
+                    key={`empty-standing-${idx}`}
+                    className="text-[#94A3B8] dark:text-[#64748B]"
                   >
-                    Belum ada hasil pertandingan yang tercatat.
-                  </td>
-                </tr>
+                    <td className="py-3 pl-4 pr-2 font-mono-tabular font-bold">
+                      <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg text-[11px] bg-[#F1F4F8] dark:bg-[#1A2430] text-[#94A3B8] dark:text-[#64748B]">
+                        {idx + 1}
+                      </span>
+                    </td>
+                    <td className="py-3 px-3">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-8 h-8 rounded-xl bg-[#F1F4F8] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] shrink-0" />
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold truncate">
+                            {idx === 0
+                              ? search.trim()
+                                ? 'Tidak ada tim yang cocok'
+                                : 'Menunggu input skor tim'
+                              : '—'}
+                          </p>
+                          <p className="text-[11px] font-mono-tabular truncate">
+                            Slot #{idx + 1}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-3 px-2 text-right font-mono-tabular">0</td>
+                    <td className="py-3 px-2 text-right font-mono-tabular">0</td>
+                    <td className="py-3 px-2 text-right font-mono-tabular">0</td>
+                    <td className="py-3 px-2 text-right font-mono-tabular">0</td>
+                    <td className="py-3 pl-2 pr-4 text-right font-mono-tabular font-bold">
+                      0
+                    </td>
+                  </tr>
+                ))
               ) : (
                 filteredStandings.map((row) => {
                   const isTop3 = row.rank <= 3;
@@ -185,11 +213,31 @@ export function LeaderboardTable({
           </div>
         </div>
 
-        <div className="h-[420px] max-h-[420px] overflow-y-auto divide-y divide-[#F1F5F9] dark:divide-[#1E293B] pr-1">
+        <div className="h-[420px] min-h-[420px] max-h-[420px] overflow-y-auto divide-y divide-[#F1F5F9] dark:divide-[#1E293B] pr-1">
           {topMvps.length === 0 ? (
-            <div className="py-14 text-center text-xs text-[#64748B] dark:text-[#94A3B8]">
-              Belum ada data kill pemain individu.
-            </div>
+            Array.from({ length: 8 }).map((_, idx) => (
+              <div
+                key={`empty-mvp-${idx}`}
+                className="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3 text-[#94A3B8] dark:text-[#64748B]"
+              >
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <span className="w-6 h-6 rounded-lg font-mono-tabular text-[11px] font-bold flex items-center justify-center shrink-0 bg-[#F1F4F8] dark:bg-[#1A2430]">
+                    {idx + 1}
+                  </span>
+                  <div className="w-9 h-9 rounded-xl bg-[#F1F4F8] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-semibold truncate">
+                      {idx === 0 ? 'Menunggu data pemain' : '—'}
+                    </p>
+                    <p className="text-[11px] truncate">Slot MVP #{idx + 1}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 font-mono-tabular text-xs font-bold shrink-0">
+                  <Crosshair className="w-3.5 h-3.5" />
+                  <span>0</span>
+                </div>
+              </div>
+            ))
           ) : (
             topMvps.map((player) => (
               <div

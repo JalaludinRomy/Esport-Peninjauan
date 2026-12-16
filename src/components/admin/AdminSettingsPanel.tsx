@@ -19,17 +19,27 @@ import {
   Upload,
 } from 'lucide-react';
 import type { DocumentMimeType, GameSlug, SiteSettings } from '../../types/database.ts';
-import { apiGet, apiPatch, apiPost } from '../../lib/api.ts';
+import {
+  apiGet,
+  apiPatch,
+  apiPost,
+  setAuthSession,
+  type AuthUserProfile,
+} from '../../lib/api.ts';
 import { GAME_META } from '../../lib/assets.ts';
 import { sanitizeRealMediaUrl } from '../../lib/initials.ts';
 import {
+  isGoogleDriveFileId,
+  listGoogleDriveFolderFiles,
   signInWithGoogleDrive,
   signOutGoogleDrive,
   useGoogleDriveAuth,
+  type GoogleDriveListedFile,
 } from '../../lib/googleDrive.ts';
+import { migrateCloudDocToGoogleDrive } from '../../lib/storage.ts';
 import { SUPABASE_SCHEMA_SQL } from '../../lib/schemaSql.ts';
 import { useToast } from '../../lib/toast.tsx';
-import { useSiteSettingsRealtime } from '../../lib/tournamentHooks.ts';
+import { useAuthSession, useSiteSettingsRealtime } from '../../lib/tournamentHooks.ts';
 import { FileUploader } from '../shared/FileUploader.tsx';
 import { GameLogo, WebBrandLogo } from '../shared/GameLogo.tsx';
 
@@ -129,6 +139,187 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
   const [dbActionMsg, setDbActionMsg] = useState<string | null>(null);
   const [dbActionErr, setDbActionErr] = useState<string | null>(null);
   const [driveErr, setDriveErr] = useState<string | null>(null);
+  const [syncingDrive, setSyncingDrive] = useState(false);
+  const [driveFiles, setDriveFiles] = useState<GoogleDriveListedFile[]>([]);
+  const [loadingDriveFiles, setLoadingDriveFiles] = useState(false);
+
+  const { user: authUser } = useAuthSession();
+
+  const refreshDriveFiles = async () => {
+    if (!driveAuth.connected) {
+      setDriveFiles([]);
+      return;
+    }
+    setLoadingDriveFiles(true);
+    try {
+      const res = await listGoogleDriveFolderFiles();
+      setDriveFiles(res.files);
+    } catch (err) {
+      setDriveErr(
+        err instanceof Error ? err.message : 'Gagal membaca isi folder Google Drive.',
+      );
+    } finally {
+      setLoadingDriveFiles(false);
+    }
+  };
+
+  useEffect(() => {
+    if (driveAuth.connected) {
+      void refreshDriveFiles();
+    } else {
+      setDriveFiles([]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [driveAuth.connected, webLogoFileId, faviconFileId, pubgmLogoFileId, mlLogoFileId, ffLogoFileId, authUser?.avatarFileId]);
+
+  const assetLocationChecks = [
+    { label: 'Foto Profil Akun', fileId: authUser?.avatarFileId ?? null },
+    { label: 'Logo Web Utama', fileId: webLogoFileId },
+    { label: 'Logo Falcon / Favicon', fileId: faviconFileId },
+    { label: 'Logo PUBGM', fileId: pubgmLogoFileId },
+    { label: 'Logo Mobile Legends', fileId: mlLogoFileId },
+    { label: 'Logo Free Fire', fileId: ffLogoFileId },
+  ];
+
+  const pendingCloudItemsCount = assetLocationChecks.filter(
+    (item) => Boolean(item.fileId) && !isGoogleDriveFileId(item.fileId),
+  ).length;
+
+  const handleMigrateCloudAssetsToDrive = async () => {
+    if (!driveAuth.connected) return;
+    setSyncingDrive(true);
+    setDriveErr(null);
+    let movedCount = 0;
+    try {
+      const settingsPatch: Partial<{
+        webLogoFileId: string | null;
+        webLogoUrl: string | null;
+        faviconFileId: string | null;
+        faviconUrl: string | null;
+        pubgmLogoFileId: string | null;
+        pubgmLogoUrl: string | null;
+        mlLogoFileId: string | null;
+        mlLogoUrl: string | null;
+        ffLogoFileId: string | null;
+        ffLogoUrl: string | null;
+      }> = {};
+
+      if (webLogoFileId && !isGoogleDriveFileId(webLogoFileId)) {
+        const res = await migrateCloudDocToGoogleDrive({
+          fileId: webLogoFileId,
+          category: 'brand_logo',
+          game: 'all',
+          seasonId,
+        });
+        setWebLogoFileId(res.fileId);
+        setWebLogoFileName(res.fileName);
+        setWebLogoMime(res.mimeType);
+        settingsPatch.webLogoFileId = res.fileId;
+        settingsPatch.webLogoUrl = null;
+        movedCount += 1;
+      }
+
+      if (faviconFileId && !isGoogleDriveFileId(faviconFileId)) {
+        const res = await migrateCloudDocToGoogleDrive({
+          fileId: faviconFileId,
+          category: 'brand_logo',
+          game: 'all',
+          seasonId,
+        });
+        setFaviconFileId(res.fileId);
+        setFaviconFileName(res.fileName);
+        setFaviconMime(res.mimeType);
+        settingsPatch.faviconFileId = res.fileId;
+        settingsPatch.faviconUrl = null;
+        movedCount += 1;
+      }
+
+      if (pubgmLogoFileId && !isGoogleDriveFileId(pubgmLogoFileId)) {
+        const res = await migrateCloudDocToGoogleDrive({
+          fileId: pubgmLogoFileId,
+          category: 'brand_logo',
+          game: 'pubgm',
+          seasonId,
+        });
+        setPubgmLogoFileId(res.fileId);
+        setPubgmLogoFileName(res.fileName);
+        setPubgmLogoMime(res.mimeType);
+        settingsPatch.pubgmLogoFileId = res.fileId;
+        settingsPatch.pubgmLogoUrl = null;
+        movedCount += 1;
+      }
+
+      if (mlLogoFileId && !isGoogleDriveFileId(mlLogoFileId)) {
+        const res = await migrateCloudDocToGoogleDrive({
+          fileId: mlLogoFileId,
+          category: 'brand_logo',
+          game: 'ml',
+          seasonId,
+        });
+        setMlLogoFileId(res.fileId);
+        setMlLogoFileName(res.fileName);
+        setMlLogoMime(res.mimeType);
+        settingsPatch.mlLogoFileId = res.fileId;
+        settingsPatch.mlLogoUrl = null;
+        movedCount += 1;
+      }
+
+      if (ffLogoFileId && !isGoogleDriveFileId(ffLogoFileId)) {
+        const res = await migrateCloudDocToGoogleDrive({
+          fileId: ffLogoFileId,
+          category: 'brand_logo',
+          game: 'ff',
+          seasonId,
+        });
+        setFfLogoFileId(res.fileId);
+        setFfLogoFileName(res.fileName);
+        setFfLogoMime(res.mimeType);
+        settingsPatch.ffLogoFileId = res.fileId;
+        settingsPatch.ffLogoUrl = null;
+        movedCount += 1;
+      }
+
+      if (Object.keys(settingsPatch).length > 0) {
+        await persistSettingsPayload(
+          settingsPatch,
+          'Logo berhasil dipindahkan ke Google Drive!',
+        );
+      }
+
+      if (authUser?.avatarFileId && !isGoogleDriveFileId(authUser.avatarFileId)) {
+        const res = await migrateCloudDocToGoogleDrive({
+          fileId: authUser.avatarFileId,
+          category: 'user_avatar',
+          game: 'all',
+          seasonId: 'profile',
+        });
+        const profRes = await apiPatch<{ token: string; user: AuthUserProfile }>(
+          '/api/auth/profile',
+          {
+            avatarFileId: res.fileId,
+            avatarUrl: null,
+          },
+        );
+        setAuthSession(profRes.token, profRes.user);
+        movedCount += 1;
+      }
+
+      if (movedCount > 0) {
+        await refreshDriveFiles();
+        toast.success(
+          'Sinkronisasi Google Drive selesai',
+          `${movedCount} foto/logo berhasil dipindahkan ke folder Esport Peninjauan di Google Drive Anda.`,
+        );
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Gagal memindahkan file ke Google Drive.';
+      setDriveErr(msg);
+      toast.error('Sinkronisasi Drive gagal', msg);
+    } finally {
+      setSyncingDrive(false);
+    }
+  };
 
   const lastSyncedStampRef = useRef<string | null>(null);
   const activeHostname =
@@ -504,14 +695,27 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
 
           <div className="flex items-center gap-2 flex-wrap">
             {driveAuth.connected ? (
-              <button
-                type="button"
-                onClick={() => void signOutGoogleDrive()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#334155] text-xs font-semibold text-[#64748B] dark:text-[#94A3B8] hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                Putuskan Google Drive
-              </button>
+              <>
+                {driveAuth.folderUrl && (
+                  <a
+                    href={driveAuth.folderUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/25"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    Buka Folder Google Drive
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void signOutGoogleDrive()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#334155] text-xs font-semibold text-[#64748B] dark:text-[#94A3B8] hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  Putuskan Google Drive
+                </button>
+              </>
             ) : (
               <button
                 type="button"
@@ -564,8 +768,126 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
         </div>
 
         <p className="text-xs text-[#64748B] dark:text-[#94A3B8] leading-relaxed">
-          Seluruh berkas <span className="font-semibold">PDF, JPEG, dan PNG</span> (SK Kepanitiaan, berkas pendaftaran tim, foto player, dan logo) diunggah langsung ke Google Drive bila akun terhubung dan tautannya (<span className="font-mono-tabular">gdrive_*</span>) disimpan ke database Supabase. Jika Google Drive belum ditautkan, sistem otomatis memakai mode pratinjau aman lokal/server.
+          Seluruh berkas <span className="font-semibold">PDF, JPEG, dan PNG</span> (SK Kepanitiaan, berkas pendaftaran tim, foto player, foto profil, dan logo web) diunggah langsung ke folder <span className="font-semibold">Esport Peninjauan</span> di Google Drive bila status Drive di atas aktif (<span className="font-mono-tabular">gdrive_*</span>). Jika Google Drive belum ditautkan saat upload atau sesi browser di-refresh, file sementara disimpan di Cloud Web (<span className="font-mono-tabular">doc_*</span>).
         </p>
+
+        {/* Audit Lokasi Penyimpanan Foto Profil & Logo Web + Daftar File Asli di Google Drive */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 p-4 rounded-2xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242]">
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9]">
+                Status Penyimpanan Foto &amp; Logo Saat Ini
+              </p>
+              <span className="text-[11px] font-mono-tabular text-[#64748B] dark:text-[#94A3B8]">
+                {assetLocationChecks.filter((a) => isGoogleDriveFileId(a.fileId)).length} di Drive
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {assetLocationChecks.map((item) => {
+                const inDrive = isGoogleDriveFileId(item.fileId);
+                const inCloud = Boolean(item.fileId) && !inDrive;
+                return (
+                  <div
+                    key={item.label}
+                    className="px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#243242] flex items-center justify-between gap-2 text-[11px]"
+                  >
+                    <span className="font-semibold text-[#12161F] dark:text-[#F1F5F9] truncate">
+                      {item.label}
+                    </span>
+                    <span
+                      className={`font-bold shrink-0 ${
+                        inDrive
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : inCloud
+                            ? 'text-amber-600 dark:text-amber-300'
+                            : 'text-[#94A3B8]'
+                      }`}
+                    >
+                      {inDrive ? 'Google Drive' : inCloud ? 'Cloud Web' : 'Kosong'}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-2.5 lg:border-l lg:border-[#E2E7EF] lg:dark:border-[#243242] lg:pl-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9]">
+                Isi Folder Google Drive (&quot;Esport Peninjauan&quot;)
+              </p>
+              {driveAuth.connected && (
+                <button
+                  type="button"
+                  disabled={loadingDriveFiles}
+                  onClick={() => void refreshDriveFiles()}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-[11px] font-semibold text-[#1D4ED8] dark:text-[#60A5FA] cursor-pointer disabled:opacity-60"
+                >
+                  <RefreshCw className={`w-3 h-3 ${loadingDriveFiles ? 'animate-spin' : ''}`} />
+                  Cek Drive
+                </button>
+              )}
+            </div>
+
+            {!driveAuth.connected ? (
+              <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] leading-relaxed">
+                Hubungkan / Otorisasi Ulang Google Drive di atas untuk memeriksa file yang sudah masuk ke Google Drive dan memindahkan foto profil/logo dari Cloud Web ke Google Drive.
+              </p>
+            ) : driveFiles.length === 0 ? (
+              <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] leading-relaxed">
+                {loadingDriveFiles
+                  ? 'Memeriksa isi folder Esport Peninjauan...'
+                  : 'Folder Esport Peninjauan di Google Drive masih kosong. Unggah foto baru atau klik "Pindahkan ke Google Drive" di bawah bila ada foto di Cloud Web.'}
+              </p>
+            ) : (
+              <div className="max-h-[120px] overflow-y-auto space-y-1.5 pr-1">
+                {driveFiles.map((f) => (
+                  <a
+                    key={f.id}
+                    href={f.webViewLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#243242] hover:border-emerald-400 text-[11px]"
+                  >
+                    <span className="font-semibold text-[#12161F] dark:text-[#F1F5F9] truncate">
+                      {f.name}
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
+                      {(f.sizeBytes / 1024).toFixed(0)} KB
+                      <ExternalLink className="w-3 h-3" />
+                    </span>
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {driveAuth.connected && pendingCloudItemsCount > 0 && (
+          <div className="p-4 rounded-2xl bg-[#EFF6FF] dark:bg-[#1D4ED8]/15 border border-[#BFDBFE] dark:border-[#1D4ED8]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <p className="text-xs font-bold text-[#1E3A8A] dark:text-[#93C5FD]">
+                Ditemukan {pendingCloudItemsCount} foto/logo yang masih tersimpan di Cloud Web (bukan Google Drive)
+              </p>
+              <p className="text-[11px] text-[#1D4ED8] dark:text-[#BFDBFE]">
+                Klik tombol di samping untuk memindahkan foto profil / logo tersebut ke folder Esport Peninjauan di Google Drive Anda.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={syncingDrive}
+              onClick={() => void handleMigrateCloudAssetsToDrive()}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold shrink-0 cursor-pointer disabled:opacity-60"
+            >
+              {syncingDrive ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Upload className="w-3.5 h-3.5" />
+              )}
+              {syncingDrive ? 'Memindahkan...' : 'Pindahkan ke Google Drive'}
+            </button>
+          </div>
+        )}
 
         {/* 2-Column Drive Token & Firebase Authorized Domains Guide */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 p-4 rounded-2xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] text-xs">

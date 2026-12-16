@@ -50,6 +50,13 @@ export function MlBracketEditor({
   };
 
   const handleGenerateTemplate = async () => {
+    if (!seasonId) {
+      toast.error(
+        'Season Mobile Legends belum aktif',
+        'Aktifkan Season MLBB di menu Dashboard → Manajemen Season & SK terlebih dahulu.',
+      );
+      return;
+    }
     setSaving(true);
     try {
       await apiPost('/api/ml-brackets/template', { seasonId });
@@ -67,6 +74,13 @@ export function MlBracketEditor({
 
   const handleCreateMatch = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!seasonId) {
+      toast.error(
+        'Season Mobile Legends belum aktif',
+        'Aktifkan Season MLBB di menu Dashboard → Manajemen Season & SK terlebih dahulu.',
+      );
+      return;
+    }
     setSaving(true);
     try {
       await apiPost('/api/ml-brackets', {
@@ -222,17 +236,18 @@ export function MlBracketEditor({
         <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
-            disabled={saving}
+            disabled={saving || !seasonId}
             onClick={() => void handleGenerateTemplate()}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#F1F4F8] dark:bg-[#1A2430] hover:bg-[#E2E7EF] dark:hover:bg-[#243242] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#F1F4F8] dark:bg-[#1A2430] hover:bg-[#E2E7EF] dark:hover:bg-[#243242] disabled:opacity-50 text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer"
           >
             <GitBranch className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA]" />
             Buat Template 4-Tim (SF + Final)
           </button>
           <button
             type="button"
+            disabled={!seasonId}
             onClick={() => setCreating((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5 text-[#FBBF24]" />
             Tambah Match Sket
@@ -357,8 +372,39 @@ export function MlBracketEditor({
         </form>
       )}
 
-      <div className="max-h-[440px] overflow-y-auto pr-1 grid grid-cols-1 md:grid-cols-2 gap-4">
-        {matches.map((m) => {
+      <div className="h-[440px] min-h-[440px] max-h-[440px] overflow-y-auto pr-1 grid grid-cols-1 md:grid-cols-2 gap-4 content-start">
+        {matches.length === 0
+          ? ['Perempat Final 1', 'Perempat Final 2', 'Semi Final 1', 'Grand Final'].map(
+              (label, idx) => (
+                <div
+                  key={`empty-ml-editor-${idx}`}
+                  className="p-4 rounded-2xl border border-dashed border-[#CBD5E1] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#1A2430] space-y-3 opacity-75"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-[#64748B] dark:text-[#94A3B8] truncate">
+                        {label} (BO3)
+                      </p>
+                      <p className="text-[11px] text-[#94A3B8] truncate">
+                        Menunggu jadwal · Babak {idx < 2 ? 1 : idx === 2 ? 2 : 3}
+                      </p>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full bg-[#E2E8F0] dark:bg-[#243242] text-[10px] font-bold text-[#64748B] dark:text-[#94A3B8]">
+                      WAITING
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 pt-1">
+                    <p className="text-xs font-semibold text-[#64748B] dark:text-[#94A3B8] truncate">
+                      Tim A (TBD) 0 – 0 Tim B (TBD)
+                    </p>
+                    <span className="px-3 py-1.5 rounded-full bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#243242] text-[11px] font-semibold text-[#94A3B8]">
+                      Belum Diisi
+                    </span>
+                  </div>
+                </div>
+              ),
+            )
+          : matches.map((m) => {
           const isEditing = editingId === m.id;
           return (
             <div

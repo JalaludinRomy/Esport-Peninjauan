@@ -97,6 +97,13 @@ export function BattleRoyaleScoreForm({
     e.preventDefault();
     setFeedback(null);
 
+    if (!seasonId) {
+      setFeedback({
+        type: 'err',
+        text: `Season ${meta.name} belum aktif. Aktifkan Season terlebih dahulu di Manajemen Season.`,
+      });
+      return;
+    }
     if (!selectedTeam) {
       setFeedback({ type: 'err', text: 'Pilih tim terlebih dahulu.' });
       return;
@@ -397,13 +404,26 @@ export function BattleRoyaleScoreForm({
             </span>
           </div>
 
-          {teamPlayers.length === 0 ? (
-            <p className="text-xs text-[#64748B] dark:text-[#94A3B8] p-3 rounded-xl bg-[#F8FAFC] dark:bg-[#1A2430]">
-              Tim ini belum memiliki pemain roster.
-            </p>
-          ) : (
-            <div className="max-h-[250px] overflow-y-auto space-y-2 pr-1">
-              {teamPlayers.map((p) => (
+          <div className="h-[220px] min-h-[220px] max-h-[220px] overflow-y-auto space-y-2 pr-1">
+            {teamPlayers.length === 0 ? (
+              [1, 2, 3, 4].map((slotNo) => (
+                <div
+                  key={`empty-kill-slot-${slotNo}`}
+                  className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-dashed border-[#CBD5E1] dark:border-[#334155] opacity-70"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-[#64748B] dark:text-[#94A3B8] truncate">
+                      {slotNo === 1 ? 'Menunggu data roster tim' : `Slot Pemain #${slotNo}`}
+                    </p>
+                    <p className="text-[11px] text-[#94A3B8] truncate">Roster</p>
+                  </div>
+                  <span className="w-20 shrink-0 px-3 py-1.5 rounded-lg bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#243242] text-right font-mono-tabular text-xs font-bold text-[#94A3B8]">
+                    0
+                  </span>
+                </div>
+              ))
+            ) : (
+              teamPlayers.map((p) => (
                 <div
                   key={p.id}
                   className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242]"
@@ -433,9 +453,9 @@ export function BattleRoyaleScoreForm({
                     className="w-20 shrink-0 px-3 py-1.5 rounded-lg bg-white dark:bg-[#131C26] border border-[#CBD5E1] dark:border-[#334155] text-right font-mono-tabular text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#1D4ED8]"
                   />
                 </div>
-              ))}
-            </div>
-          )}
+              ))
+            )}
+          </div>
         </div>
 
         {/* Live Calculation Summary Box */}
@@ -472,6 +492,7 @@ export function BattleRoyaleScoreForm({
           type="submit"
           disabled={
             saving ||
+            !seasonId ||
             teams.length === 0 ||
             isDuplicateForTeam ||
             Boolean(collisionTeamForPlacement)
@@ -499,7 +520,7 @@ export function BattleRoyaleScoreForm({
           </p>
         </div>
 
-        <div className="h-[420px] max-h-[420px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#E2E7EF] dark:border-[#243242]">
+        <div className="h-[420px] min-h-[420px] max-h-[420px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#E2E7EF] dark:border-[#243242]">
           <table className="w-full min-w-[640px] table-fixed text-left border-collapse text-xs">
             <thead className="sticky top-0 z-10 bg-[#F8FAFC] dark:bg-[#1A2430] border-b border-[#E2E7EF] dark:border-[#243242]">
               <tr className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
@@ -514,14 +535,28 @@ export function BattleRoyaleScoreForm({
             </thead>
             <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#1E293B]">
               {sortedResults.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={7}
-                    className="py-14 text-center text-[#64748B] dark:text-[#94A3B8]"
+                Array.from({ length: 8 }).map((_, idx) => (
+                  <tr
+                    key={`empty-result-row-${idx}`}
+                    className="text-[#94A3B8] dark:text-[#64748B] opacity-75"
                   >
-                    Belum ada skor yang diinput untuk cabang ini.
-                  </td>
-                </tr>
+                    <td className="py-3 pl-4 pr-2 font-mono-tabular font-semibold truncate">
+                      #{idx + 1} · {meta.maps[0]}
+                    </td>
+                    <td className="py-3 px-2 font-semibold truncate">
+                      {idx === 0
+                        ? `Belum ada skor ${meta.shortName}`
+                        : `Slot Tim #${idx + 1}`}
+                    </td>
+                    <td className="py-3 px-2 text-right font-mono-tabular">—</td>
+                    <td className="py-3 px-2 text-right font-mono-tabular">0</td>
+                    <td className="py-3 px-2 text-right font-mono-tabular">0</td>
+                    <td className="py-3 px-2 text-right font-mono-tabular font-bold">
+                      0
+                    </td>
+                    <td className="py-3 pl-2 pr-4 text-right">—</td>
+                  </tr>
+                ))
               ) : (
                 sortedResults.map((r) => (
                   <tr

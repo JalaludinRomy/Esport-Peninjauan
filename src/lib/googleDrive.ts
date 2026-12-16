@@ -34,6 +34,8 @@ export interface GoogleDriveAuthState {
   userEmail: string | null;
   userName: string | null;
   userPhotoUrl: string | null;
+  folderId: string | null;
+  folderUrl: string | null;
   error: string | null;
 }
 
@@ -85,6 +87,13 @@ function ensureFirebaseAuth(): Auth | null {
   return firebaseAuthInstance;
 }
 
+export function getGoogleDriveFolderUrl(folderId?: string | null): string {
+  const target = folderId ?? cachedDriveFolderId;
+  return target
+    ? `https://drive.google.com/drive/folders/${encodeURIComponent(target)}`
+    : 'https://drive.google.com/drive/my-drive';
+}
+
 export function getGoogleDriveAuthState(): GoogleDriveAuthState {
   const { hasApiKey } = getFirebaseConfigSafe();
   if (typeof window !== 'undefined' && hasApiKey) {
@@ -92,14 +101,17 @@ export function getGoogleDriveAuthState(): GoogleDriveAuthState {
   }
   const tokenValid =
     Boolean(memoryAccessToken) && Date.now() < memoryTokenExpiresAt;
+  const connected = Boolean(currentFirebaseUser && tokenValid);
   return {
     configured: hasApiKey,
-    connected: Boolean(currentFirebaseUser && tokenValid),
+    connected,
     needsReconnect: Boolean(currentFirebaseUser && !tokenValid),
     loading: authConnecting,
     userEmail: currentFirebaseUser?.email ?? null,
     userName: currentFirebaseUser?.displayName ?? null,
     userPhotoUrl: currentFirebaseUser?.photoURL ?? null,
+    folderId: connected ? cachedDriveFolderId : null,
+    folderUrl: connected ? getGoogleDriveFolderUrl(cachedDriveFolderId) : null,
     error: lastAuthError,
   };
 }
@@ -128,6 +140,45 @@ export function useGoogleDriveAuth(): GoogleDriveAuthState {
 
 export function hasActiveGoogleDriveToken(): boolean {
   return Boolean(memoryAccessToken) && Date.now() < memoryTokenExpiresAt;
+}
+
+async function verifyDriveScopeGranted(accessToken: string): Promise<boolean> {
+  let hasScope = false;
+  try {
+    const infoRes = await fetch(
+      `https://www.googleapis.com/oauth2/v3/tokeninfo?access_token=${encodeURIComponent(accessToken)}`,
+    );
+    if (infoRes.ok) {
+      const info = (await infoRes.json()) as { scope?: string };
+      const scopes = String(info.scope ?? '').split(/\s+/);
+      hasScope = scopes.includes('https://www.googleapis.com/auth/drive.file');
+      if (!hasScope) return false;
+    }
+  } catch {
+    // Continue to live Drive API probe
+  }
+
+  const probeRes = await fetch(
+    'https://www.googleapis.com/drive/v3/files?pageSize=1&fields=files(id)',
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    },
+  );
+  if (!probeRes.ok) {
+    let detail = '';
+    try {
+      const errJson = (await probeRes.json()) as { error?: { message?: string } };
+      detail = errJson?.error?.message ?? '';
+    } catch {
+      detail = '';
+    }
+    throw new Error(
+      detail
+        ? `Akses Google Drive API ditolak (${probeRes.status}): ${detail}`
+        : `Akses Google Drive API gagal (HTTP ${probeRes.status}). Pastikan Google Drive API aktif & izin Drive dicentang.`,
+    );
+  }
+  return true;
 }
 
 export async function signInWithGoogleDrive(): Promise<GoogleDriveAuthState> {
@@ -163,10 +214,18 @@ export async function signInWithGoogleDrive(): Promise<GoogleDriveAuthState> {
       );
     }
 
+    const scopeOk = await verifyDriveScopeGranted(token);
+    if (!scopeOk) {
+      throw new Error(
+        'Izin Google Drive belum dicentang pada layar persetujuan Google. Silakan hubungkan ulang dan centang izin akses file Google Drive.',
+      );
+    }
+
     currentFirebaseUser = result.user;
     memoryAccessToken = token;
     memoryTokenExpiresAt = Date.now() + 50 * 60 * 1000;
     cachedDriveFolderId = null;
+    await resolveTargetDriveFolderId(token, true);
     lastAuthError = null;
     notifyListeners();
     return getGoogleDriveAuthState();
@@ -314,56 +373,158 @@ async function handleDriveApiResponse(res: Response): Promise<Response> {
   return res;
 }
 
-async function resolveTargetDriveFolderId(accessToken: string): Promise<string | null> {
+async function resolveTargetDriveFolderId(
+  accessToken: string,
+  forceRefresh = false,
+): Promise<string | null> {
   const configuredFolderId = (import.meta.env.VITE_GOOGLE_DRIVE_FOLDER_ID ?? '')
     .trim()
     .replace(/^['"]+|['"]+$/g, '');
-  if (configuredFolderId) return configuredFolderId;
-  if (cachedDriveFolderId) return cachedDriveFolderId;
+  if (configuredFolderId) {
+    cachedDriveFolderId = configuredFolderId;
+    return configuredFolderId;
+  }
+  if (!forceRefresh && cachedDriveFolderId) return cachedDriveFolderId;
 
-  try {
-    const query = encodeURIComponent(
-      "name = 'Esport Peninjauan' and mimeType = 'application/vnd.google-apps.folder' and trashed = false",
-    );
-    const searchRes = await fetch(
-      `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name)&pageSize=1`,
-      {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-      },
-    );
-    if (searchRes.ok) {
-      const data = (await searchRes.json()) as { files?: { id: string }[] };
-      const foundId = data.files?.[0]?.id;
-      if (foundId) {
-        cachedDriveFolderId = foundId;
-        return foundId;
-      }
-    }
-
-    const createRes = await fetch('https://www.googleapis.com/drive/v3/files?fields=id', {
-      method: 'POST',
+  const query = encodeURIComponent(
+    "name = 'Esport Peninjauan' and mimeType = 'application/vnd.google-apps.folder' and trashed = false",
+  );
+  const searchRes = await fetch(
+    `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name)&pageSize=1`,
+    {
       headers: {
         Authorization: `Bearer ${accessToken}`,
-        'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        name: 'Esport Peninjauan',
-        mimeType: 'application/vnd.google-apps.folder',
-      }),
-    });
-    if (createRes.ok) {
-      const created = (await createRes.json()) as { id?: string };
-      if (created.id) {
-        cachedDriveFolderId = created.id;
-        return created.id;
-      }
+    },
+  );
+  if (searchRes.status === 401 || searchRes.status === 403) {
+    await handleDriveApiResponse(searchRes);
+  }
+  if (searchRes.ok) {
+    const data = (await searchRes.json()) as { files?: { id: string }[] };
+    const foundId = data.files?.[0]?.id;
+    if (foundId) {
+      cachedDriveFolderId = foundId;
+      return foundId;
     }
-  } catch {
-    // Best-effort folder organization; falls back to My Drive root
+  }
+
+  const createRes = await fetch('https://www.googleapis.com/drive/v3/files?fields=id', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      name: 'Esport Peninjauan',
+      mimeType: 'application/vnd.google-apps.folder',
+    }),
+  });
+  await handleDriveApiResponse(createRes);
+  const created = (await createRes.json()) as { id?: string };
+  if (created.id) {
+    cachedDriveFolderId = created.id;
+    return created.id;
   }
   return null;
+}
+
+export interface GoogleDriveListedFile {
+  id: string;
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  modifiedTime?: string;
+  webViewLink: string;
+}
+
+export async function listGoogleDriveFolderFiles(): Promise<{
+  folderId: string | null;
+  folderUrl: string;
+  files: GoogleDriveListedFile[];
+}> {
+  if (!hasActiveGoogleDriveToken() || !memoryAccessToken) {
+    throw new Error('Hubungkan Google Drive terlebih dahulu untuk memeriksa isi folder.');
+  }
+  const folderId = await resolveTargetDriveFolderId(memoryAccessToken);
+  const query = folderId
+    ? encodeURIComponent(`'${folderId}' in parents and trashed = false`)
+    : encodeURIComponent('trashed = false');
+  const res = await fetch(
+    `https://www.googleapis.com/drive/v3/files?q=${query}&orderBy=modifiedTime desc&pageSize=25&fields=files(id,name,mimeType,size,modifiedTime,webViewLink)`,
+    {
+      headers: {
+        Authorization: `Bearer ${memoryAccessToken}`,
+      },
+    },
+  );
+  await handleDriveApiResponse(res);
+  const json = (await res.json()) as {
+    files?: Array<{
+      id: string;
+      name?: string;
+      mimeType?: string;
+      size?: string;
+      modifiedTime?: string;
+      webViewLink?: string;
+    }>;
+  };
+  const files: GoogleDriveListedFile[] = (json.files ?? []).map((f) => ({
+    id: f.id,
+    name: f.name ?? `file-${f.id}`,
+    mimeType: f.mimeType ?? 'application/octet-stream',
+    sizeBytes: Number(f.size ?? 0),
+    modifiedTime: f.modifiedTime,
+    webViewLink: f.webViewLink ?? getGoogleDriveWebViewUrl(f.id),
+  }));
+  return {
+    folderId,
+    folderUrl: getGoogleDriveFolderUrl(folderId),
+    files,
+  };
+}
+
+async function uploadMultipartPayload(params: {
+  accessToken: string;
+  fileName: string;
+  mimeType: AllowedDriveMimeType;
+  bytes: ArrayBuffer;
+  folderId: string | null;
+  category?: string;
+  game?: string;
+  seasonId?: string;
+}): Promise<Response> {
+  const metadata: Record<string, unknown> = {
+    name: params.fileName,
+    mimeType: params.mimeType,
+    description: `Esport Peninjauan | category=${params.category ?? 'doc'} | game=${params.game ?? 'all'} | season=${params.seasonId ?? 'active'}`,
+    ...(params.folderId ? { parents: [params.folderId] } : {}),
+  };
+
+  const boundary = `ep_drive_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  const metadataPart =
+    `--${boundary}\r\n` +
+    `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+    `${JSON.stringify(metadata)}\r\n` +
+    `--${boundary}\r\n` +
+    `Content-Type: ${params.mimeType}\r\n\r\n`;
+  const closingPart = `\r\n--${boundary}--`;
+
+  const bodyBlob = new Blob([metadataPart, params.bytes, closingPart], {
+    type: `multipart/related; boundary=${boundary}`,
+  });
+
+  return fetch(
+    'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType,size,webViewLink,webContentLink,thumbnailLink',
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${params.accessToken}`,
+        'Content-Type': `multipart/related; boundary=${boundary}`,
+      },
+      body: bodyBlob,
+    },
+  );
 }
 
 export async function uploadFileToGoogleDrive(
@@ -389,40 +550,36 @@ export async function uploadFileToGoogleDrive(
     );
   }
 
-  const folderId = await resolveTargetDriveFolderId(memoryAccessToken);
-
+  const fileBytes = await file.arrayBuffer();
   const safeName = file.name.slice(0, 180);
-  const metadata: Record<string, unknown> = {
-    name: safeName,
+  let folderId = await resolveTargetDriveFolderId(memoryAccessToken);
+
+  let uploadRes = await uploadMultipartPayload({
+    accessToken: memoryAccessToken,
+    fileName: safeName,
     mimeType: validation.mimeType,
-    description: `Esport Peninjauan | category=${options?.category ?? 'doc'} | game=${options?.game ?? 'all'} | season=${options?.seasonId ?? 'active'}`,
-    ...(folderId ? { parents: [folderId] } : {}),
-  };
-
-  const boundary = `ep_drive_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
-  const metadataPart =
-    `--${boundary}\r\n` +
-    `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
-    `${JSON.stringify(metadata)}\r\n` +
-    `--${boundary}\r\n` +
-    `Content-Type: ${validation.mimeType}\r\n\r\n`;
-  const closingPart = `\r\n--${boundary}--`;
-
-  const bodyBlob = new Blob([metadataPart, file, closingPart], {
-    type: `multipart/related; boundary=${boundary}`,
+    bytes: fileBytes,
+    folderId,
+    category: options?.category,
+    game: options?.game,
+    seasonId: options?.seasonId,
   });
 
-  const uploadRes = await fetch(
-    'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType,size,webViewLink,webContentLink,thumbnailLink',
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${memoryAccessToken}`,
-        'Content-Type': `multipart/related; boundary=${boundary}`,
-      },
-      body: bodyBlob,
-    },
-  );
+  // If cached folder was deleted externally, refresh folder and retry once
+  if (uploadRes.status === 404 && folderId) {
+    cachedDriveFolderId = null;
+    folderId = await resolveTargetDriveFolderId(memoryAccessToken, true);
+    uploadRes = await uploadMultipartPayload({
+      accessToken: memoryAccessToken,
+      fileName: safeName,
+      mimeType: validation.mimeType,
+      bytes: fileBytes,
+      folderId,
+      category: options?.category,
+      game: options?.game,
+      seasonId: options?.seasonId,
+    });
+  }
 
   await handleDriveApiResponse(uploadRes);
   const uploaded = (await uploadRes.json()) as {
@@ -455,8 +612,10 @@ export async function uploadFileToGoogleDrive(
     }
   }
 
+  notifyListeners();
   const storedFileId = `gdrive_${uploaded.id}`;
-  const resolvedMime = (uploaded.mimeType as AllowedDriveMimeType | undefined) ?? validation.mimeType;
+  const resolvedMime =
+    (uploaded.mimeType as AllowedDriveMimeType | undefined) ?? validation.mimeType;
 
   return {
     driveFileId: uploaded.id,
@@ -471,6 +630,22 @@ export async function uploadFileToGoogleDrive(
         : getGoogleDriveThumbnailUrl(uploaded.id),
     source: 'google_drive',
   };
+}
+
+export async function uploadBlobToGoogleDrive(
+  blob: Blob,
+  fileName: string,
+  mimeType: AllowedDriveMimeType,
+  options?: {
+    category?: string;
+    game?: string;
+    seasonId?: string;
+    imageOnly?: boolean;
+    makePublicReadable?: boolean;
+  },
+): Promise<DriveFileMetadata> {
+  const file = new File([blob], fileName, { type: mimeType });
+  return uploadFileToGoogleDrive(file, options);
 }
 
 export async function fetchGoogleDrivePreview(fileId: string): Promise<{

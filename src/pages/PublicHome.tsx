@@ -593,308 +593,334 @@ export function PublicHome({
         </div>
       </div>
 
-      {/* Empty State if no seasons created yet for selected game */}
-      {gameSeasons.length === 0 ? (
-        <div className="bg-white dark:bg-[#131C26] rounded-3xl p-10 border border-[#E2E7EF] dark:border-[#243242] text-center space-y-4">
-          <div className="w-12 h-12 rounded-2xl bg-[#FEF3C7] dark:bg-amber-500/20 text-[#92400E] dark:text-amber-300 flex items-center justify-center mx-auto">
-            <ShieldAlert className="w-6 h-6" />
-          </div>
-          <div className="max-w-md mx-auto space-y-1.5">
-            <h2 className="text-lg font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
-              {seasonsLoadError
-                ? 'Database Turnamen Sedang Disiapkan'
-                : `Belum Ada Season Aktif untuk ${gameMeta.name}`}
-            </h2>
-            <p className="text-xs text-[#64748B] dark:text-[#94A3B8] leading-relaxed">
-              {seasonsLoadError
-                ? 'Koneksi ke database sedang menunggu konfigurasi tabel SQL di Supabase. Silakan masuk sebagai Admin melalui tombol Login Panitia di kanan atas.'
-                : `Setiap cabang game memiliki Season aktif masing-masing. Saat ini belum ada Season aktif untuk divisi ${gameMeta.name}.`}
-            </p>
+      {/* Compact Notice Banner when no Season has been activated yet for selected game */}
+      {gameSeasons.length === 0 && (
+        <div className="bg-white dark:bg-[#131C26] rounded-2xl px-5 py-3.5 border border-[#E2E7EF] dark:border-[#243242] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-[#FEF3C7] dark:bg-amber-500/20 text-[#92400E] dark:text-amber-300 flex items-center justify-center shrink-0">
+              <ShieldAlert className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9]">
+                {seasonsLoadError
+                  ? 'Database Turnamen Sedang Disiapkan'
+                  : `Belum Ada Season Aktif untuk ${gameMeta.name}`}
+              </p>
+              <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate">
+                {seasonsLoadError
+                  ? 'Koneksi database sedang menunggu konfigurasi tabel SQL di Supabase.'
+                  : `Struktur klasemen & tabel ${gameMeta.shortName} tetap ditampilkan dalam status menunggu data.`}
+              </p>
+            </div>
           </div>
           {isAuthorized && (
             <button
               type="button"
               onClick={onOpenInputAction}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#12161F] hover:bg-[#1E293B] text-[#F2A900] text-xs font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#12161F] hover:bg-[#1E293B] text-[#F2A900] text-xs font-bold shrink-0 cursor-pointer w-fit"
             >
               Buka Panel Admin / Panitia
             </button>
           )}
         </div>
-      ) : (
-        <>
-          {/* Informasi Turnamen Summary Strip */}
-          {currentSeason && (
-            <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-white dark:bg-[#131C26] rounded-3xl p-5 border border-[#E2E7EF] dark:border-[#243242] flex items-center gap-3.5">
-                <div className="w-10 h-10 rounded-2xl bg-[#FEF3C7] dark:bg-amber-500/20 text-[#B45309] dark:text-amber-300 flex items-center justify-center shrink-0">
-                  <Trophy className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8]">
-                    Total Prize Pool
-                  </p>
-                  <p className="text-sm font-display font-bold font-mono-tabular text-[#12161F] dark:text-[#F1F5F9] truncate">
-                    {currentSeason.prizePool}
-                  </p>
-                </div>
-              </div>
+      )}
 
-              <div className="bg-white dark:bg-[#131C26] rounded-3xl p-5 border border-[#E2E7EF] dark:border-[#243242] flex items-center gap-3.5">
-                <div className="w-10 h-10 rounded-2xl bg-[#DBEAFE] dark:bg-[#1D4ED8]/20 text-[#1D4ED8] dark:text-[#60A5FA] flex items-center justify-center shrink-0">
-                  <Calendar className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8]">
-                    Periode Turnamen
-                  </p>
-                  <p className="text-sm font-display font-bold font-mono-tabular text-[#12161F] dark:text-[#F1F5F9] truncate">
-                    {currentSeason.startDate} — {currentSeason.endDate}
-                  </p>
-                </div>
-              </div>
+      {/* Informasi Turnamen Summary Strip (Always shown with consistent dimensions) */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white dark:bg-[#131C26] rounded-3xl p-5 border border-[#E2E7EF] dark:border-[#243242] flex items-center gap-3.5">
+          <div className="w-10 h-10 rounded-2xl bg-[#FEF3C7] dark:bg-amber-500/20 text-[#B45309] dark:text-amber-300 flex items-center justify-center shrink-0">
+            <Trophy className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8]">
+              Total Prize Pool
+            </p>
+            <p className="text-sm font-display font-bold font-mono-tabular text-[#12161F] dark:text-[#F1F5F9] truncate">
+              {currentSeason?.prizePool ?? 'Menunggu Season'}
+            </p>
+          </div>
+        </div>
 
-              <div className="bg-white dark:bg-[#131C26] rounded-3xl p-5 border border-[#E2E7EF] dark:border-[#243242] flex items-center gap-3.5">
-                <div className="w-10 h-10 rounded-2xl bg-[#FFEDD5] dark:bg-orange-500/20 text-[#EA580C] dark:text-orange-300 flex items-center justify-center shrink-0">
-                  <Users className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8]">
-                    Tim {gameMeta.shortName}
-                  </p>
-                  <p className="text-sm font-display font-bold font-mono-tabular text-[#12161F] dark:text-[#F1F5F9] truncate">
-                    {teams.length} / {currentSeason.maxTeamsPerGame} Slot Terisi
-                  </p>
-                </div>
-              </div>
+        <div className="bg-white dark:bg-[#131C26] rounded-3xl p-5 border border-[#E2E7EF] dark:border-[#243242] flex items-center gap-3.5">
+          <div className="w-10 h-10 rounded-2xl bg-[#DBEAFE] dark:bg-[#1D4ED8]/20 text-[#1D4ED8] dark:text-[#60A5FA] flex items-center justify-center shrink-0">
+            <Calendar className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8]">
+              Periode Turnamen
+            </p>
+            <p className="text-sm font-display font-bold font-mono-tabular text-[#12161F] dark:text-[#F1F5F9] truncate">
+              {currentSeason
+                ? `${currentSeason.startDate} — ${currentSeason.endDate}`
+                : 'Belum dijadwalkan'}
+            </p>
+          </div>
+        </div>
 
-              <div className="bg-white dark:bg-[#131C26] rounded-3xl p-5 border border-[#E2E7EF] dark:border-[#243242] flex items-center gap-3.5">
-                <GameLogo game={activeGame} size="lg" className="rounded-xl" />
+        <div className="bg-white dark:bg-[#131C26] rounded-3xl p-5 border border-[#E2E7EF] dark:border-[#243242] flex items-center gap-3.5">
+          <div className="w-10 h-10 rounded-2xl bg-[#FFEDD5] dark:bg-orange-500/20 text-[#EA580C] dark:text-orange-300 flex items-center justify-center shrink-0">
+            <Users className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8]">
+              Tim {gameMeta.shortName}
+            </p>
+            <p className="text-sm font-display font-bold font-mono-tabular text-[#12161F] dark:text-[#F1F5F9] truncate">
+              {teams.length} / {currentSeason?.maxTeamsPerGame ?? 16} Slot Terisi
+            </p>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-[#131C26] rounded-3xl p-5 border border-[#E2E7EF] dark:border-[#243242] flex items-center gap-3.5">
+          <GameLogo game={activeGame} size="lg" className="rounded-xl" />
+          <div className="min-w-0">
+            <p className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8]">
+              Format {gameMeta.shortName}
+            </p>
+            <p className="text-sm font-display font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
+              {activeGame === 'ml'
+                ? 'Eliminasi Bracket (BO3/BO5)'
+                : `Klasemen Poin (${gameMeta.winLabel})`}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* MVP & Postingan Admin + Sidebar Aktivitas */}
+      <section className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        <div className="xl:col-span-8 space-y-5">
+          {/* Sorotan MVP & Foto Player Grid (Always shown at constant height) */}
+          <div
+            className={`bg-white dark:bg-[#131C26] rounded-3xl p-6 border ${gameTheme.borderAccent} space-y-4`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-3 min-w-0">
+                <GameLogo game={activeGame} size="lg" />
                 <div className="min-w-0">
-                  <p className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8]">
-                    Format {gameMeta.shortName}
-                  </p>
-                  <p className="text-sm font-display font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
+                  <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
+                    Kandidat MVP &amp; Foto Roster — {gameMeta.name}
+                  </h2>
+                  <p className="text-xs text-[#64748B] dark:text-[#94A3B8] truncate">
                     {activeGame === 'ml'
-                      ? 'Eliminasi Bracket (BO3/BO5)'
-                      : `Klasemen Poin (${gameMeta.winLabel})`}
+                      ? 'Pemain kunci dan MVP pertandingan pada Bracket Mobile Legends'
+                      : 'Top pemain berdasarkan akumulasi eliminasi real-time Season ini'}
                   </p>
                 </div>
               </div>
-            </section>
-          )}
+              <Award className="w-5 h-5 text-[#F2A900] shrink-0" />
+            </div>
 
-          {/* MVP & Postingan Admin + Sidebar Aktivitas */}
-          <section className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-            <div className="xl:col-span-8 space-y-5">
-              {/* Sorotan MVP & Foto Player Grid */}
-              {topMvpPlayers.length > 0 && (
-                <div
-                  className={`bg-white dark:bg-[#131C26] rounded-3xl p-6 border ${gameTheme.borderAccent} space-y-4`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <GameLogo game={activeGame} size="lg" />
-                      <div className="min-w-0">
-                        <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
-                          Kandidat MVP & Foto Roster — {gameMeta.name}
-                        </h2>
-                        <p className="text-xs text-[#64748B] dark:text-[#94A3B8] truncate">
-                          {activeGame === 'ml'
-                            ? 'Pemain kunci dan MVP pertandingan pada Bracket Mobile Legends'
-                            : 'Top pemain berdasarkan akumulasi eliminasi real-time Season ini'}
-                        </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 min-h-[196px]">
+              {topMvpPlayers.length === 0
+                ? Array.from({ length: 4 }).map((_, idx) => (
+                    <div
+                      key={`empty-home-mvp-${idx}`}
+                      className="p-4 rounded-2xl border border-[#E2E7EF] dark:border-[#243242] bg-[#F8FAFC] dark:bg-[#1A2430] flex items-center gap-3.5 text-[#94A3B8] dark:text-[#64748B]"
+                    >
+                      <div className="w-14 h-14 rounded-2xl bg-[#EEF2F6] dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#243242] shrink-0" />
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold font-mono-tabular bg-[#E2E8F0] dark:bg-[#243242]">
+                            #{idx + 1}
+                          </span>
+                          <p className="text-sm font-semibold truncate">
+                            {idx === 0 ? 'Menunggu data pemain' : 'Slot Kosong'}
+                          </p>
+                        </div>
+                        <p className="text-xs truncate">Tim belum terdaftar</p>
+                        <div className="flex items-center justify-between text-[11px] font-medium pt-0.5">
+                          <span>Roster</span>
+                          {activeGame !== 'ml' && (
+                            <span className="inline-flex items-center gap-1 font-mono-tabular font-bold">
+                              <Crosshair className="w-3 h-3" />0 Kills
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
-                    <Award className="w-5 h-5 text-[#F2A900] shrink-0" />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {topMvpPlayers.slice(0, 4).map((player, idx) => {
-                      const isMlMatchMvp =
-                        activeGame === 'ml' &&
-                        mlLiveOrDoneWinner?.mvpPlayerName &&
-                        player.nickname.toLowerCase() ===
-                          mlLiveOrDoneWinner.mvpPlayerName.toLowerCase();
-                      const isHighlight = idx === 0 || isMlMatchMvp;
-                      return (
-                        <div
-                          key={player.id}
-                          className={`p-4 rounded-2xl border flex items-center gap-3.5 ${
-                            isHighlight
-                              ? `${gameTheme.borderAccent} bg-[#F8FAFC] dark:bg-[#1A2430]`
-                              : 'bg-[#F8FAFC] dark:bg-[#1A2430] border-[#E2E7EF] dark:border-[#243242]'
-                          }`}
-                        >
-                          <PlayerAvatar
-                            nickname={player.nickname}
-                            photoUrl={player.photoUrl}
-                            photoFileId={player.photoFileId}
-                            size="lg"
-                          />
-                          <div className="min-w-0 flex-1 space-y-0.5">
-                            <div className="flex items-center gap-1.5">
-                              <span
-                                className={`px-2 py-0.5 rounded-md text-[10px] font-bold font-mono-tabular shrink-0 ${
-                                  isHighlight
-                                    ? gameTheme.activePill
-                                    : 'bg-[#E2E8F0] dark:bg-[#243242] text-[#475569] dark:text-[#CBD5E1]'
-                                }`}
-                              >
-                                {isMlMatchMvp ? 'MVP' : `#${idx + 1}`}
-                              </span>
-                              <p
-                                title={player.nickname}
-                                className="text-sm font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
-                              >
-                                {player.nickname}
-                              </p>
-                            </div>
-                            <p
-                              title={player.teamName}
-                              className="text-xs text-[#64748B] dark:text-[#94A3B8] truncate"
+                  ))
+                : topMvpPlayers.slice(0, 4).map((player, idx) => {
+                    const isMlMatchMvp =
+                      activeGame === 'ml' &&
+                      mlLiveOrDoneWinner?.mvpPlayerName &&
+                      player.nickname.toLowerCase() ===
+                        mlLiveOrDoneWinner.mvpPlayerName.toLowerCase();
+                    const isHighlight = idx === 0 || isMlMatchMvp;
+                    return (
+                      <div
+                        key={player.id}
+                        className={`p-4 rounded-2xl border flex items-center gap-3.5 ${
+                          isHighlight
+                            ? `${gameTheme.borderAccent} bg-[#F8FAFC] dark:bg-[#1A2430]`
+                            : 'bg-[#F8FAFC] dark:bg-[#1A2430] border-[#E2E7EF] dark:border-[#243242]'
+                        }`}
+                      >
+                        <PlayerAvatar
+                          nickname={player.nickname}
+                          photoUrl={player.photoUrl}
+                          photoFileId={player.photoFileId}
+                          size="lg"
+                        />
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={`px-2 py-0.5 rounded-md text-[10px] font-bold font-mono-tabular shrink-0 ${
+                                isHighlight
+                                  ? gameTheme.activePill
+                                  : 'bg-[#E2E8F0] dark:bg-[#243242] text-[#475569] dark:text-[#CBD5E1]'
+                              }`}
                             >
-                              {player.teamName}
+                              {isMlMatchMvp ? 'MVP' : `#${idx + 1}`}
+                            </span>
+                            <p
+                              title={player.nickname}
+                              className="text-sm font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                            >
+                              {player.nickname}
                             </p>
-                            <div className="flex items-center justify-between text-[11px] font-medium pt-0.5">
-                              <span className="text-[#1D4ED8] dark:text-[#60A5FA] truncate">
-                                {player.roleInTeam}
+                          </div>
+                          <p
+                            title={player.teamName}
+                            className="text-xs text-[#64748B] dark:text-[#94A3B8] truncate"
+                          >
+                            {player.teamName}
+                          </p>
+                          <div className="flex items-center justify-between text-[11px] font-medium pt-0.5">
+                            <span className="text-[#1D4ED8] dark:text-[#60A5FA] truncate">
+                              {player.roleInTeam}
+                            </span>
+                            {activeGame !== 'ml' && (
+                              <span className="inline-flex items-center gap-1 font-mono-tabular font-bold text-[#EA580C] shrink-0">
+                                <Crosshair className="w-3 h-3" />
+                                {player.totalKills} Kills
                               </span>
-                              {activeGame !== 'ml' && (
-                                <span className="inline-flex items-center gap-1 font-mono-tabular font-bold text-[#EA580C] shrink-0">
-                                  <Crosshair className="w-3 h-3" />
-                                  {player.totalKills} Kills
-                                </span>
-                              )}
-                            </div>
+                            )}
                           </div>
                         </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+                      </div>
+                    );
+                  })}
+            </div>
+          </div>
 
-              {/* Postingan & Informasi Resmi Admin */}
-              <div className="bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-5">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
-                      Postingan & Informasi Turnamen Resmi
-                    </h2>
-                    <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                      Pengumuman jadwal pertandingan, aturan room, dan berita terbaru dari Admin
-                    </p>
-                  </div>
-                  <div className="w-9 h-9 rounded-xl bg-[#FFEDD5] dark:bg-orange-500/20 text-[#EA580C] dark:text-orange-300 flex items-center justify-center shrink-0">
-                    <Megaphone className="w-4 h-4" />
-                  </div>
-                </div>
-
-                {visiblePosts.length === 0 ? (
-                  <div className="py-10 text-center text-xs text-[#64748B] dark:text-[#94A3B8] bg-[#F8FAFC] dark:bg-[#1A2430] rounded-2xl">
-                    Belum ada postingan pengumuman untuk Season ini.
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5 max-h-[680px] overflow-y-auto pr-1">
-                    {visiblePosts.map((post) => {
-                      const catStyle = POST_CATEGORY_STYLE[post.category];
-                      return (
-                        <article
-                          key={post.id}
-                          className="rounded-2xl border border-[#E2E7EF] dark:border-[#243242] bg-[#F8FAFC] dark:bg-[#1A2430] p-4 flex flex-col justify-between gap-3.5"
-                        >
-                          <div className="space-y-3 min-w-0">
-                            <PostCoverImage
-                              title={post.title}
-                              coverImageUrl={post.coverImageUrl}
-                              coverFileId={post.coverFileId}
-                            />
-
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span
-                                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${catStyle.badge}`}
-                              >
-                                {catStyle.label}
-                              </span>
-                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4ED8] dark:text-[#60A5FA]">
-                                {post.game !== 'all' && (
-                                  <GameLogo game={post.game} size="xs" className="rounded" />
-                                )}
-                                {post.game === 'all'
-                                  ? 'Semua Divisi'
-                                  : GAME_META[post.game].shortName}
-                              </span>
-                              {post.pinned && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
-                                  <Pin className="w-2.5 h-2.5" />
-                                  Penting
-                                </span>
-                              )}
-                            </div>
-
-                            <h3
-                              title={post.title}
-                              className="text-sm font-display font-bold text-[#12161F] dark:text-[#F1F5F9] leading-snug line-clamp-2"
-                            >
-                              {post.title}
-                            </h3>
-
-                            <p className="text-xs text-[#64748B] dark:text-[#94A3B8] leading-relaxed whitespace-pre-line max-h-32 overflow-y-auto pr-1">
-                              {post.content}
-                            </p>
-                          </div>
-
-                          <div className="pt-3 border-t border-[#E2E7EF] dark:border-[#243242] flex items-center justify-between text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-                            <span className="font-semibold text-[#12161F] dark:text-[#F1F5F9] truncate">
-                              {post.authorName}
-                            </span>
-                            <span className="font-mono-tabular shrink-0">
-                              {post.createdAt
-                                ? new Date(post.createdAt).toLocaleDateString('id-ID', {
-                                    day: '2-digit',
-                                    month: 'short',
-                                    year: 'numeric',
-                                  })
-                                : 'Terbaru'}
-                            </span>
-                          </div>
-                        </article>
-                      );
-                    })}
-                  </div>
-                )}
+          {/* Postingan & Informasi Resmi Admin */}
+          <div className="bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-5">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
+                  Postingan &amp; Informasi Turnamen Resmi
+                </h2>
+                <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+                  Pengumuman jadwal pertandingan, aturan room, dan berita terbaru dari Admin
+                </p>
+              </div>
+              <div className="w-9 h-9 rounded-xl bg-[#FFEDD5] dark:bg-orange-500/20 text-[#EA580C] dark:text-orange-300 flex items-center justify-center shrink-0">
+                <Megaphone className="w-4 h-4" />
               </div>
             </div>
 
-            {/* Right Activity Sidebar */}
-            <div className="xl:col-span-4">
-              <RightActivitySidebar
-                season={currentSeason}
-                feedItems={filteredFeed.length > 0 ? filteredFeed : feedItems}
-                totalTeams={teams.length}
-                leaderName={leaderName}
-                leaderPointsLabel={leaderPointsLabel}
-                onPreviewSk={(fileId) => setPreviewFileId(fileId)}
-              />
-            </div>
-          </section>
-
-          {/* Full-Width Live Standings or Interactive Bracket */}
-          <section>
-            {activeGame === 'ml' ? (
-              <MlBracketView matches={mlMatches} teams={teams} />
+            {visiblePosts.length === 0 ? (
+              <div className="min-h-[200px] flex items-center justify-center text-center text-xs text-[#64748B] dark:text-[#94A3B8] bg-[#F8FAFC] dark:bg-[#1A2430] rounded-2xl">
+                Belum ada postingan pengumuman untuk Season ini.
+              </div>
             ) : (
-              <LeaderboardTable
-                game={activeGame}
-                standings={standings}
-                players={players}
-                winLabel={gameMeta.winLabel}
-              />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 max-h-[680px] overflow-y-auto pr-1">
+                {visiblePosts.map((post) => {
+                  const catStyle = POST_CATEGORY_STYLE[post.category];
+                  return (
+                    <article
+                      key={post.id}
+                      className="rounded-2xl border border-[#E2E7EF] dark:border-[#243242] bg-[#F8FAFC] dark:bg-[#1A2430] p-4 flex flex-col justify-between gap-3.5"
+                    >
+                      <div className="space-y-3 min-w-0">
+                        <PostCoverImage
+                          title={post.title}
+                          coverImageUrl={post.coverImageUrl}
+                          coverFileId={post.coverFileId}
+                        />
+
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${catStyle.badge}`}
+                          >
+                            {catStyle.label}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4ED8] dark:text-[#60A5FA]">
+                            {post.game !== 'all' && (
+                              <GameLogo game={post.game} size="xs" className="rounded" />
+                            )}
+                            {post.game === 'all'
+                              ? 'Semua Divisi'
+                              : GAME_META[post.game].shortName}
+                          </span>
+                          {post.pinned && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
+                              <Pin className="w-2.5 h-2.5" />
+                              Penting
+                            </span>
+                          )}
+                        </div>
+
+                        <h3
+                          title={post.title}
+                          className="text-sm font-display font-bold text-[#12161F] dark:text-[#F1F5F9] leading-snug line-clamp-2"
+                        >
+                          {post.title}
+                        </h3>
+
+                        <p className="text-xs text-[#64748B] dark:text-[#94A3B8] leading-relaxed whitespace-pre-line max-h-32 overflow-y-auto pr-1">
+                          {post.content}
+                        </p>
+                      </div>
+
+                      <div className="pt-3 border-t border-[#E2E7EF] dark:border-[#243242] flex items-center justify-between text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+                        <span className="font-semibold text-[#12161F] dark:text-[#F1F5F9] truncate">
+                          {post.authorName}
+                        </span>
+                        <span className="font-mono-tabular shrink-0">
+                          {post.createdAt
+                            ? new Date(post.createdAt).toLocaleDateString('id-ID', {
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric',
+                              })
+                            : 'Terbaru'}
+                        </span>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
             )}
-          </section>
-        </>
-      )}
+          </div>
+        </div>
+
+        {/* Right Activity Sidebar */}
+        <div className="xl:col-span-4">
+          <RightActivitySidebar
+            season={currentSeason}
+            feedItems={filteredFeed.length > 0 ? filteredFeed : feedItems}
+            totalTeams={teams.length}
+            leaderName={leaderName}
+            leaderPointsLabel={leaderPointsLabel}
+            onPreviewSk={(fileId) => setPreviewFileId(fileId)}
+          />
+        </div>
+      </section>
+
+      {/* Full-Width Live Standings or Interactive Bracket (Always rendered) */}
+      <section>
+        {activeGame === 'ml' ? (
+          <MlBracketView matches={mlMatches} teams={teams} />
+        ) : (
+          <LeaderboardTable
+            game={activeGame}
+            standings={standings}
+            players={players}
+            winLabel={gameMeta.winLabel}
+          />
+        )}
+      </section>
 
       <PosterStudioModal
         open={posterModalOpen}

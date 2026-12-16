@@ -54,20 +54,97 @@ export function MlBracketView({ matches, teams }: MlBracketViewProps) {
           </div>
         </div>
 
-        {finalWinner && (
+        {finalWinner ? (
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#1D4ED8] text-white border border-[#FBBF24]/50 text-xs font-bold whitespace-nowrap">
             <Trophy className="w-4 h-4 text-[#FBBF24]" />
             <span>Juara Season: {finalWinner.winnerName}</span>
           </div>
-        )}
+        ) : rounds.length === 0 ? (
+          <span className="px-3.5 py-1.5 rounded-full bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] whitespace-nowrap">
+            Belum ada match terisi · Struktur bracket tetap
+          </span>
+        ) : null}
       </div>
 
       {rounds.length === 0 ? (
-        <div className="py-12 text-center text-xs text-[#64748B] dark:text-[#94A3B8] bg-[#F8FAFC] dark:bg-[#1A2430] rounded-2xl border border-dashed border-[#CBD5E1] dark:border-[#334155]">
-          Sket pertandingan Mobile Legends belum disusun oleh Panitia ML.
+        <div className="h-[460px] min-h-[460px] max-h-[460px] overflow-x-auto overflow-y-auto pb-2">
+          <div className="flex items-stretch gap-6 min-w-max">
+            {[
+              {
+                title: 'Perempat Final',
+                slots: ['QF 1', 'QF 2', 'QF 3', 'QF 4'],
+              },
+              {
+                title: 'Semi Final',
+                slots: ['SF 1', 'SF 2'],
+              },
+              {
+                title: 'Grand Final',
+                slots: ['Final'],
+              },
+            ].map((col) => (
+              <div
+                key={col.title}
+                className="w-72 flex flex-col gap-4 shrink-0"
+              >
+                <div className="flex items-center justify-between px-1">
+                  <span className="text-xs font-display font-bold text-[#1D4ED8] dark:text-[#60A5FA]">
+                    {col.title}
+                  </span>
+                  <span className="text-[11px] font-mono-tabular text-[#64748B] dark:text-[#94A3B8]">
+                    {col.slots.length} Match
+                  </span>
+                </div>
+
+                <div className="flex-1 flex flex-col justify-around gap-4">
+                  {col.slots.map((slotLabel) => (
+                    <div
+                      key={slotLabel}
+                      className="rounded-2xl border border-[#E2E7EF] dark:border-[#243242] bg-[#F8FAFC] dark:bg-[#1A2430] p-3.5 space-y-2.5 opacity-80"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
+                          {slotLabel} · BO3
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-[#E2E8F0] dark:bg-[#243242] text-[10px] font-bold text-[#64748B] dark:text-[#94A3B8]">
+                          WAITING
+                        </span>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        {['Tim A (TBD)', 'Tim B (TBD)'].map((placeholderTeam) => (
+                          <div
+                            key={placeholderTeam}
+                            className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border bg-white dark:bg-[#131C26] border-[#E2E7EF] dark:border-[#243242]"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <div className="w-7 h-7 rounded-lg bg-[#F1F4F8] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] shrink-0" />
+                              <span className="text-xs font-medium text-[#94A3B8] dark:text-[#64748B] truncate">
+                                {placeholderTeam}
+                              </span>
+                            </div>
+                            <span className="font-mono-tabular text-sm font-bold text-[#94A3B8] dark:text-[#64748B] shrink-0">
+                              0
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-[#94A3B8] dark:text-[#64748B] pt-0.5">
+                        <span className="inline-flex items-center gap-1 truncate">
+                          <Calendar className="w-3 h-3 shrink-0" />
+                          <span className="truncate">Menunggu jadwal</span>
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       ) : (
-        <div className="overflow-x-auto pb-2">
+        <div className="h-[460px] min-h-[460px] max-h-[460px] overflow-x-auto overflow-y-auto pb-2">
           <div className="flex items-stretch gap-6 min-w-max">
             {rounds.map((round) => (
               <div

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { DocumentMimeType } from '../../types/database.ts';
 import { apiPatch, setAuthSession, type AuthUserProfile } from '../../lib/api.ts';
+import { isGoogleDriveFileId } from '../../lib/googleDrive.ts';
 import { useToast } from '../../lib/toast.tsx';
 import { FileUploader } from './FileUploader.tsx';
 import { UserAvatar } from './UserAvatar.tsx';
@@ -113,8 +114,13 @@ export function AccountProfileModal({
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      setSuccess('Profil, foto akun, serta kredensial berhasil diperbarui.');
-      toast.success('Profil diperbarui', 'Foto, nama, dan kredensial akun Anda telah disimpan.');
+      const driveTag = isGoogleDriveFileId(avatarFileId)
+        ? 'Foto profil tersimpan di Google Drive.'
+        : avatarFileId
+          ? 'Foto profil tersimpan di Cloud Web (aktifkan Drive di Pengaturan agar masuk Drive).'
+          : 'Profil & kredensial akun berhasil disimpan.';
+      setSuccess(`Profil akun diperbarui. ${driveTag}`);
+      toast.success('Profil diperbarui', driveTag);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal memperbarui profil akun.';
       setError(msg);

@@ -6,6 +6,7 @@ import {
   getGoogleDriveWebViewUrl,
   hasActiveGoogleDriveToken,
   isGoogleDriveFileId,
+  uploadBlobToGoogleDrive,
   uploadFileToGoogleDrive,
   validateGoogleDriveFile,
 } from './googleDrive.ts';
@@ -220,4 +221,54 @@ export async function fetchCachedImageUrl(fileId: string): Promise<string> {
 export function getDocumentExternalLink(fileId: string | null | undefined): string | null {
   if (!fileId || !isGoogleDriveFileId(fileId)) return null;
   return getGoogleDriveWebViewUrl(fileId);
+}
+
+export async function migrateCloudDocToGoogleDrive(params: {
+  fileId: string;
+  category:
+    | 'sk'
+    | 'team_doc'
+    | 'post_image'
+    | 'player_photo'
+    | 'brand_logo'
+    | 'user_avatar';
+  game: GameSlug | 'all';
+  seasonId: string;
+}): Promise<{
+  fileId: string;
+  fileName: string;
+  mimeType: DocumentMimeType;
+  webViewLink?: string;
+}> {
+  if (!hasActiveGoogleDriveToken()) {
+    throw new Error('Hubungkan Google Drive terlebih dahulu sebelum sinkronisasi.');
+  }
+  const res = await apiGet<{ meta: StoredDocumentMeta; dataBase64: string }>(
+    `/api/documents/${encodeURIComponent(params.fileId)}`,
+  );
+  const blob = base64ToBlob(res.dataBase64, res.meta.mimeType);
+  const driveMime =
+    res.meta.mimeType === 'application/pdf' ||
+    res.meta.mimeType === 'image/png' ||
+    res.meta.mimeType === 'image/jpeg'
+      ? res.meta.mimeType
+      : 'image/png';
+  const uploaded = await uploadBlobToGoogleDrive(
+    blob,
+    res.meta.fileName,
+    driveMime,
+    {
+      category: params.category,
+      game: params.game,
+      seasonId: params.seasonId,
+      imageOnly: driveMime !== 'application/pdf',
+      makePublicReadable: params.category !== 'team_doc',
+    },
+  );
+  return {
+    fileId: uploaded.storedFileId,
+    fileName: uploaded.fileName,
+    mimeType: uploaded.mimeType,
+    webViewLink: uploaded.webViewLink,
+  };
 }

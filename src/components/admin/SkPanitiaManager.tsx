@@ -351,7 +351,7 @@ export function SkPanitiaManager({
             <Shield className="w-5 h-5 text-[#1D4ED8] dark:text-[#60A5FA] shrink-0" />
           </div>
 
-          <div className="h-[420px] max-h-[420px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#E2E7EF] dark:border-[#243242]">
+          <div className="h-[420px] min-h-[420px] max-h-[420px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#E2E7EF] dark:border-[#243242]">
             <table className="w-full min-w-[680px] table-fixed text-left border-collapse text-xs">
               <thead className="sticky top-0 z-10 bg-[#F8FAFC] dark:bg-[#1A2430] border-b border-[#E2E7EF] dark:border-[#243242]">
                 <tr className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
@@ -363,14 +363,31 @@ export function SkPanitiaManager({
               </thead>
               <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#1E293B]">
                 {committeeUsers.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={4}
-                      className="py-14 text-center text-[#64748B] dark:text-[#94A3B8]"
+                  [1, 2, 3, 4, 5, 6].map((slotIdx) => (
+                    <tr
+                      key={`empty-comm-${slotIdx}`}
+                      className="text-[#94A3B8] dark:text-[#64748B] opacity-70"
                     >
-                      Belum ada akun panitia tambahan yang didaftarkan.
-                    </td>
-                  </tr>
+                      <td className="py-3 pl-4 pr-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-8 h-8 rounded-full bg-[#F1F4F8] dark:bg-[#1A2430] shrink-0" />
+                          <div className="min-w-0 flex-1">
+                            <p className="font-semibold truncate">
+                              {slotIdx === 1
+                                ? 'Belum ada panitia tambahan'
+                                : `Slot Panitia #${slotIdx}`}
+                            </p>
+                            <p className="text-[11px] font-mono-tabular truncate">
+                              —
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3 px-2 truncate">—</td>
+                      <td className="py-3 px-2 text-center">—</td>
+                      <td className="py-3 pl-2 pr-4 text-right">—</td>
+                    </tr>
+                  ))
                 ) : (
                   committeeUsers.map((cu) => {
                     const isResetting = resetTargetId === cu.id;
