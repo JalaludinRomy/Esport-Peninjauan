@@ -488,9 +488,14 @@ export const dbStore = {
   async updateCommitteeProfile(
     id: string,
     patch: Partial<{
+      username: string;
       email: string;
       displayName: string;
       passwordHash: string;
+      role: CommitteeRole;
+      skReference: string;
+      active: boolean;
+      assignedBy: string;
       avatarUrl: string | null;
       avatarFileId: string | null;
     }>,
@@ -499,9 +504,14 @@ export const dbStore = {
     invalidateCommitteeCache(id);
     if (supabase) {
       const dbPatch: Record<string, unknown> = { updated_at: now };
+      if (patch.username !== undefined) dbPatch.username = patch.username;
       if (patch.email !== undefined) dbPatch.email = patch.email;
       if (patch.displayName !== undefined) dbPatch.display_name = patch.displayName;
       if (patch.passwordHash !== undefined) dbPatch.password_hash = patch.passwordHash;
+      if (patch.role !== undefined) dbPatch.role = patch.role;
+      if (patch.skReference !== undefined) dbPatch.sk_reference = patch.skReference;
+      if (patch.active !== undefined) dbPatch.active = patch.active;
+      if (patch.assignedBy !== undefined) dbPatch.assigned_by = patch.assignedBy;
       if (patch.avatarUrl !== undefined) dbPatch.avatar_url = patch.avatarUrl;
       if (patch.avatarFileId !== undefined) dbPatch.avatar_file_id = patch.avatarFileId;
 

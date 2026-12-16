@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { FileText, KeyRound, Shield, UserPlus } from 'lucide-react';
+import { FileText, Pencil, Shield, UserPlus } from 'lucide-react';
 import type {
   CommitteeRole,
   CommitteeUser,
@@ -54,10 +54,15 @@ export function SkPanitiaManager({
   const [commSkRef, setCommSkRef] = useState('SK-001/EP-S3/2026');
   const [creatingComm, setCreatingComm] = useState(false);
 
-  const [resetTargetId, setResetTargetId] = useState<string | null>(null);
-  const [resetCommEmail, setResetCommEmail] = useState('');
-  const [resetCommPassword, setResetCommPassword] = useState('');
-  const [savingCommReset, setSavingCommReset] = useState(false);
+  const [editTargetId, setEditTargetId] = useState<string | null>(null);
+  const [editDisplayName, setEditDisplayName] = useState('');
+  const [editUsername, setEditUsername] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editRole, setEditRole] = useState<CommitteeRole>('panitia_pubgm');
+  const [editSkRef, setEditSkRef] = useState('');
+  const [editActive, setEditActive] = useState(true);
+  const [editPassword, setEditPassword] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const [skSeasonId, setSkSeasonId] = useState<string>(activeSeason?.id ?? seasons[0]?.id ?? '');
   const selectedSkSeason =
@@ -140,45 +145,77 @@ export function SkPanitiaManager({
     }
   };
 
-  const handleResetCommitteeCredentials = async (
-    id: string,
-    displayName: string,
-  ) => {
-    const cleanEmail = resetCommEmail.trim().toLowerCase();
-    const cleanPass = resetCommPassword;
+  const startEditCommittee = (cu: CommitteeUser) => {
+    setEditTargetId(cu.id);
+    setEditDisplayName(cu.displayName);
+    setEditUsername(cu.username);
+    setEditEmail(cu.email);
+    setEditRole(cu.role);
+    setEditSkRef(cu.skReference);
+    setEditActive(cu.active);
+    setEditPassword('');
+  };
 
-    if (!cleanEmail && !cleanPass) {
-      toast.error(
-        'Data belum lengkap',
-        'Masukkan email baru atau kata sandi baru untuk akun tersebut.',
-      );
+  const handleSaveCommitteeEdit = async (id: string) => {
+    const cleanName = editDisplayName.trim();
+    const cleanUser = editUsername.trim().toLowerCase();
+    const cleanEmail = editEmail.trim().toLowerCase();
+    const cleanSk = editSkRef.trim();
+
+    if (cleanName.length < 2) {
+      toast.error('Nama belum lengkap', 'Nama lengkap minimal 2 karakter.');
       return;
     }
-    if (cleanPass && cleanPass.length < 6) {
+    if (!/^[a-z0-9._@-]{3,80}$/.test(cleanUser)) {
+      toast.error('Username tidak valid', 'Gunakan huruf kecil, angka, titik, garis bawah, atau @.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      toast.error('Email tidak valid', 'Masukkan alamat email yang benar.');
+      return;
+    }
+    if (!cleanSk) {
+      toast.error('Nomor SK kosong', 'Nomor SK tugas wajib diisi.');
+      return;
+    }
+    if (editPassword && editPassword.length < 6) {
       toast.error('Kata sandi terlalu pendek', 'Kata sandi baru minimal 6 karakter.');
       return;
     }
 
-    setSavingCommReset(true);
+    setSavingEdit(true);
     try {
-      await apiPatch(`/api/committee/${encodeURIComponent(id)}/credentials`, {
-        email: cleanEmail || undefined,
-        password: cleanPass || undefined,
-      });
+      const resp = await apiPatch<{ ok: boolean; user?: CommitteeUser }>(
+        `/api/committee/${encodeURIComponent(id)}`,
+        {
+          displayName: cleanName,
+          username: cleanUser,
+          email: cleanEmail,
+          role: editRole,
+          skReference: cleanSk,
+          active: editActive,
+          ...(editPassword ? { password: editPassword } : {}),
+        },
+      );
+      if (resp.user) {
+        queryClient.setQueryData<CommitteeUser[]>(
+          ['committee_users'],
+          (prev = []) => prev.map((row) => (row.id === id ? resp.user! : row)),
+        );
+      }
       await queryClient.invalidateQueries({ queryKey: ['committee_users'] });
-      setResetTargetId(null);
-      setResetCommEmail('');
-      setResetCommPassword('');
-      const msg = `Kredensial akun ${displayName} berhasil diperbarui.`;
+      setEditTargetId(null);
+      setEditPassword('');
+      const msg = `Akun ${cleanName} (${ROLE_LABELS[editRole]}) berhasil diperbarui.`;
       onStatusMessage(msg);
-      toast.success('Kredensial diperbarui', msg);
+      toast.success('Akun panitia diperbarui', msg);
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : 'Gagal memperbarui email dan kata sandi.';
+        err instanceof Error ? err.message : 'Gagal memperbarui akun panitia.';
       onErrorMessage(msg);
       toast.error('Pembaruan gagal', msg);
     } finally {
-      setSavingCommReset(false);
+      setSavingEdit(false);
     }
   };
 
@@ -398,11 +435,15 @@ export function SkPanitiaManager({
                   ))
                 ) : (
                   committeeUsers.map((cu) => {
-                    const isResetting = resetTargetId === cu.id;
+                    const isEditing = editTargetId === cu.id;
                     return (
                       <Fragment key={cu.id}>
                         <tr
-                          className="hover:bg-[#F8FAFC] dark:hover:bg-[#1A2430]/70 transition-colors"
+                          className={`transition-colors ${
+                            isEditing
+                              ? 'bg-[#EFF6FF]/60 dark:bg-[#1D4ED8]/10'
+                              : 'hover:bg-[#F8FAFC] dark:hover:bg-[#1A2430]/70'
+                          }`}
                         >
                           <td className="py-3 pl-4 pr-2">
                             <div className="flex items-center gap-2.5 min-w-0">
@@ -464,72 +505,146 @@ export function SkPanitiaManager({
                             <button
                               type="button"
                               onClick={() => {
-                                if (isResetting) {
-                                  setResetTargetId(null);
+                                if (isEditing) {
+                                  setEditTargetId(null);
                                 } else {
-                                  setResetTargetId(cu.id);
-                                  setResetCommEmail(cu.email);
-                                  setResetCommPassword('');
+                                  startEditCommittee(cu);
                                 }
                               }}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#F3F5F8] dark:bg-[#1A2430] hover:bg-[#E2E7EF] dark:hover:bg-[#243242] text-[11px] font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer"
+                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold cursor-pointer ${
+                                isEditing
+                                  ? 'bg-[#1D4ED8] text-white'
+                                  : 'bg-[#F3F5F8] dark:bg-[#1A2430] hover:bg-[#E2E7EF] dark:hover:bg-[#243242] text-[#12161F] dark:text-[#F1F5F9]'
+                              }`}
                             >
-                              <KeyRound className="w-3 h-3 text-[#EA580C]" />
-                              {isResetting ? 'Tutup' : 'Ubah Akun'}
+                              <Pencil
+                                className={`w-3 h-3 ${
+                                  isEditing ? 'text-white' : 'text-[#1D4ED8] dark:text-[#60A5FA]'
+                                }`}
+                              />
+                              {isEditing ? 'Tutup' : 'Edit'}
                             </button>
                           </td>
                         </tr>
 
-                        {isResetting && (
-                          <tr key={`${cu.id}-reset`}>
+                        {isEditing && (
+                          <tr key={`${cu.id}-edit`}>
                             <td
                               colSpan={4}
-                              className="p-3 bg-[#F8FAFC] dark:bg-[#1A2430]"
+                              className="p-4 bg-[#F8FAFC] dark:bg-[#1A2430] border-t border-b border-[#BFDBFE] dark:border-[#1D4ED8]/30"
                             >
-                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <div className="space-y-1">
                                   <label className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
-                                    Email Baru
+                                    Nama Lengkap
                                   </label>
                                   <input
-                                    type="email"
-                                    value={resetCommEmail}
-                                    onChange={(e) =>
-                                      setResetCommEmail(e.target.value)
-                                    }
-                                    placeholder="email@esportpeninjauan.id"
+                                    type="text"
+                                    value={editDisplayName}
+                                    onChange={(e) => setEditDisplayName(e.target.value)}
                                     className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#2563EB]"
                                   />
                                 </div>
+
                                 <div className="space-y-1">
                                   <label className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
-                                    Kata Sandi Baru (Min. 6 Karakter)
+                                    Username
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={editUsername}
+                                    onChange={(e) => setEditUsername(e.target.value)}
+                                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-xs font-mono-tabular text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#2563EB]"
+                                  />
+                                </div>
+
+                                <div className="space-y-1">
+                                  <label className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                                    Email
+                                  </label>
+                                  <input
+                                    type="email"
+                                    value={editEmail}
+                                    onChange={(e) => setEditEmail(e.target.value)}
+                                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#2563EB]"
+                                  />
+                                </div>
+
+                                <div className="space-y-1">
+                                  <label className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                                    Peran / Divisi
+                                  </label>
+                                  <select
+                                    value={editRole}
+                                    onChange={(e) =>
+                                      setEditRole(e.target.value as CommitteeRole)
+                                    }
+                                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#2563EB]"
+                                  >
+                                    <option value="panitia_pubgm">Panitia PUBG</option>
+                                    <option value="panitia_ml">Panitia ML</option>
+                                    <option value="panitia_ff">Panitia FF</option>
+                                    <option value="super_admin">Super Admin</option>
+                                  </select>
+                                </div>
+
+                                <div className="space-y-1">
+                                  <label className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                                    Nomor SK Tugas
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={editSkRef}
+                                    onChange={(e) => setEditSkRef(e.target.value)}
+                                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-xs font-mono-tabular text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#2563EB]"
+                                  />
+                                </div>
+
+                                <div className="space-y-1">
+                                  <label className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                                    Kata Sandi Baru (Opsional)
                                   </label>
                                   <input
                                     type="password"
-                                    value={resetCommPassword}
-                                    onChange={(e) =>
-                                      setResetCommPassword(e.target.value)
-                                    }
+                                    value={editPassword}
+                                    onChange={(e) => setEditPassword(e.target.value)}
                                     placeholder="Kosongkan jika tetap"
                                     className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#2563EB]"
                                   />
                                 </div>
-                                <button
-                                  type="button"
-                                  disabled={savingCommReset}
-                                  onClick={() =>
-                                    void handleResetCommitteeCredentials(
-                                      cu.id,
-                                      cu.displayName,
-                                    )
-                                  }
-                                  className="py-2 px-4 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold disabled:opacity-60 cursor-pointer"
-                                >
-                                  {savingCommReset
-                                    ? 'Menyimpan...'
-                                    : 'Simpan Pembaruan'}
-                                </button>
+                              </div>
+
+                              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                                <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={editActive}
+                                    onChange={(e) => setEditActive(e.target.checked)}
+                                    className="w-4 h-4 accent-[#1D4ED8] rounded"
+                                  />
+                                  <span>Akun Aktif</span>
+                                </label>
+
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditTargetId(null);
+                                      setEditPassword('');
+                                    }}
+                                    className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer"
+                                  >
+                                    Batal
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={savingEdit}
+                                    onClick={() => void handleSaveCommitteeEdit(cu.id)}
+                                    className="py-2 px-4 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold disabled:opacity-60 cursor-pointer"
+                                  >
+                                    {savingEdit ? 'Menyimpan...' : 'Simpan Perubahan'}
+                                  </button>
+                                </div>
                               </div>
                             </td>
                           </tr>

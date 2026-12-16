@@ -84,11 +84,11 @@ function roleLabel(role: CommitteeRole): string {
     case 'super_admin':
       return 'Super Admin';
     case 'panitia_pubgm':
-      return 'Panitia PUBG Mobile';
+      return 'Panitia PUBG';
     case 'panitia_ml':
-      return 'Panitia Mobile Legends';
+      return 'Panitia ML';
     case 'panitia_ff':
-      return 'Panitia Free Fire';
+      return 'Panitia FF';
   }
 }
 
@@ -1337,15 +1337,118 @@ export function createApiApp(): express.Express {
         return;
       }
       try {
-        await dbStore.toggleCommitteeActive(
-          id,
-          Boolean(req.body?.active),
-          req.authUser!.sub,
-        );
-        res.json({ ok: true });
+        const target = await dbStore.getCommitteeById(id);
+        if (!target) {
+          res.status(404).json({ error: 'Akun panitia tidak ditemukan.' });
+          return;
+        }
+
+        const body = req.body ?? {};
+        const patch: {
+          username?: string;
+          email?: string;
+          displayName?: string;
+          role?: CommitteeRole;
+          skReference?: string;
+          active?: boolean;
+          passwordHash?: string;
+          assignedBy?: string;
+        } = {};
+
+        if (body.username !== undefined) {
+          const username = String(body.username).trim().toLowerCase();
+          if (!/^[a-z0-9._@-]{3,80}$/.test(username)) {
+            res.status(400).json({ error: 'Format username tidak valid.' });
+            return;
+          }
+          const conflict = await dbStore.findCommitteeByIdentifier(username);
+          if (conflict && conflict.id !== id) {
+            res.status(409).json({ error: 'Username sudah digunakan akun lain.' });
+            return;
+          }
+          patch.username = username;
+        }
+
+        if (body.email !== undefined) {
+          const email = String(body.email).trim().toLowerCase();
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 140) {
+            res.status(400).json({ error: 'Format email tidak valid.' });
+            return;
+          }
+          const conflict = await dbStore.findCommitteeByIdentifier(email);
+          if (conflict && conflict.id !== id) {
+            res.status(409).json({ error: 'Email sudah digunakan akun lain.' });
+            return;
+          }
+          patch.email = email;
+        }
+
+        if (body.displayName !== undefined) {
+          const displayName = String(body.displayName).trim();
+          if (displayName.length < 2 || displayName.length > 100) {
+            res.status(400).json({ error: 'Nama lengkap minimal 2 karakter.' });
+            return;
+          }
+          patch.displayName = displayName;
+        }
+
+        if (body.role !== undefined) {
+          const role = String(body.role);
+          if (!VALID_ROLES.has(role)) {
+            res.status(400).json({ error: 'Peran panitia tidak valid.' });
+            return;
+          }
+          patch.role = role as CommitteeRole;
+        }
+
+        if (body.skReference !== undefined) {
+          const skReference = String(body.skReference).trim().slice(0, 120);
+          if (!skReference) {
+            res.status(400).json({ error: 'Nomor SK wajib diisi.' });
+            return;
+          }
+          patch.skReference = skReference;
+        }
+
+        if (body.active !== undefined) {
+          patch.active = Boolean(body.active);
+        }
+
+        if (typeof body.password === 'string' && body.password.length > 0) {
+          if (body.password.length < 6 || body.password.length > 128) {
+            res.status(400).json({ error: 'Kata sandi baru minimal 6 karakter.' });
+            return;
+          }
+          patch.passwordHash = hashPassword(body.password);
+        }
+
+        if (
+          id === req.authUser!.sub &&
+          ((patch.role !== undefined && patch.role !== 'super_admin') ||
+            patch.active === false)
+        ) {
+          res.status(400).json({
+            error: 'Tidak dapat menonaktifkan atau menurunkan peran akun Anda sendiri.',
+          });
+          return;
+        }
+
+        if (Object.keys(patch).length === 0) {
+          res.status(400).json({ error: 'Tidak ada data yang diperbarui.' });
+          return;
+        }
+
+        patch.assignedBy = req.authUser!.sub;
+        const updated = await dbStore.updateCommitteeProfile(id, patch);
+        if (!updated) {
+          res.status(404).json({ error: 'Akun panitia tidak ditemukan.' });
+          return;
+        }
+        const { passwordHash: _ignored, ...safeUser } = updated;
+        res.json({ ok: true, user: safeUser });
       } catch (err) {
         console.error('[PATCH /api/committee/:id]', err);
-        res.status(500).json({ error: 'Gagal mengubah status panitia.' });
+        res.status(500).json({ error: 'Gagal memperbarui akun panitia.' });
       }
     },
   );
@@ -1366,15 +1469,22 @@ export function createApiApp(): express.Express {
           .toLowerCase();
         const password = String(req.body?.password ?? '');
         if (!email && !password) {
-          res.status(400).json({ error: 'Isi email baru atau password baru.' });
+          res.status(400).json({ error: 'Isi email baru atau kata sandi baru.' });
           return;
         }
         if (email && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 140)) {
           res.status(400).json({ error: 'Format email baru tidak valid.' });
           return;
         }
+        if (email) {
+          const conflict = await dbStore.findCommitteeByIdentifier(email);
+          if (conflict && conflict.id !== id) {
+            res.status(409).json({ error: 'Email sudah digunakan akun lain.' });
+            return;
+          }
+        }
         if (password && (password.length < 6 || password.length > 128)) {
-          res.status(400).json({ error: 'Password baru minimal 6 karakter.' });
+          res.status(400).json({ error: 'Kata sandi baru minimal 6 karakter.' });
           return;
         }
         await dbStore.updateCommitteeProfile(id, {
@@ -1384,7 +1494,7 @@ export function createApiApp(): express.Express {
         res.json({ ok: true });
       } catch (err) {
         console.error('[PATCH /api/committee/:id/credentials]', err);
-        res.status(500).json({ error: 'Gagal mereset email/password akun panitia.' });
+        res.status(500).json({ error: 'Gagal memperbarui email/kata sandi akun panitia.' });
       }
     },
   );
