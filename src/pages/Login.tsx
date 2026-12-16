@@ -1,8 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
-  CheckCircle2,
   Eye,
   EyeOff,
   KeyRound,
@@ -53,19 +52,23 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
   const [showSetupPassword, setShowSetupPassword] = useState(false);
 
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const authErrToastRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (authSession.authStatusError && authErrToastRef.current !== authSession.authStatusError) {
+      authErrToastRef.current = authSession.authStatusError;
+      toast.error('Koneksi Server Belum Siap', authSession.authStatusError);
+    }
+  }, [authSession.authStatusError, toast]);
 
   const handleBootstrapAdmin = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
-    setSuccessMsg(null);
     if (setupUsername.trim().length < 3) {
-      setError('Username minimal 3 karakter.');
+      toast.error('Data Belum Lengkap', 'Nama pengguna minimal 3 karakter.');
       return;
     }
     if (setupPassword.length < 6) {
-      setError('Password minimal 6 karakter.');
+      toast.error('Data Belum Lengkap', 'Kata sandi minimal 6 karakter.');
       return;
     }
 
@@ -82,12 +85,11 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
       );
       setAuthSession(res.token, res.user);
       await queryClient.invalidateQueries({ queryKey: ['auth_status'] });
-      toast.success('Akun Admin diaktifkan', `Selamat datang, ${res.user.displayName}!`);
+      toast.success('Akun Admin Aktif', `Berhasil masuk, ${res.user.displayName}.`);
       onGoDashboard();
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal mengaktifkan akun Admin awal.';
-      setError(msg);
-      toast.error('Aktivasi Admin gagal', msg);
+      toast.error('Aktivasi Admin Gagal', msg);
     } finally {
       setLoading(false);
     }
@@ -95,10 +97,8 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
-    setSuccessMsg(null);
     if (!identifier.trim() || !password) {
-      setError('Masukkan username atau email serta password Anda.');
+      toast.error('Data Belum Lengkap', 'Masukkan nama pengguna atau surel serta kata sandi.');
       return;
     }
 
@@ -113,12 +113,11 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
         },
       );
       setAuthSession(res.token, res.user);
-      toast.success('Berhasil login', `Selamat datang, ${res.user.displayName}.`);
+      toast.success('Berhasil Masuk', `Selamat bertugas, ${res.user.displayName}.`);
       onGoDashboard();
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal masuk ke portal panitia.';
-      setError(msg);
-      toast.error('Login gagal', msg);
+      toast.error('Masuk Gagal', msg);
     } finally {
       setLoading(false);
     }
@@ -126,22 +125,20 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
 
   const handleResetCredentials = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
-    setSuccessMsg(null);
 
     const cleanId = resetIdentifier.trim().toLowerCase();
     const cleanEmail = resetNewEmail.trim().toLowerCase();
 
     if (!cleanId || !resetCurrentPassword) {
-      setError('Masukkan username/email akun serta password saat ini untuk verifikasi.');
+      toast.error('Data Belum Lengkap', 'Masukkan akun dan kata sandi saat ini untuk verifikasi.');
       return;
     }
     if (!cleanEmail && !resetNewPassword) {
-      setError('Isi minimal salah satu: email baru atau password baru.');
+      toast.error('Data Belum Lengkap', 'Isi minimal satu kolom: surel baru atau kata sandi baru.');
       return;
     }
     if (resetNewPassword && resetNewPassword.length < 6) {
-      setError('Password baru minimal 6 karakter.');
+      toast.error('Data Belum Valid', 'Kata sandi baru minimal 6 karakter.');
       return;
     }
 
@@ -157,8 +154,7 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
           website,
         },
       );
-      setSuccessMsg(res.message);
-      toast.success('Kredensial diperbarui', res.message);
+      toast.success('Akun Diperbarui', res.message);
       setIdentifier(cleanEmail || cleanId);
       setPassword('');
       setResetCurrentPassword('');
@@ -166,9 +162,8 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
       setResetNewPassword('');
       setMode('login');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Gagal mereset email & password.';
-      setError(msg);
-      toast.error('Reset kredensial gagal', msg);
+      const msg = err instanceof Error ? err.message : 'Gagal memperbarui akun.';
+      toast.error('Pembaruan Gagal', msg);
     } finally {
       setLoading(false);
     }
@@ -183,36 +178,29 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
           </div>
           <h1 className="text-2xl font-display font-extrabold text-[#12161F] dark:text-[#F1F5F9]">
             {mode === 'reset'
-              ? 'Reset Email & Password'
-              : 'Portal Panitia & Admin'}
+              ? 'Ubah Email & Kata Sandi'
+              : 'Masuk Portal Panitia'}
           </h1>
           <p className="text-xs text-[#64748B] dark:text-[#94A3B8] leading-relaxed">
             {mode === 'reset'
-              ? 'Perbarui alamat email login atau password akun Anda dengan verifikasi password saat ini.'
-              : 'Masuk menggunakan Username atau Email dan Password resmi yang telah ditetapkan pada SK Kepanitiaan.'}
+              ? 'Perbarui alamat email atau kata sandi akun Anda.'
+              : 'Masuk dengan nama pengguna atau email resmi panitia.'}
           </p>
         </div>
 
         {authSession.authStatusError && (
           <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
-            <p className="font-bold">Koneksi Server API Belum Tersedia</p>
+            <p className="font-bold">Koneksi Server Belum Tersedia</p>
             <p className="mt-0.5">{authSession.authStatusError}</p>
           </div>
         )}
 
         {authSession.ephemeralStorageWarning && (
           <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-xs text-amber-900 dark:text-amber-200 leading-relaxed space-y-1">
-            <p className="font-bold">Database Supabase Belum Terhubung di Vercel</p>
+            <p className="font-bold">Basis Data Supabase Belum Terhubung</p>
             <p>
-              Di Vercel Environment Variables Anda baru ada <span className="font-mono-tabular font-semibold">VITE_SUPABASE_*</span>. Tambahkan <span className="font-mono-tabular font-semibold">SUPABASE_URL</span>, <span className="font-mono-tabular font-semibold">SUPABASE_SERVICE_ROLE_KEY</span>, <span className="font-mono-tabular font-semibold">ADMIN_USERNAME</span>, dan <span className="font-mono-tabular font-semibold">ADMIN_PASSWORD</span> lalu Redeploy agar login tersimpan permanen.
+              Tambahkan <span className="font-mono-tabular font-semibold">SUPABASE_URL</span>, <span className="font-mono-tabular font-semibold">SUPABASE_SERVICE_ROLE_KEY</span>, <span className="font-mono-tabular font-semibold">ADMIN_USERNAME</span>, dan <span className="font-mono-tabular font-semibold">ADMIN_PASSWORD</span> di Vercel lalu Deploy Ulang.
             </p>
-          </div>
-        )}
-
-        {successMsg && (
-          <div className="p-3.5 rounded-2xl bg-[#EFF6FF] dark:bg-[#1D4ED8]/15 border border-[#BFDBFE] dark:border-[#1D4ED8]/40 text-xs font-semibold text-[#1D4ED8] dark:text-[#93C5FD] flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>{successMsg}</span>
           </div>
         )}
 
@@ -225,7 +213,7 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
                   Sesi Aktif Terverifikasi
                 </p>
                 <p className="text-[#1D4ED8] dark:text-[#BFDBFE]">
-                  {authSession.user.displayName} (@{authSession.user.username}) · {authSession.role}
+                  {authSession.user.displayName} (@{authSession.user.username})
                 </p>
               </div>
             </div>
@@ -235,7 +223,7 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
               onClick={onGoDashboard}
               className="w-full py-3 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold transition-colors cursor-pointer"
             >
-              Buka Workspace Panitia
+              Buka Dasbor Panitia
             </button>
 
             <button
@@ -294,7 +282,7 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
 
             <div className="space-y-1">
               <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
-                Password Admin (Min. 6 Karakter)
+                Kata Sandi Admin (Min. 6 Karakter)
               </label>
               <div className="relative">
                 <input
@@ -304,7 +292,7 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
                   autoComplete="new-password"
                   value={setupPassword}
                   onChange={(e) => setSetupPassword(e.target.value)}
-                  placeholder="Masukkan password admin pilihan Anda"
+                  placeholder="Masukkan kata sandi admin"
                   className="w-full pl-4 pr-10 py-2.5 rounded-xl bg-[#F3F5F8] dark:bg-[#1A2430] border border-transparent focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#131C26] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none"
                 />
                 <button
@@ -345,7 +333,7 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
 
             <div className="space-y-1">
               <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
-                Password Saat Ini (atau Kunci Pemulihan Admin)
+                Kata Sandi Saat Ini
               </label>
               <div className="relative">
                 <input
@@ -354,14 +342,14 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
                   autoComplete="current-password"
                   value={resetCurrentPassword}
                   onChange={(e) => setResetCurrentPassword(e.target.value)}
-                  placeholder="Masukkan password saat ini"
+                  placeholder="Masukkan kata sandi saat ini"
                   className="w-full pl-4 pr-10 py-2.5 rounded-xl bg-[#F3F5F8] dark:bg-[#1A2430] border border-transparent focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#131C26] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => setShowResetPw((v) => !v)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-[#64748B] dark:text-[#94A3B8] cursor-pointer"
-                  aria-label="Tampilkan atau sembunyikan password"
+                  aria-label="Tampilkan atau sembunyikan kata sandi"
                 >
                   {showResetPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -377,14 +365,14 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
                 type="email"
                 value={resetNewEmail}
                 onChange={(e) => setResetNewEmail(e.target.value)}
-                placeholder="Kosongkan jika tidak mengubah email"
+                placeholder="Kosongkan jika tidak diubah"
                 className="w-full px-4 py-2.5 rounded-xl bg-[#F3F5F8] dark:bg-[#1A2430] border border-transparent focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#131C26] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none"
               />
             </div>
 
             <div className="space-y-1">
               <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
-                Password Baru (Opsional · Min. 6 Karakter)
+                Kata Sandi Baru (Opsional · Min. 6 Karakter)
               </label>
               <input
                 type={showResetPw ? 'text' : 'password'}
@@ -392,7 +380,7 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
                 autoComplete="new-password"
                 value={resetNewPassword}
                 onChange={(e) => setResetNewPassword(e.target.value)}
-                placeholder="Kosongkan jika tidak mengubah password"
+                placeholder="Kosongkan jika tidak diubah"
                 className="w-full px-4 py-2.5 rounded-xl bg-[#F3F5F8] dark:bg-[#1A2430] border border-transparent focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#131C26] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none"
               />
             </div>
@@ -403,18 +391,15 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
               className="w-full py-3 px-5 rounded-full bg-[#12161F] hover:bg-[#1E293B] text-[#F2A900] text-sm font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-60 cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
-              <span>{loading ? 'Memproses...' : 'Simpan Reset Email & Password'}</span>
+              <span>{loading ? 'Memproses...' : 'Simpan Pembaruan Akun'}</span>
             </button>
 
             <button
               type="button"
-              onClick={() => {
-                setError(null);
-                setMode('login');
-              }}
+              onClick={() => setMode('login')}
               className="w-full py-2 rounded-full bg-[#F3F5F8] dark:bg-[#1A2430] hover:bg-[#E2E7EF] dark:hover:bg-[#243242] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer"
             >
-              Kembali ke Form Login
+              Kembali ke Masuk
             </button>
           </form>
         ) : (
@@ -449,19 +434,17 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
             <div className="space-y-1">
               <div className="flex items-center justify-between gap-2">
                 <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
-                  Password
+                  Kata Sandi
                 </label>
                 <button
                   type="button"
                   onClick={() => {
-                    setError(null);
-                    setSuccessMsg(null);
                     setResetIdentifier(identifier);
                     setMode('reset');
                   }}
                   className="text-[11px] font-semibold text-[#1D4ED8] dark:text-[#60A5FA] hover:underline cursor-pointer"
                 >
-                  Reset Email / Password?
+                  Ubah Email / Kata Sandi
                 </button>
               </div>
               <div className="relative">
@@ -471,13 +454,13 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
                   autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Masukkan password akun"
+                  placeholder="Masukkan kata sandi"
                   className="w-full pl-4 pr-10 py-2.5 rounded-xl bg-[#F3F5F8] dark:bg-[#1A2430] border border-transparent focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#131C26] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none transition-colors"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+                  aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-[#64748B] dark:text-[#94A3B8] hover:text-[#12161F] dark:hover:text-[#F1F5F9] cursor-pointer"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -491,15 +474,9 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
               className="w-full py-3 px-5 rounded-full bg-gradient-to-r from-[#1D4ED8] via-[#2563EB] to-[#EA580C] hover:opacity-95 text-white text-sm font-bold flex items-center justify-center gap-2 transition-opacity disabled:opacity-60 cursor-pointer"
             >
               <KeyRound className="w-4 h-4" />
-              <span>{loading ? 'Memverifikasi...' : 'Masuk ke Portal'}</span>
+              <span>{loading ? 'Memverifikasi...' : 'Masuk'}</span>
             </button>
           </form>
-        )}
-
-        {error && (
-          <div className="p-3 rounded-2xl bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 text-xs text-red-700 dark:text-red-300 leading-relaxed">
-            {error}
-          </div>
         )}
 
         <div className="pt-2 border-t border-[#EEF2F6] dark:border-[#243242] text-center">

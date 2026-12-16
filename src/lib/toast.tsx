@@ -41,7 +41,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       durationMs = 4200,
     }: Omit<ToastItem, 'id'> & { durationMs?: number }) => {
       const id = `toast_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      setToasts((prev) => [...prev.slice(-3), { id, variant, title, description }]);
+      setToasts((prev) => [...prev.slice(-4), { id, variant, title, description }]);
       window.setTimeout(() => {
         dismiss(id);
       }, durationMs);
@@ -69,7 +69,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         aria-live="polite"
         aria-atomic="false"
-        className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-[80] flex flex-col gap-2.5 w-[calc(100vw-2rem)] max-w-sm pointer-events-none"
+        className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-[100] flex flex-col gap-2.5 w-[calc(100vw-2rem)] max-w-sm pointer-events-none"
       >
         {toasts.map((item) => {
           const isSuccess = item.variant === 'success';

@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
   ArrowUpRight,
   Award,
   Camera,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
@@ -95,17 +94,25 @@ type GameSubTab = 'daftar' | 'input' | 'klasemen' | 'mvp';
 
 const ROLE_LABELS: Record<CommitteeRole, string> = {
   super_admin: 'Super Admin',
-  panitia_pubgm: 'Panitia PUBG Mobile',
-  panitia_ml: 'Panitia Mobile Legends',
-  panitia_ff: 'Panitia Free Fire',
+  panitia_pubgm: 'Panitia PUBG',
+  panitia_ml: 'Panitia ML',
+  panitia_ff: 'Panitia FF',
 };
 
 const POST_CATEGORY_LABELS: Record<PostCategory, string> = {
   PENGUMUMAN: 'Pengumuman',
-  JADWAL: 'Jadwal Match',
+  JADWAL: 'Jadwal Pertandingan',
   HASIL: 'Rekap Hasil',
   ATURAN: 'Regulasi',
 };
+
+function getTimeOfDayGreeting(date: Date = new Date()): string {
+  const hour = date.getHours();
+  if (hour >= 4 && hour <= 10) return 'Pagi';
+  if (hour >= 11 && hour <= 14) return 'Siang';
+  if (hour >= 15 && hour <= 17) return 'Sore';
+  return 'Malam';
+}
 
 function formatFeedTime(ts: string | null): string {
   const ms = parseTimestampMillis(ts);
@@ -134,6 +141,43 @@ export function Dashboard({
   const { data: siteSettings } = useSiteSettingsRealtime();
   const role = authSession.role ?? 'panitia_pubgm';
   const isAdmin = authSession.isAdmin;
+
+  const [timeGreeting, setTimeGreeting] = useState(() =>
+    getTimeOfDayGreeting(),
+  );
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setTimeGreeting(getTimeOfDayGreeting());
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const dbToastShownRef = useRef<'none' | 'connected' | 'warn' | 'err'>('none');
+  useEffect(() => {
+    if (authSession.authStatusError) {
+      if (dbToastShownRef.current !== 'err') {
+        dbToastShownRef.current = 'err';
+        toast.error('Koneksi Basis Data', authSession.authStatusError);
+      }
+      return;
+    }
+    if (authSession.ephemeralStorageWarning) {
+      if (dbToastShownRef.current !== 'warn') {
+        dbToastShownRef.current = 'warn';
+        toast.info('Mode Memori Lokal', 'Basis data berjalan dalam mode sementara.');
+      }
+      return;
+    }
+    if (authSession.supabaseConfigured && dbToastShownRef.current === 'none') {
+      dbToastShownRef.current = 'connected';
+      toast.success('Terhubung ke Supabase', 'Basis data turnamen aktif dan tersinkron.');
+    }
+  }, [
+    authSession.supabaseConfigured,
+    authSession.ephemeralStorageWarning,
+    authSession.authStatusError,
+    toast,
+  ]);
 
   const allowedGames: GameSlug[] = useMemo(() => {
     if (isAdmin) return ['pubgm', 'ml', 'ff'];
@@ -442,8 +486,6 @@ export function Dashboard({
   const [regModalOpen, setRegModalOpen] = useState(false);
   const [posterModalOpen, setPosterModalOpen] = useState(false);
   const [previewFileId, setPreviewFileId] = useState<string | null>(null);
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [updatingPlayerPhotoId, setUpdatingPlayerPhotoId] = useState<string | null>(
     null,
   );
@@ -506,12 +548,10 @@ export function Dashboard({
   const handleSaveEditSeason = async (target: Season) => {
     const cleanName = editSeasonName.trim();
     if (cleanName.length < 2) {
-      toast.error('Nama Season minimal 2 karakter');
+      toast.error('Nama season minimal 2 karakter.');
       return;
     }
     setSavingSeason(true);
-    setStatusMsg(null);
-    setErrorMsg(null);
     try {
       const resp = await apiPatch<{ ok: boolean; season?: Season }>(
         `/api/seasons/${encodeURIComponent(target.id)}`,
@@ -531,12 +571,11 @@ export function Dashboard({
       }
       void queryClient.invalidateQueries({ queryKey: ['seasons'] });
       setEditingSeasonId(null);
-      const msg = `Data "${cleanName}" (Season ${Math.max(1, Math.floor(editSeasonNum))}) berhasil diperbarui!`;
-      setStatusMsg(msg);
-      toast.success(msg);
+      toast.success(
+        `Data "${cleanName}" (Season ${Math.max(1, Math.floor(editSeasonNum))}) berhasil disimpan.`,
+      );
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal memperbarui season.';
-      setErrorMsg(msg);
       toast.error(msg);
     } finally {
       setSavingSeason(false);
@@ -545,8 +584,6 @@ export function Dashboard({
 
   const handleCreateSeason = async (e: React.FormEvent) => {
     e.preventDefault();
-    setStatusMsg(null);
-    setErrorMsg(null);
     setSavingSeason(true);
     try {
       const resp = await apiPost<{ id: string; game: GameSlug; season?: Season }>(
@@ -578,12 +615,11 @@ export function Dashboard({
       }
       void queryClient.invalidateQueries({ queryKey: ['seasons'] });
       setSkMeta(null);
-      const msg = `Season ${seasonNumber} (${GAME_META[seasonGame].shortName}) berhasil dibuat & diaktifkan!`;
-      setStatusMsg(msg);
-      toast.success(msg);
+      toast.success(
+        `Season ${seasonNumber} (${GAME_META[seasonGame].shortName}) berhasil dibuat dan diaktifkan.`,
+      );
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal membuat season.';
-      setErrorMsg(msg);
       toast.error(msg);
     } finally {
       setSavingSeason(false);
@@ -591,8 +627,6 @@ export function Dashboard({
   };
 
   const handleActivateSeason = async (target: Season) => {
-    setStatusMsg(null);
-    setErrorMsg(null);
     try {
       const resp = await apiPatch<{ ok: boolean; season?: Season }>(
         `/api/seasons/${encodeURIComponent(target.id)}`,
@@ -609,12 +643,11 @@ export function Dashboard({
         }),
       );
       void queryClient.invalidateQueries({ queryKey: ['seasons'] });
-      const msg = `${target.name} kini menjadi Season ACTIVE untuk ${GAME_META[targetGame].shortName}.`;
-      setStatusMsg(msg);
-      toast.success(msg);
+      toast.success(
+        `${target.name} kini menjadi Season aktif untuk ${GAME_META[targetGame].shortName}.`,
+      );
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal mengaktifkan season.';
-      setErrorMsg(msg);
       toast.error(msg);
     }
   };
@@ -623,8 +656,6 @@ export function Dashboard({
     target: Season,
     meta: { fileId: string; fileName: string; mimeType: DocumentMimeType },
   ) => {
-    setStatusMsg(null);
-    setErrorMsg(null);
     try {
       const resp = await apiPatch<{ ok: boolean; season?: Season }>(
         `/api/seasons/${encodeURIComponent(target.id)}`,
@@ -647,12 +678,9 @@ export function Dashboard({
         ),
       );
       void queryClient.invalidateQueries({ queryKey: ['seasons'] });
-      const msg = `SK Kepanitiaan berhasil ditautkan ke ${target.name}.`;
-      setStatusMsg(msg);
-      toast.success(msg);
+      toast.success(`SK Kepanitiaan berhasil ditautkan ke ${target.name}.`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal menautkan SK.';
-      setErrorMsg(msg);
       toast.error(msg);
     }
   };
@@ -667,24 +695,20 @@ export function Dashboard({
       toast.success(`Season "${target.name}" berhasil dihapus.`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal menghapus season.';
-      setErrorMsg(msg);
       toast.error(msg);
     }
   };
 
   const handleCreatePost = async (e: React.FormEvent) => {
     e.preventDefault();
-    setStatusMsg(null);
-    setErrorMsg(null);
     if (!targetSeason) return;
 
     const cleanTitle = postTitle.trim();
     const cleanContent = postContent.trim();
     if (cleanTitle.length < 2 || cleanContent.length < 5) {
-      const msg =
-        'Judul (min. 2 huruf) dan isi postingan (min. 5 huruf) wajib diisi.';
-      setErrorMsg(msg);
-      toast.error(msg);
+      toast.error(
+        'Judul (min. 2 huruf) dan isi pengumuman (min. 5 huruf) wajib diisi.',
+      );
       return;
     }
 
@@ -704,13 +728,12 @@ export function Dashboard({
       setPostTitle('');
       setPostContent('');
       setPostCoverMeta(null);
-      const msg = `Postingan "${cleanTitle}" berhasil dipublikasikan ke Halaman Utama!`;
-      setStatusMsg(msg);
-      toast.success(msg);
+      toast.success(
+        `Pengumuman "${cleanTitle}" berhasil diterbitkan ke Halaman Utama.`,
+      );
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : 'Gagal mempublikasikan postingan.';
-      setErrorMsg(msg);
+        err instanceof Error ? err.message : 'Gagal menerbitkan pengumuman.';
       toast.error(msg);
     } finally {
       setSavingPost(false);
@@ -727,12 +750,11 @@ export function Dashboard({
       );
       void queryClient.invalidateQueries({ queryKey: ['posts'] });
       toast.success(
-        !post.pinned ? 'Postingan disematkan di atas.' : 'Sematan postingan dilepas.',
+        !post.pinned ? 'Pengumuman disematkan di atas.' : 'Sematan pengumuman dilepas.',
       );
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : 'Gagal memperbarui postingan.';
-      setErrorMsg(msg);
+        err instanceof Error ? err.message : 'Gagal memperbarui pengumuman.';
       toast.error(msg);
     }
   };
@@ -744,13 +766,10 @@ export function Dashboard({
         prev.filter((p) => p.id !== postId),
       );
       void queryClient.invalidateQueries({ queryKey: ['posts'] });
-      const msg = 'Postingan dihapus dari Halaman Utama.';
-      setStatusMsg(msg);
-      toast.success(msg);
+      toast.success('Pengumuman dihapus dari Halaman Utama.');
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : 'Gagal menghapus postingan.';
-      setErrorMsg(msg);
+        err instanceof Error ? err.message : 'Gagal menghapus pengumuman.';
       toast.error(msg);
     }
   };
@@ -760,7 +779,6 @@ export function Dashboard({
     file: File | undefined,
   ) => {
     if (!file || !targetSeason) return;
-    setErrorMsg(null);
     setUpdatingPlayerPhotoId(player.id);
     try {
       const uploaded = await uploadTournamentDocument({
@@ -786,14 +804,13 @@ export function Dashboard({
       );
       void queryClient.invalidateQueries({ queryKey: ['players'] });
       const destLabel =
-        uploaded.source === 'google_drive' ? 'Google Drive' : 'Cloud Web';
-      const msg = `Foto player ${player.nickname} berhasil diperbarui ke ${destLabel}!`;
-      setStatusMsg(msg);
-      toast.success(msg);
+        uploaded.source === 'google_drive' ? 'Google Drive' : 'Penyimpanan Web';
+      toast.success(
+        `Foto pemain ${player.nickname} berhasil disimpan ke ${destLabel}.`,
+      );
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : 'Gagal memperbarui foto player.';
-      setErrorMsg(msg);
+        err instanceof Error ? err.message : 'Gagal memperbarui foto pemain.';
       toast.error(msg);
     } finally {
       setUpdatingPlayerPhotoId(null);
@@ -816,7 +833,6 @@ export function Dashboard({
       toast.success('Tim berhasil dihapus dari pendaftaran.');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal menghapus tim.';
-      setErrorMsg(msg);
       toast.error(msg);
     }
   };
@@ -843,7 +859,7 @@ export function Dashboard({
           }`}
         >
           <LayoutDashboard className="w-3.5 h-3.5" />
-          <span>Dashboard</span>
+          <span>Dasbor</span>
         </button>
         {allowedGames.map((g) => (
           <button
@@ -862,20 +878,6 @@ export function Dashboard({
         ))}
       </div>
 
-      {/* Status & Error Alerts */}
-      {statusMsg && (
-        <div className="px-5 py-3.5 rounded-2xl bg-[#EFF6FF] dark:bg-[#1D4ED8]/15 border border-[#BFDBFE] dark:border-[#1D4ED8]/40 text-xs font-semibold text-[#1D4ED8] dark:text-[#93C5FD] flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>{statusMsg}</span>
-        </div>
-      )}
-
-      {errorMsg && (
-        <div className="px-5 py-3.5 rounded-2xl bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 text-xs font-semibold text-red-700 dark:text-red-300">
-          {errorMsg}
-        </div>
-      )}
-
       {/* ===================================================================== */}
       {/* VIEW 1: SETTINGS (Opened from Top-Right Profile Menu)                 */}
       {/* ===================================================================== */}
@@ -888,10 +890,10 @@ export function Dashboard({
               </div>
               <div>
                 <h1 className="text-xl sm:text-2xl font-display font-extrabold text-[#12161F] dark:text-[#F1F5F9]">
-                  Pengaturan Web, Logo & Database
+                  Pengaturan
                 </h1>
                 <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                  Konfigurasi Google Drive, Logo Falcon/Game Original, dan koneksi Supabase
+                  Kelola Google Drive, identitas logo, dan koneksi basis data
                 </p>
               </div>
             </div>
@@ -902,7 +904,7 @@ export function Dashboard({
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#243242] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] hover:bg-[#F8FAFC] dark:hover:bg-[#1A2430] cursor-pointer w-fit"
             >
               <LayoutDashboard className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA]" />
-              Kembali ke Dashboard
+              Kembali
             </button>
           </div>
 
@@ -923,14 +925,14 @@ export function Dashboard({
                   </div>
                   <div>
                     <p className="text-[11px] font-semibold text-[#1D4ED8] dark:text-[#60A5FA]">
-                      Penyimpanan Berkas Upload (Google Drive · PDF / JPEG / PNG)
+                      Penyimpanan Berkas Google Drive (PDF / JPEG / PNG)
                     </p>
                     <h2 className="text-base font-display font-extrabold text-[#12161F] dark:text-[#F1F5F9]">
                       {driveAuth.connected
                         ? `Google Drive Aktif (${driveAuth.userEmail ?? 'Akun Terhubung'})`
                         : driveAuth.needsReconnect
                           ? `Otorisasi Ulang Google Drive (${driveAuth.userEmail ?? 'Sesi Berakhir'})`
-                          : 'Hubungkan Google Drive untuk Upload Berkas'}
+                          : 'Hubungkan Google Drive'}
                     </h2>
                   </div>
                 </div>
@@ -945,7 +947,7 @@ export function Dashboard({
                     }
                     className="px-4 py-2 rounded-full bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-300 text-xs font-bold cursor-pointer w-fit"
                   >
-                    Putuskan Google Drive
+                    Putuskan Drive
                   </button>
                 ) : (
                   <button
@@ -954,14 +956,13 @@ export function Dashboard({
                     onClick={() =>
                       void signInWithGoogleDrive()
                         .then(() =>
-                          toast.success('Google Drive berhasil terhubung!'),
+                          toast.success('Google Drive berhasil terhubung.'),
                         )
                         .catch((e) => {
                           const msg =
                             e instanceof Error
                               ? e.message
-                              : 'Gagal menghubungkan Drive';
-                          setErrorMsg(msg);
+                              : 'Gagal menghubungkan Google Drive.';
                           toast.error(msg);
                         })
                     }
@@ -970,13 +971,13 @@ export function Dashboard({
                     {driveAuth.loading
                       ? 'Menghubungkan...'
                       : driveAuth.needsReconnect
-                        ? 'Otorisasi Ulang Google Drive'
-                        : 'Sign in with Google — Hubungkan Drive'}
+                        ? 'Otorisasi Ulang Drive'
+                        : 'Hubungkan Google Drive'}
                   </button>
                 )}
               </div>
               <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                Jika Google Drive terhubung, unggahan dokumen tim &amp; foto pemain otomatis tersimpan ke akun Drive Anda. Pengaturan identitas web, logo &amp; database dikelola oleh Super Admin.
+                Jika Google Drive terhubung, unggahan berkas tim dan foto pemain tersimpan otomatis dalam folder terstruktur. Pengaturan identitas situs dan basis data dikelola oleh Super Admin.
               </p>
             </div>
           )}
@@ -992,13 +993,13 @@ export function Dashboard({
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="space-y-0.5 min-w-0">
               <h1 className="text-2xl sm:text-3xl font-display font-extrabold text-[#12161F] dark:text-[#F1F5F9] tracking-tight truncate">
-                Selamat datang, {displayName}
+                {timeGreeting}, {displayName}
               </h1>
               <p className="text-xs text-[#64748B] dark:text-[#94A3B8] truncate">
                 {targetSeason
                   ? `${targetSeason.name} (Season ${targetSeason.seasonNumber})`
                   : 'Esport Peninjauan'}{' '}
-                · Dashboard Statistik & Manajemen ({actorRoleLabel})
+                · Dasbor Manajemen ({actorRoleLabel})
               </p>
             </div>
 
@@ -1019,7 +1020,7 @@ export function Dashboard({
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white dark:bg-[#131C26] hover:bg-[#F8FAFC] dark:hover:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer"
                   >
                     <Upload className="w-3.5 h-3.5 text-[#EA580C]" />
-                    Upload Dokumen (PDF/JPG/PNG)
+                    Unggah Dokumen
                   </button>
                 </>
               )}
@@ -1034,13 +1035,13 @@ export function Dashboard({
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#10B981] hover:bg-[#059669] text-white text-xs font-bold cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  Input Match Baru
+                  Input Skor
                 </button>
               )}
             </div>
           </div>
 
-          {/* Admin Sub-Navigation inside Dashboard (Overview | Posts | Seasons | SK Panitia) */}
+          {/* Admin Sub-Navigation inside Dashboard */}
           {isAdmin && (
             <div className="flex items-center gap-2 flex-wrap">
               <button
@@ -1052,7 +1053,7 @@ export function Dashboard({
                     : 'bg-white dark:bg-[#131C26] text-[#64748B] dark:text-[#94A3B8] border border-[#E2E7EF] dark:border-[#243242] hover:text-[#12161F] dark:hover:text-[#F1F5F9]'
                 }`}
               >
-                Ringkasan & Statistik
+                Ringkasan
               </button>
               <button
                 type="button"
@@ -1063,7 +1064,7 @@ export function Dashboard({
                     : 'bg-white dark:bg-[#131C26] text-[#64748B] dark:text-[#94A3B8] border border-[#E2E7EF] dark:border-[#243242] hover:text-[#12161F] dark:hover:text-[#F1F5F9]'
                 }`}
               >
-                Postingan & Pengumuman ({posts.length})
+                Pengumuman ({posts.length})
               </button>
               <button
                 type="button"
@@ -1074,7 +1075,7 @@ export function Dashboard({
                     : 'bg-white dark:bg-[#131C26] text-[#64748B] dark:text-[#94A3B8] border border-[#E2E7EF] dark:border-[#243242] hover:text-[#12161F] dark:hover:text-[#F1F5F9]'
                 }`}
               >
-                Manajemen Season & SK
+                Season &amp; SK
               </button>
               <button
                 type="button"
@@ -1085,7 +1086,7 @@ export function Dashboard({
                     : 'bg-white dark:bg-[#131C26] text-[#64748B] dark:text-[#94A3B8] border border-[#E2E7EF] dark:border-[#243242] hover:text-[#12161F] dark:hover:text-[#F1F5F9]'
                 }`}
               >
-                SK & Akses Panitia ({committeeUsers.length})
+                Akses Panitia ({committeeUsers.length})
               </button>
             </div>
           )}
@@ -1134,7 +1135,7 @@ export function Dashboard({
                       <button
                         type="button"
                         onClick={onOpenProfileModal}
-                        title="Profil & Reset Email/Password"
+                        title="Profil & Kata Sandi"
                         className="w-9 h-9 rounded-full bg-[#F3F5F8] dark:bg-[#1A2430] hover:bg-[#DBEAFE] dark:hover:bg-[#1D4ED8]/30 text-[#12161F] dark:text-[#F1F5F9] flex items-center justify-center shrink-0 cursor-pointer"
                       >
                         <KeyRound className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA]" />
@@ -1193,7 +1194,7 @@ export function Dashboard({
                       </p>
                       <p className="flex items-center gap-1.5 text-[#64748B] dark:text-[#94A3B8]">
                         <span className="w-2 h-2 rounded-full bg-[#F59E0B] shrink-0" />
-                        <span className="truncate">{docStats.pending} Pending</span>
+                        <span className="truncate">{docStats.pending} Menunggu</span>
                       </p>
                       <p className="flex items-center gap-1.5 text-[#1D4ED8] dark:text-[#60A5FA]">
                         <span className="w-2 h-2 rounded-full bg-[#1D4ED8] shrink-0" />
@@ -1232,7 +1233,7 @@ export function Dashboard({
                         </p>
                         <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate">
                           {bentoSeason
-                            ? `${bentoSeason.name} · ${bentoSeason.status}`
+                            ? `${bentoSeason.name} · ${bentoSeason.status === 'ACTIVE' ? 'Aktif' : 'Arsip'}`
                             : 'PUBG Mobile · MLBB · Free Fire (Season Terpisah)'}
                         </p>
                       </div>
@@ -1343,7 +1344,7 @@ export function Dashboard({
                           SK Kepanitiaan
                         </p>
                         <p className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] mt-0.5 truncate">
-                          {targetSeason?.skFileId ? 'Terbit (Preview)' : 'Belum Diunggah'}
+                          {targetSeason?.skFileId ? 'Terbit (Pratinjau)' : 'Belum Diunggah'}
                         </p>
                       </button>
 
@@ -1388,7 +1389,7 @@ export function Dashboard({
 
                     <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
                       <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                      Live Updated via Supabase
+                      Data Langsung Supabase
                     </span>
                   </div>
 
@@ -1397,7 +1398,7 @@ export function Dashboard({
                       <table className="w-full min-w-[420px] table-fixed text-left border-collapse text-xs">
                         <thead className="sticky top-0 z-10 bg-[#F8FAFC] dark:bg-[#1A2430] border-b border-[#E2E7EF] dark:border-[#243242]">
                           <tr className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
-                            <th className="w-24 py-2.5 pl-3 pr-2">Stage</th>
+                            <th className="w-24 py-2.5 pl-3 pr-2">Babak</th>
                             <th className="py-2.5 px-2">Pertandingan Bracket</th>
                             <th className="w-20 py-2.5 pl-2 pr-3 text-right">Skor</th>
                           </tr>
@@ -1445,8 +1446,8 @@ export function Dashboard({
                       <table className="w-full min-w-[420px] table-fixed text-left border-collapse text-xs">
                         <thead className="sticky top-0 z-10 bg-[#F8FAFC] dark:bg-[#1A2430] border-b border-[#E2E7EF] dark:border-[#243242]">
                           <tr className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
-                            <th className="w-14 py-2.5 pl-3 pr-2">Rank</th>
-                            <th className="py-2.5 px-2">Team</th>
+                            <th className="w-16 py-2.5 pl-3 pr-2">Peringkat</th>
+                            <th className="py-2.5 px-2">Tim</th>
                             <th className="w-24 py-2.5 pl-2 pr-3 text-right">Poin</th>
                           </tr>
                         </thead>
@@ -1612,7 +1613,7 @@ export function Dashboard({
                                 cu.active ? 'bg-emerald-500' : 'bg-red-500'
                               }`}
                             />
-                            {cu.active ? 'Aktif' : 'Non-Aktif'}
+                            {cu.active ? 'Aktif' : 'Nonaktif'}
                           </span>
                         </div>
                       ))
@@ -1635,7 +1636,7 @@ export function Dashboard({
                           </div>
                         </div>
                         <span className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold shrink-0">
-                          Online
+                          Aktif
                         </span>
                       </div>
                     )}
@@ -1710,11 +1711,11 @@ export function Dashboard({
                     <p className="text-xs font-bold flex items-center gap-1.5">
                       <Database className="w-3.5 h-3.5 shrink-0" />
                       {supabaseRtActive
-                        ? 'Database: Supabase Realtime Connected'
-                        : 'Database: Server API Sync Active'}
+                        ? 'Basis Data: Supabase Aktif'
+                        : 'Basis Data: Sinkronisasi Server'}
                     </p>
                     <p className="text-[11px] text-white/90">
-                      Status: Sinkron 100% · {driveAuth.connected ? 'Google Drive Aktif' : 'Drive Siap Ditautkan'}
+                      Status: Tersinkron · {driveAuth.connected ? 'Google Drive Aktif' : 'Drive Siap Ditautkan'}
                     </p>
                   </div>
                 </div>
@@ -1731,10 +1732,10 @@ export function Dashboard({
               >
                 <div>
                   <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
-                    Buat Postingan Turnamen
+                    Buat Pengumuman
                   </h2>
                   <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                    Postingan tampil langsung di Halaman Utama publik untuk informasi peserta
+                    Pengumuman tampil langsung di Halaman Utama publik
                   </p>
                 </div>
 
@@ -1830,7 +1831,7 @@ export function Dashboard({
                     </div>
 
                     <FileUploader
-                      label="Upload Foto Sampul Opsional (.jpg / .jpeg / .png)"
+                      label="Unggah Sampul Opsional (.jpg / .png)"
                       category="post_image"
                       game={postGame}
                       seasonId={targetSeason.id}
@@ -1851,7 +1852,7 @@ export function Dashboard({
                         onChange={(e) => setPostPinned(e.target.checked)}
                         className="w-4 h-4 accent-[#1D4ED8] rounded"
                       />
-                      <span>Sematkan (Pin) di posisi paling atas Homepage</span>
+                      <span>Sematkan di atas Halaman Utama</span>
                     </label>
 
                     <button
@@ -1960,7 +1961,7 @@ export function Dashboard({
                     Buat Season Baru
                   </h2>
                   <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                    Setiap cabang game memiliki Season ACTIVE terpisah di Homepage
+                    Setiap cabang gim memiliki season aktif secara terpisah.
                   </p>
                 </div>
 
@@ -2022,7 +2023,7 @@ export function Dashboard({
 
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
-                    Total Prize Pool
+                    Total Hadiah
                   </label>
                   <input
                     type="text"
@@ -2061,7 +2062,7 @@ export function Dashboard({
                 </div>
 
                 <FileUploader
-                  label="Upload SK Kepanitiaan (.pdf / .jpg / .png)"
+                  label="Unggah SK Kepanitiaan (.pdf / .jpg / .png)"
                   category="sk"
                   game={seasonGame}
                   seasonId={`${seasonGame}_season_${seasonNumber}`}
@@ -2085,10 +2086,10 @@ export function Dashboard({
               <div className="lg:col-span-3 bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-4">
                 <div>
                   <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
-                    Daftar Season per Game ({seasons.length})
+                    Daftar Season per Gim ({seasons.length})
                   </h2>
                   <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                    Masing-masing cabang game (PUBGM, ML, FF) memiliki 1 Season ACTIVE secara independen
+                    Masing-masing cabang gim (PUBGM, ML, FF) memiliki 1 season aktif secara mandiri.
                   </p>
                 </div>
 
@@ -2125,7 +2126,7 @@ export function Dashboard({
                                     : 'bg-[#E2E8F0] dark:bg-[#243242] text-[#475569] dark:text-[#CBD5E1]'
                                 }`}
                               >
-                                {s.status}
+                                {s.status === 'ACTIVE' ? 'Aktif' : 'Arsip'}
                               </span>
                             </div>
                             <p className="text-xs text-[#64748B] dark:text-[#94A3B8] font-mono-tabular mt-0.5">
@@ -2142,7 +2143,7 @@ export function Dashboard({
                               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white dark:bg-[#131C26] border border-[#CBD5E1] dark:border-[#334155] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] hover:border-[#2563EB] cursor-pointer"
                             >
                               <Edit3 className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA]" />
-                              {isEditingThis ? 'Tutup' : 'Edit'}
+                              {isEditingThis ? 'Tutup' : 'Sunting'}
                             </button>
                             {s.status !== 'ACTIVE' && (
                               <button
@@ -2214,7 +2215,7 @@ export function Dashboard({
                             </div>
                             <div className="sm:col-span-4 space-y-1">
                               <label className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
-                                Prize Pool
+                                Hadiah
                               </label>
                               <input
                                 type="text"
@@ -2267,7 +2268,7 @@ export function Dashboard({
 
                         {!s.skFileId && (
                           <FileUploader
-                            label="Lampirkan / Perbarui SK Kepanitiaan (.pdf / .jpg / .png)"
+                            label="Unggah SK Kepanitiaan (.pdf / .jpg / .png)"
                             category="sk"
                             game={sGame}
                             seasonId={s.id}
@@ -2290,16 +2291,8 @@ export function Dashboard({
               activeSeason={targetSeason}
               committeeUsers={committeeUsers}
               onPreviewFile={(fileId) => setPreviewFileId(fileId)}
-              onStatusMessage={(msg) => {
-                setErrorMsg(null);
-                setStatusMsg(msg);
-                toast.success(msg);
-              }}
-              onErrorMessage={(err) => {
-                setStatusMsg(null);
-                setErrorMsg(err);
-                toast.error(err);
-              }}
+              onStatusMessage={() => {}}
+              onErrorMessage={() => {}}
             />
           )}
         </section>
@@ -2346,7 +2339,7 @@ export function Dashboard({
                   >
                     {selectedGameSeasons.map((s) => (
                       <option key={s.id} value={s.id}>
-                        {s.name} ({s.status})
+                        {s.name} ({s.status === 'ACTIVE' ? 'Aktif' : 'Arsip'})
                       </option>
                     ))}
                   </select>
@@ -2359,7 +2352,7 @@ export function Dashboard({
                     className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#F1F4F8] dark:bg-[#1A2430] hover:bg-[#E2E7EF] dark:hover:bg-[#243242] text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <ImageIcon className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA]" />
-                    Poster Siap Post
+                    Buat Poster
                   </button>
                 )}
 
@@ -2645,7 +2638,7 @@ export function Dashboard({
                               className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D4ED8] dark:text-[#60A5FA] hover:underline cursor-pointer"
                             >
                               <Eye className="w-3.5 h-3.5" />
-                              Preview Berkas ({docFormatLabel})
+                              Pratinjau Berkas ({docFormatLabel})
                             </button>
                           ) : (
                             <span className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CheckCircle2, Trash2 } from 'lucide-react';
+import { AlertTriangle, Trash2 } from 'lucide-react';
 import type {
   ActivityFeedItem,
   MatchPlayerLog,
@@ -39,7 +39,6 @@ export function BattleRoyaleScoreForm({
   const [placement, setPlacement] = useState<number>(1);
   const [killInputs, setKillInputs] = useState<Record<string, number>>({});
   const [saving, setSaving] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const activeTeamId = selectedTeamId || teams[0]?.id || '';
   const selectedTeam = teams.find((t) => t.id === activeTeamId);
@@ -95,31 +94,28 @@ export function BattleRoyaleScoreForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setFeedback(null);
 
     if (!seasonId) {
-      setFeedback({
-        type: 'err',
-        text: `Season ${meta.name} belum aktif. Aktifkan Season terlebih dahulu di Manajemen Season.`,
-      });
+      toast.error(
+        'Season Belum Aktif',
+        `Aktifkan Season ${meta.name} terlebih dahulu.`,
+      );
       return;
     }
     if (!selectedTeam) {
-      setFeedback({ type: 'err', text: 'Pilih tim terlebih dahulu.' });
+      toast.error('Tim Belum Dipilih', 'Pilih tim terlebih dahulu.');
       return;
     }
 
     const cleanMatch = Math.max(1, Math.floor(matchNumber));
     if (submittedTeamIdsForMatch.has(selectedTeam.id)) {
-      const dupMsg = `Skor ${selectedTeam.name} pada ${meta.unitLabel} #${cleanMatch} sudah tercatat. Hapus entri lama di Riwayat Input jika ingin mengganti nilai.`;
-      setFeedback({ type: 'err', text: dupMsg });
-      toast.error('Skor ganda dicegah', dupMsg);
+      const dupMsg = `Skor ${selectedTeam.name} pada ${meta.unitLabel} #${cleanMatch} sudah tercatat. Hapus entri lama bila ingin mengganti nilai.`;
+      toast.error('Skor Ganda Dicegah', dupMsg);
       return;
     }
     if (collisionTeamForPlacement) {
-      const colMsg = `Rank #${cleanPlacement} pada ${meta.unitLabel} #${cleanMatch} sudah diisi oleh ${collisionTeamForPlacement}. Pilih rank lain agar tidak bentrok.`;
-      setFeedback({ type: 'err', text: colMsg });
-      toast.error('Rank bentrok dicegah', colMsg);
+      const colMsg = `Peringkat #${cleanPlacement} pada ${meta.unitLabel} #${cleanMatch} sudah diisi ${collisionTeamForPlacement}. Pilih peringkat lain.`;
+      toast.error('Peringkat Bentrok Dicegah', colMsg);
       return;
     }
 
@@ -201,13 +197,11 @@ export function BattleRoyaleScoreForm({
       );
       if (nextTeam) setSelectedTeamId(nextTeam.id);
 
-      const okMsg = `Skor ${selectedTeam.name} (${previewScore.totalPoints} Pts) tersimpan & live di Homepage!`;
-      setFeedback({ type: 'ok', text: okMsg });
-      toast.success('Skor tersimpan!', okMsg);
+      const okMsg = `Skor ${selectedTeam.name} (${previewScore.totalPoints} Poin) tersimpan dan tayang langsung.`;
+      toast.success('Skor Tersimpan', okMsg);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal menyimpan skor.';
-      setFeedback({ type: 'err', text: msg });
-      toast.error('Gagal menyimpan skor', msg);
+      toast.error('Gagal Menyimpan Skor', msg);
     } finally {
       setSaving(false);
     }
@@ -223,11 +217,10 @@ export function BattleRoyaleScoreForm({
       void queryClient.invalidateQueries({ queryKey: ['match_results'] });
       void queryClient.invalidateQueries({ queryKey: ['match_player_logs'] });
       void queryClient.invalidateQueries({ queryKey: ['players'] });
-      toast.info('Hasil match dihapus', `${result.teamName} (#${result.matchNumber}) telah dihapus.`);
+      toast.info('Hasil Dihapus', `${result.teamName} (#${result.matchNumber}) telah dihapus.`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal menghapus hasil.';
-      setFeedback({ type: 'err', text: msg });
-      toast.error('Gagal menghapus hasil', msg);
+      toast.error('Gagal Menghapus', msg);
     }
   };
 
@@ -313,7 +306,6 @@ export function BattleRoyaleScoreForm({
               onChange={(e) => {
                 setSelectedTeamId(e.target.value);
                 setKillInputs({});
-                setFeedback(null);
               }}
               className="w-full px-3.5 py-2.5 rounded-xl bg-[#F1F4F8] dark:bg-[#1A2430] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none truncate border border-transparent focus:border-[#2563EB]"
             >
@@ -325,7 +317,7 @@ export function BattleRoyaleScoreForm({
                   return (
                     <option key={t.id} value={t.id}>
                       {done ? '✓ ' : ''}
-                      {t.name} ({t.shortTag}){done ? ' — Sudah Input' : ''}
+                      {t.name} ({t.shortTag}){done ? ' — Sudah Diinput' : ''}
                     </option>
                   );
                 })
@@ -335,7 +327,7 @@ export function BattleRoyaleScoreForm({
 
           <div className="space-y-1">
             <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
-              Rank / Place
+              Peringkat
             </label>
             <input
               type="number"
@@ -458,12 +450,11 @@ export function BattleRoyaleScoreForm({
           </div>
         </div>
 
-        {/* Live Calculation Summary Box */}
         <div className="rounded-2xl bg-gradient-to-r from-[#12161F] to-[#1E3A8A] text-white p-4 flex items-center justify-between">
           <div className="space-y-0.5 min-w-0">
-            <p className="text-[11px] text-white/75">Kalkulasi Poin Otomatis</p>
+            <p className="text-[11px] text-white/75">Perhitungan Poin Otomatis</p>
             <p className="text-xs font-mono-tabular truncate">
-              Placement {previewScore.placementPoints} + Kill {previewScore.killPoints}
+              Posisi {previewScore.placementPoints} + Kill {previewScore.killPoints}
               {previewScore.isWinner ? ` · ${meta.winLabel}!` : ''}
             </p>
           </div>
@@ -474,19 +465,6 @@ export function BattleRoyaleScoreForm({
             <p className="text-[10px] text-white/70">Total Poin</p>
           </div>
         </div>
-
-        {feedback && (
-          <div
-            className={`p-3 rounded-2xl text-xs font-medium flex items-center gap-2 ${
-              feedback.type === 'ok'
-                ? 'bg-[#DBEAFE] dark:bg-[#1D4ED8]/20 text-[#1E40AF] dark:text-[#93C5FD]'
-                : 'bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300'
-            }`}
-          >
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>{feedback.text}</span>
-          </div>
-        )}
 
         <button
           type="submit"
@@ -502,10 +480,10 @@ export function BattleRoyaleScoreForm({
           {saving
             ? 'Menyimpan Skor...'
             : isDuplicateForTeam
-              ? `Skor ${meta.unitLabel} #${Math.max(1, Math.floor(matchNumber))} Sudah Terinput`
+              ? `Skor ${meta.unitLabel} #${Math.max(1, Math.floor(matchNumber))} Sudah Diinput`
               : collisionTeamForPlacement
-                ? `Rank #${cleanPlacement} Sudah Terisi — Pilih Rank Lain`
-                : `Publikasikan Skor ${meta.unitLabel}`}
+                ? `Peringkat #${cleanPlacement} Sudah Terisi`
+                : `Simpan Skor ${meta.unitLabel}`}
         </button>
       </form>
 
@@ -513,10 +491,10 @@ export function BattleRoyaleScoreForm({
       <div className="lg:col-span-3 bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-4 min-w-0">
         <div>
           <h3 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
-            Riwayat Input {meta.unitLabel} ({sortedResults.length})
+            Riwayat Skor {meta.unitLabel} ({sortedResults.length})
           </h3>
           <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-            Audit atau hapus hasil jika terjadi kesalahan input
+            Periksa atau hapus entri jika terjadi kesalahan pengisian.
           </p>
         </div>
 
@@ -526,8 +504,8 @@ export function BattleRoyaleScoreForm({
               <tr className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
                 <th className="w-32 py-3 pl-4 pr-2">{meta.unitLabel}</th>
                 <th className="w-[180px] py-3 px-2">Tim</th>
-                <th className="w-16 py-3 px-2 text-right">Rank</th>
-                <th className="w-16 py-3 px-2 text-right">Place</th>
+                <th className="w-20 py-3 px-2 text-right">Peringkat</th>
+                <th className="w-16 py-3 px-2 text-right">Posisi</th>
                 <th className="w-16 py-3 px-2 text-right">Kill</th>
                 <th className="w-20 py-3 px-2 text-right">Total</th>
                 <th className="w-16 py-3 pl-2 pr-4 text-right">Aksi</th>

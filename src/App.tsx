@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import type { GameSlug } from './types/database.ts';
@@ -101,6 +101,19 @@ function EsportPeninjauanShell() {
   const { data: seasons = [], error: seasonsError } = useSeasonsRealtime();
   const { data: siteSettings } = useSiteSettingsRealtime();
   const { data: notifications = [] } = useNotificationsFeed();
+  const seasonsErrShownRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!seasonsError) return;
+    const msg =
+      seasonsError instanceof Error
+        ? seasonsError.message
+        : 'Gagal terhubung ke basis data.';
+    if (seasonsErrShownRef.current !== msg) {
+      seasonsErrShownRef.current = msg;
+      toast.error('Koneksi Basis Data', msg);
+    }
+  }, [seasonsError, toast]);
 
   useEffect(() => {
     try {

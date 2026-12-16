@@ -314,7 +314,7 @@ export function PublicHome({
           ? `Juara: ${m.winnerName}`
           : `Lolos Babak Berikutnya: ${m.winnerName}`
         : m.status === 'LIVE'
-          ? 'Sedang Live'
+          ? 'Berlangsung'
           : 'Terjadwal';
       items.push({
         id: `marquee-ml-${m.id}`,
@@ -396,11 +396,11 @@ export function PublicHome({
     try {
       await navigator.clipboard.writeText(shareUrl);
       setShareCopied(true);
-      toast.success('Link halaman klasemen berhasil disalin!');
+      toast.success('Tautan Disalin', 'Tautan halaman klasemen siap dibagikan.');
       setTimeout(() => setShareCopied(false), 2500);
     } catch {
       setShareCopied(false);
-      toast.error('Gagal menyalin link halaman.');
+      toast.error('Gagal Menyalin Tautan');
     }
   };
 
@@ -448,7 +448,7 @@ export function PublicHome({
         >
           <div className="z-10 px-3.5 py-2.5 bg-[#12161F] text-[#F2A900] text-[11px] font-display font-extrabold tracking-wide uppercase inline-flex items-center gap-1.5 shrink-0">
             <Radio className="w-3.5 h-3.5 text-red-400" />
-            <span>Live Ticker</span>
+            <span>Info Terkini</span>
           </div>
           <div className="flex-1 overflow-hidden py-2">
             <div className="animate-ep-marquee flex w-max items-center gap-6 px-4">
@@ -550,7 +550,7 @@ export function PublicHome({
               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white dark:bg-[#131C26] hover:bg-[#F8FAFC] dark:hover:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] whitespace-nowrap shrink-0 cursor-pointer"
             >
               <ImageIcon className="w-3.5 h-3.5 text-[#EA580C]" />
-              <span>Poster Siap Post</span>
+              <span>Buat Poster</span>
             </button>
           )}
 
@@ -576,7 +576,7 @@ export function PublicHome({
               ) : (
                 <Share2 className="w-3.5 h-3.5 text-[#EA580C]" />
               )}
-              <span>{shareCopied ? 'Link Tersalin' : 'Bagikan Link'}</span>
+              <span>{shareCopied ? 'Tautan Disalin' : 'Bagikan Tautan'}</span>
             </button>
           )}
 
@@ -633,7 +633,7 @@ export function PublicHome({
           </div>
           <div className="min-w-0">
             <p className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8]">
-              Total Prize Pool
+              Total Hadiah
             </p>
             <p className="text-sm font-display font-bold font-mono-tabular text-[#12161F] dark:text-[#F1F5F9] truncate">
               {currentSeason?.prizePool ?? 'Menunggu Season'}

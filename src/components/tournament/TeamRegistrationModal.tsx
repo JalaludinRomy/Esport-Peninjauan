@@ -87,7 +87,6 @@ export function TeamRegistrationModal({
   ]);
   const [uploadingPhotoIdx, setUploadingPhotoIdx] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   if (!open) return null;
 
@@ -119,7 +118,6 @@ export function TeamRegistrationModal({
 
   const handleUploadPlayerPhoto = async (idx: number, file: File | undefined) => {
     if (!file) return;
-    setError(null);
     setUploadingPhotoIdx(idx);
     try {
       const res = await uploadTournamentDocument({
@@ -135,15 +133,14 @@ export function TeamRegistrationModal({
         photoUrl: null,
       });
       toast.success(
-        'Foto pemain diunggah',
+        'Foto Pemain Diunggah',
         res.source === 'google_drive'
-          ? 'Tersimpan di Google Drive (folder Esport Peninjauan).'
-          : 'Tersimpan di Cloud Web.',
+          ? 'Tersimpan di Google Drive (subfolder Foto Pemain).'
+          : 'Tersimpan di penyimpanan sementara.',
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal mengunggah foto pemain.';
-      setError(msg);
-      toast.error('Upload foto gagal', msg);
+      toast.error('Unggah Foto Gagal', msg);
     } finally {
       setUploadingPhotoIdx(null);
     }
@@ -151,19 +148,18 @@ export function TeamRegistrationModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
 
     const cleanName = name.trim();
     const cleanTag = shortTag.trim().toUpperCase().slice(0, 8);
     const validPlayers = roster.filter((p) => p.nickname.trim().length >= 2);
 
     if (cleanName.length < 2 || cleanTag.length < 2) {
-      setError('Nama tim dan tag singkat (min. 2 karakter) wajib diisi.');
+      toast.error('Data Belum Lengkap', 'Nama tim dan tag singkat wajib diisi.');
       return;
     }
 
     if (validPlayers.length === 0) {
-      setError('Minimal 1 pemain roster dengan nickname valid wajib diisi.');
+      toast.error('Data Belum Lengkap', 'Isi minimal satu pemain dengan nama panggilan yang sah.');
       return;
     }
 
@@ -211,12 +207,11 @@ export function TeamRegistrationModal({
       setName('');
       setShortTag('');
       setDocMeta(null);
-      toast.success('Tim berhasil didaftarkan', `${cleanName} (${cleanTag}) masuk ke ${GAME_META[game].name}.`);
+      toast.success('Tim Terdaftar', `${cleanName} (${cleanTag}) ditambahkan ke ${GAME_META[game].name}.`);
       onClose();
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal mendaftarkan tim.';
-      setError(msg);
-      toast.error('Pendaftaran tim gagal', msg);
+      toast.error('Pendaftaran Gagal', msg);
     } finally {
       setSaving(false);
     }
@@ -444,7 +439,7 @@ export function TeamRegistrationModal({
                             ? 'Mengunggah...'
                             : player.photoFileId
                               ? 'Ganti Foto'
-                              : 'Upload .JPG/.PNG'}
+                              : 'Unggah Foto'}
                         </span>
                         <input
                           type="file"
@@ -461,12 +456,6 @@ export function TeamRegistrationModal({
               ))}
             </div>
           </div>
-
-          {error && (
-            <div className="p-3 rounded-2xl bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 text-xs text-red-700 dark:text-red-300 font-medium">
-              {error}
-            </div>
-          )}
 
           <div className="flex items-center justify-end gap-2.5 pt-2">
             <button

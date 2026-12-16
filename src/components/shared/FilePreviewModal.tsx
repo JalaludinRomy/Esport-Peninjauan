@@ -70,7 +70,7 @@ export function FilePreviewModal({ fileId, onClose }: FilePreviewModalProps) {
       className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Preview Dokumen"
+      aria-label="Pratinjau Dokumen"
     >
       <div className="bg-white dark:bg-[#131C26] rounded-3xl w-full max-w-4xl max-h-[88vh] flex flex-col overflow-hidden border border-[#E2E7EF] dark:border-[#243242] shadow-2xl">
         <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-[#EEF2F6] dark:border-[#243242]">
@@ -105,7 +105,7 @@ export function FilePreviewModal({ fileId, onClose }: FilePreviewModalProps) {
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors whitespace-nowrap"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
-                Buka Google Drive
+                Buka di Drive
               </a>
             )}
             {objectUrl && meta && !isExternalEmbed && (
@@ -121,7 +121,7 @@ export function FilePreviewModal({ fileId, onClose }: FilePreviewModalProps) {
             <button
               type="button"
               onClick={onClose}
-              aria-label="Tutup preview"
+              aria-label="Tutup pratinjau"
               className="p-2 rounded-full bg-[#F3F5F8] dark:bg-[#1A2430] hover:bg-[#E2E7EF] dark:hover:bg-[#243242] text-[#12161F] dark:text-[#F1F5F9] transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />

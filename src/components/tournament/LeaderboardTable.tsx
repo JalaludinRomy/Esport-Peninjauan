@@ -52,10 +52,10 @@ export function LeaderboardTable({
             <GameLogo game={game} size="lg" />
             <div className="min-w-0">
               <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
-                Klasemen Tim Real-Time
+                Klasemen Tim
               </h2>
               <p className="text-xs text-[#64748B] dark:text-[#94A3B8] truncate">
-                Anti-Seri: Total Poin · {winLabel} · Place Pts · Kill · Match Terbaik &amp; Terakhir
+                Aturan Anti-Seri: Total Poin · {winLabel} · Poin Posisi · Poin Kill · Match Terbaik &amp; Terakhir
               </p>
             </div>
           </div>
@@ -77,13 +77,13 @@ export function LeaderboardTable({
           <table className="w-full min-w-[660px] table-fixed text-left border-collapse">
             <thead className="sticky top-0 z-10 bg-[#F8FAFC] dark:bg-[#1A2430] border-b border-[#E2E7EF] dark:border-[#243242]">
               <tr className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
-                <th className="w-14 py-3 pl-4 pr-2">Rank</th>
-                <th className="w-[230px] py-3 px-3">Tim</th>
+                <th className="w-20 py-3 pl-4 pr-2">Peringkat</th>
+                <th className="w-[220px] py-3 px-3">Tim</th>
                 <th className="w-16 py-3 px-2 text-right">Match</th>
                 <th className="w-20 py-3 px-2 text-right">{winLabel}</th>
-                <th className="w-20 py-3 px-2 text-right">Place Pts</th>
-                <th className="w-20 py-3 px-2 text-right">Kill Pts</th>
-                <th className="w-24 py-3 pl-2 pr-4 text-right">Total Pts</th>
+                <th className="w-20 py-3 px-2 text-right">Poin Posisi</th>
+                <th className="w-20 py-3 px-2 text-right">Poin Kill</th>
+                <th className="w-24 py-3 pl-2 pr-4 text-right">Total Poin</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#1E293B] text-xs">
@@ -200,7 +200,7 @@ export function LeaderboardTable({
         <div className="flex items-center justify-between gap-2 shrink-0">
           <div className="min-w-0">
             <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
-              Top MVP Individu
+              Peringkat MVP Pemain
             </h2>
             <p className="text-xs text-[#64748B] dark:text-[#94A3B8] truncate">
               Eliminasi terbanyak Season ini

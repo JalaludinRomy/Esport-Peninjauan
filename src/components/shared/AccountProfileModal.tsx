@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import {
-  CheckCircle2,
   Eye,
   EyeOff,
   KeyRound,
@@ -44,8 +43,6 @@ export function AccountProfileModal({
   const [showNewPw, setShowNewPw] = useState(false);
 
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open || !user) return;
@@ -58,8 +55,6 @@ export function AccountProfileModal({
     setCurrentPassword('');
     setNewPassword('');
     setConfirmPassword('');
-    setError(null);
-    setSuccess(null);
   }, [open, user]);
 
   if (!open || !user) return null;
@@ -70,30 +65,31 @@ export function AccountProfileModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
-    setSuccess(null);
 
     const cleanName = displayName.trim();
     const cleanEmail = email.trim().toLowerCase();
 
     if (cleanName.length < 2) {
-      setError('Nama tampilan minimal 2 karakter.');
+      toast.error('Data tidak valid', 'Nama tampilan minimal 2 karakter.');
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setError('Format email tidak valid.');
+      toast.error('Data tidak valid', 'Format alamat email tidak sah.');
       return;
     }
     if (passwordChanged && newPassword.length < 6) {
-      setError('Password baru minimal 6 karakter.');
+      toast.error('Kata sandi terlalu pendek', 'Kata sandi baru minimal 6 karakter.');
       return;
     }
     if (passwordChanged && newPassword !== confirmPassword) {
-      setError('Konfirmasi password baru tidak cocok.');
+      toast.error('Kata sandi tidak cocok', 'Konfirmasi kata sandi baru tidak sama.');
       return;
     }
     if (requiresVerification && !currentPassword) {
-      setError('Masukkan password saat ini untuk mengonfirmasi perubahan email atau password.');
+      toast.error(
+        'Verifikasi diperlukan',
+        'Masukkan kata sandi saat ini untuk mengubah email atau kata sandi.',
+      );
       return;
     }
 
@@ -117,13 +113,11 @@ export function AccountProfileModal({
       const driveTag = isGoogleDriveFileId(avatarFileId)
         ? 'Foto profil tersimpan di Google Drive.'
         : avatarFileId
-          ? 'Foto profil tersimpan di Cloud Web (aktifkan Drive di Pengaturan agar masuk Drive).'
-          : 'Profil & kredensial akun berhasil disimpan.';
-      setSuccess(`Profil akun diperbarui. ${driveTag}`);
+          ? 'Foto profil tersimpan di Cloud Web.'
+          : 'Data profil dan akun berhasil disimpan.';
       toast.success('Profil diperbarui', driveTag);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal memperbarui profil akun.';
-      setError(msg);
       toast.error('Gagal memperbarui profil', msg);
     } finally {
       setSaving(false);
@@ -135,7 +129,7 @@ export function AccountProfileModal({
       className="fixed inset-0 z-50 bg-[#12161F]/65 dark:bg-black/75 backdrop-blur-xs flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Pengaturan Akun & Reset Email Password"
+      aria-label="Profil dan Akun"
     >
       <div className="bg-white dark:bg-[#131C26] rounded-3xl w-full max-w-lg max-h-[92vh] overflow-y-auto border border-[#E2E7EF] dark:border-[#243242] shadow-2xl">
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#EEF2F6] dark:border-[#243242] sticky top-0 bg-white dark:bg-[#131C26] z-10">
@@ -148,7 +142,7 @@ export function AccountProfileModal({
             />
             <div className="min-w-0">
               <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
-                Profil Akun & Reset Kredensial
+                Profil &amp; Akun
               </h2>
               <p className="text-xs text-[#64748B] dark:text-[#94A3B8] font-mono-tabular truncate">
                 @{user.username}
@@ -159,7 +153,7 @@ export function AccountProfileModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup pengaturan profil"
+            aria-label="Tutup profil akun"
             className="p-2 rounded-full bg-[#F3F5F8] dark:bg-[#1A2430] hover:bg-[#E2E7EF] dark:hover:bg-[#243242] text-[#12161F] dark:text-[#F1F5F9] cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -167,17 +161,6 @@ export function AccountProfileModal({
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
-          {success && (
-            <div className="p-3 rounded-2xl bg-[#EFF6FF] dark:bg-[#1D4ED8]/15 border border-[#BFDBFE] dark:border-[#1D4ED8]/40 text-xs font-semibold text-[#1D4ED8] dark:text-[#93C5FD] flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-              <span>{success}</span>
-            </div>
-          )}
-          {error && (
-            <div className="p-3 rounded-2xl bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 text-xs font-medium text-red-700 dark:text-red-300">
-              {error}
-            </div>
-          )}
 
           {/* Foto User */}
           <div className="p-4 rounded-2xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] space-y-3">
@@ -258,7 +241,7 @@ export function AccountProfileModal({
             <div className="space-y-1">
               <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] flex items-center gap-1.5">
                 <UserIcon className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA]" />
-                Nama Tampilan User
+                Nama Tampilan
               </label>
               <input
                 type="text"
@@ -274,7 +257,7 @@ export function AccountProfileModal({
             <div className="space-y-1">
               <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] flex items-center gap-1.5">
                 <Mail className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA]" />
-                Reset / Alamat Email Login
+                Alamat Email Masuk
               </label>
               <input
                 type="email"
@@ -288,19 +271,19 @@ export function AccountProfileModal({
             </div>
           </div>
 
-          {/* Reset Password */}
+          {/* Ubah Kata Sandi */}
           <div className="p-4 rounded-2xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] space-y-3">
             <div className="flex items-center gap-1.5">
               <KeyRound className="w-3.5 h-3.5 text-[#EA580C]" />
               <p className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9]">
-                Reset Password (Opsional)
+                Ubah Kata Sandi (Opsional)
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <label className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
-                  Password Baru
+                  Kata Sandi Baru
                 </label>
                 <div className="relative">
                   <input
@@ -316,7 +299,7 @@ export function AccountProfileModal({
                     type="button"
                     onClick={() => setShowNewPw((v) => !v)}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] dark:text-[#94A3B8] cursor-pointer"
-                    aria-label="Lihat password baru"
+                    aria-label="Lihat kata sandi baru"
                   >
                     {showNewPw ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                   </button>
@@ -325,14 +308,14 @@ export function AccountProfileModal({
 
               <div className="space-y-1">
                 <label className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
-                  Ulangi Password Baru
+                  Ulangi Kata Sandi Baru
                 </label>
                 <input
                   type={showNewPw ? 'text' : 'password'}
                   autoComplete="new-password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Ketik ulang password baru"
+                  placeholder="Ketik ulang kata sandi baru"
                   className="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] focus:border-[#2563EB] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
                 />
               </div>
@@ -341,7 +324,7 @@ export function AccountProfileModal({
             {requiresVerification && (
               <div className="space-y-1 pt-1">
                 <label className="text-[11px] font-bold text-[#9A3412] dark:text-[#FDBA74]">
-                  Verifikasi Password Saat Ini (Wajib untuk ubah Email / Password)
+                  Kata Sandi Saat Ini (Wajib untuk ubah Email / Kata Sandi)
                 </label>
                 <div className="relative">
                   <input
@@ -350,14 +333,14 @@ export function AccountProfileModal({
                     autoComplete="current-password"
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
-                    placeholder="Masukkan password Anda saat ini"
+                    placeholder="Masukkan kata sandi saat ini"
                     className="w-full pl-3.5 pr-9 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#FDBA74] dark:border-[#EA580C]/60 focus:border-[#EA580C] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
                   />
                   <button
                     type="button"
                     onClick={() => setShowCurrentPw((v) => !v)}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] dark:text-[#94A3B8] cursor-pointer"
-                    aria-label="Lihat password saat ini"
+                    aria-label="Lihat kata sandi saat ini"
                   >
                     {showCurrentPw ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                   </button>
@@ -384,7 +367,7 @@ export function AccountProfileModal({
               ) : (
                 <Save className="w-3.5 h-3.5" />
               )}
-              {saving ? 'Menyimpan...' : 'Simpan Perubahan Akun'}
+              {saving ? 'Menyimpan...' : 'Simpan Perubahan'}
             </button>
           </div>
         </form>

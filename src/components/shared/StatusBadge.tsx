@@ -12,19 +12,19 @@ const STATUS_STYLES: Record<
     bg: 'bg-[#EFF6FF] dark:bg-[#1D4ED8]/20',
     text: 'text-[#1D4ED8] dark:text-[#93C5FD]',
     dot: 'bg-[#2563EB]',
-    label: 'Done',
+    label: 'Selesai',
   },
   WAITING: {
     bg: 'bg-[#FEF7E6] dark:bg-[#F59E0B]/15',
     text: 'text-[#A16B0B] dark:text-[#FCD34D]',
     dot: 'bg-[#E5A93B]',
-    label: 'Waiting',
+    label: 'Menunggu',
   },
   LIVE: {
     bg: 'bg-[#FDECEC] dark:bg-red-500/20',
     text: 'text-[#B93838] dark:text-red-300',
     dot: 'bg-[#E15B5B]',
-    label: 'Live',
+    label: 'Berlangsung',
   },
 };
 

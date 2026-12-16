@@ -9,6 +9,7 @@ import {
   Database,
   Download,
   ExternalLink,
+  FolderTree,
   Image as ImageIcon,
   Loader2,
   LogOut,
@@ -31,6 +32,7 @@ import { sanitizeRealMediaUrl } from '../../lib/initials.ts';
 import {
   isGoogleDriveFileId,
   listGoogleDriveFolderFiles,
+  organizeLegacyDriveFiles,
   signInWithGoogleDrive,
   signOutGoogleDrive,
   useGoogleDriveAuth,
@@ -115,8 +117,6 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
   const [ffLogoMime, setFfLogoMime] = useState<DocumentMimeType | null>(null);
 
   const [savingSettings, setSavingSettings] = useState(false);
-  const [settingsMsg, setSettingsMsg] = useState<string | null>(null);
-  const [settingsErr, setSettingsErr] = useState<string | null>(null);
 
   // Database Panel State
   const {
@@ -136,14 +136,48 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
   const [copiedEnv, setCopiedEnv] = useState(false);
   const [copiedDomain, setCopiedDomain] = useState(false);
   const [backupBusy, setBackupBusy] = useState(false);
-  const [dbActionMsg, setDbActionMsg] = useState<string | null>(null);
-  const [dbActionErr, setDbActionErr] = useState<string | null>(null);
-  const [driveErr, setDriveErr] = useState<string | null>(null);
   const [syncingDrive, setSyncingDrive] = useState(false);
+  const [organizingDrive, setOrganizingDrive] = useState(false);
   const [driveFiles, setDriveFiles] = useState<GoogleDriveListedFile[]>([]);
   const [loadingDriveFiles, setLoadingDriveFiles] = useState(false);
 
   const { user: authUser } = useAuthSession();
+  const supabaseToastShownRef = useRef(false);
+  const summaryErrNotifiedRef = useRef<string | null>(null);
+  const lastDriveAuthErrRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (dbSummary?.mode === 'supabase' && !supabaseToastShownRef.current) {
+      supabaseToastShownRef.current = true;
+      toast.success(
+        'Terhubung ke Supabase',
+        'Penyimpanan awan aktif dan tersinkron.',
+      );
+    }
+  }, [dbSummary?.mode, toast]);
+
+  useEffect(() => {
+    if (!summaryError) return;
+    const msg =
+      summaryError instanceof Error
+        ? summaryError.message
+        : 'Gagal membaca ringkasan basis data.';
+    if (summaryErrNotifiedRef.current !== msg) {
+      summaryErrNotifiedRef.current = msg;
+      toast.error('Gagal Memuat Status Server', msg);
+    }
+  }, [summaryError, toast]);
+
+  useEffect(() => {
+    if (!driveAuth.error) {
+      lastDriveAuthErrRef.current = null;
+      return;
+    }
+    if (lastDriveAuthErrRef.current !== driveAuth.error) {
+      lastDriveAuthErrRef.current = driveAuth.error;
+      toast.error('Kendala Google Drive', driveAuth.error);
+    }
+  }, [driveAuth.error, toast]);
 
   const refreshDriveFiles = async () => {
     if (!driveAuth.connected) {
@@ -155,11 +189,39 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
       const res = await listGoogleDriveFolderFiles();
       setDriveFiles(res.files);
     } catch (err) {
-      setDriveErr(
+      toast.error(
+        'Gagal Memeriksa Drive',
         err instanceof Error ? err.message : 'Gagal membaca isi folder Google Drive.',
       );
     } finally {
       setLoadingDriveFiles(false);
+    }
+  };
+
+  const handleOrganizeDriveFolders = async () => {
+    if (!driveAuth.connected) return;
+    setOrganizingDrive(true);
+    try {
+      const moved = await organizeLegacyDriveFiles();
+      await refreshDriveFiles();
+      if (moved > 0) {
+        toast.success(
+          'Folder Drive Dirapikan',
+          `${moved} berkas lama berhasil dipindahkan ke subfolder kategori.`,
+        );
+      } else {
+        toast.info(
+          'Folder Sudah Rapi',
+          'Seluruh berkas di Google Drive sudah tersusun sesuai kategori.',
+        );
+      }
+    } catch (err) {
+      toast.error(
+        'Gagal Merapikan Folder',
+        err instanceof Error ? err.message : 'Tidak dapat menyusun ulang folder Drive.',
+      );
+    } finally {
+      setOrganizingDrive(false);
     }
   };
 
@@ -188,7 +250,6 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
   const handleMigrateCloudAssetsToDrive = async () => {
     if (!driveAuth.connected) return;
     setSyncingDrive(true);
-    setDriveErr(null);
     let movedCount = 0;
     try {
       const settingsPatch: Partial<{
@@ -313,9 +374,8 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
       }
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : 'Gagal memindahkan file ke Google Drive.';
-      setDriveErr(msg);
-      toast.error('Sinkronisasi Drive gagal', msg);
+        err instanceof Error ? err.message : 'Gagal memindahkan berkas ke Google Drive.';
+      toast.error('Sinkronisasi Drive Gagal', msg);
     } finally {
       setSyncingDrive(false);
     }
@@ -375,8 +435,6 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
     customToastTitle?: string,
   ) => {
     setSavingSettings(true);
-    setSettingsMsg(null);
-    setSettingsErr(null);
     try {
       const nextWebFileId =
         overrides.webLogoFileId !== undefined ? overrides.webLogoFileId : webLogoFileId;
@@ -440,13 +498,11 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
       void queryClient.invalidateQueries({ queryKey: ['site_settings'] });
       const msg =
         customToastTitle ??
-        'Pengaturan Web, Logo Falcon/Favicon & Logo Game berhasil disimpan.';
-      setSettingsMsg(msg);
-      toast.success('Pengaturan tersimpan', msg);
+        'Identitas web dan logo berhasil disimpan.';
+      toast.success('Pengaturan Tersimpan', msg);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal menyimpan pengaturan logo.';
-      setSettingsErr(msg);
-      toast.error('Gagal menyimpan pengaturan', msg);
+      toast.error('Gagal Menyimpan', msg);
     } finally {
       setSavingSettings(false);
     }
@@ -459,20 +515,18 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
 
   const handleTestSupabase = async () => {
     setTestingDb(true);
-    setDbActionErr(null);
     try {
       const res = await apiPost<SupabaseTestResponse>('/api/admin/test-supabase', {});
       setDbTestResult(res);
       await refetchSummary();
       if (res.connected) {
-        toast.success('Koneksi Supabase OK', res.message);
+        toast.success('Terhubung ke Supabase', res.message);
       } else {
-        toast.error('Tabel Supabase belum lengkap', res.message);
+        toast.error('Tabel Supabase Belum Lengkap', res.message);
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal menguji koneksi Supabase.';
-      setDbActionErr(msg);
-      toast.error('Uji koneksi gagal', msg);
+      toast.error('Uji Koneksi Gagal', msg);
     } finally {
       setTestingDb(false);
     }
@@ -480,8 +534,6 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
 
   const handleExportBackup = async () => {
     setBackupBusy(true);
-    setDbActionErr(null);
-    setDbActionMsg(null);
     try {
       const data = await apiGet<Record<string, unknown>>('/api/admin/backup');
       const blob = new Blob([JSON.stringify(data, null, 2)], {
@@ -495,12 +547,10 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      setDbActionMsg('Cadangan data (.json) berhasil diunduh.');
-      toast.success('Backup diunduh', 'Cadangan JSON berhasil diekspor.');
+      toast.success('Cadangan Diunduh', 'Berkas cadangan (.json) berhasil diekspor.');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal mengekspor cadangan.';
-      setDbActionErr(msg);
-      toast.error('Ekspor backup gagal', msg);
+      toast.error('Ekspor Gagal', msg);
     } finally {
       setBackupBusy(false);
     }
@@ -509,20 +559,16 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
   const handleImportBackup = async (file: File | undefined) => {
     if (!file) return;
     setBackupBusy(true);
-    setDbActionErr(null);
-    setDbActionMsg(null);
     try {
       const text = await file.text();
       const json = JSON.parse(text) as Record<string, unknown>;
       const res = await apiPost<{ importedCount: number }>('/api/admin/restore', json);
       await queryClient.invalidateQueries();
-      const msg = `Berhasil memulihkan ${res.importedCount} entri data dari cadangan JSON.`;
-      setDbActionMsg(msg);
-      toast.success('Restore berhasil', msg);
+      const msg = `Berhasil memulihkan ${res.importedCount} entri data dari cadangan.`;
+      toast.success('Pemulihan Berhasil', msg);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'File JSON cadangan tidak valid.';
-      setDbActionErr(msg);
-      toast.error('Impor backup gagal', msg);
+      const msg = err instanceof Error ? err.message : 'Berkas cadangan tidak valid.';
+      toast.error('Impor Gagal', msg);
     } finally {
       setBackupBusy(false);
       if (importInputRef.current) importInputRef.current.value = '';
@@ -612,7 +658,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
       </div>
 
       <FileUploader
-        label={`Upload Logo ${GAME_META[game].shortName} (.jpg / .jpeg / .png)`}
+        label={`Unggah Logo ${GAME_META[game].shortName} (.jpg / .jpeg / .png)`}
         category="brand_logo"
         game={game}
         seasonId={seasonId}
@@ -681,14 +727,14 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
             </div>
             <div>
               <p className="text-[11px] font-semibold text-[#1D4ED8] dark:text-[#60A5FA]">
-                Penyimpanan Berkas Upload (Google Drive · PDF / JPEG / PNG)
+                Penyimpanan Berkas Google Drive (PDF / JPEG / PNG)
               </p>
               <h2 className="text-base font-display font-extrabold text-[#12161F] dark:text-[#F1F5F9]">
                 {driveAuth.connected
-                  ? `Google Drive Aktif (${driveAuth.userEmail ?? 'Akun Terhubung'})`
+                  ? `Google Drive Aktif (${driveAuth.userEmail ?? 'Terhubung'})`
                   : driveAuth.needsReconnect
-                    ? `Otorisasi Ulang Google Drive (${driveAuth.userEmail ?? 'Sesi Refresh'})`
-                    : 'Hubungkan Google Drive untuk Upload Berkas'}
+                    ? `Otorisasi Ulang Google Drive (${driveAuth.userEmail ?? 'Sesi Berakhir'})`
+                    : 'Hubungkan Google Drive'}
               </h2>
             </div>
           </div>
@@ -704,16 +750,20 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/25"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
-                    Buka Folder Google Drive
+                    Buka Folder Drive
                   </a>
                 )}
                 <button
                   type="button"
-                  onClick={() => void signOutGoogleDrive()}
+                  onClick={() =>
+                    void signOutGoogleDrive().then(() =>
+                      toast.info('Koneksi Drive Diputuskan'),
+                    )
+                  }
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#334155] text-xs font-semibold text-[#64748B] dark:text-[#94A3B8] hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5" />
-                  Putuskan Google Drive
+                  Putuskan Drive
                 </button>
               </>
             ) : (
@@ -721,12 +771,15 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
                 type="button"
                 disabled={driveAuth.loading}
                 onClick={async () => {
-                  setDriveErr(null);
                   try {
                     await signInWithGoogleDrive();
-                    toast.success('Google Drive terhubung', 'Upload file/foto sekarang otomatis masuk ke folder Esport Peninjauan di Drive Anda.');
+                    toast.success(
+                      'Google Drive Terhubung',
+                      'Berkas unggahan otomatis tersimpan rapi ke subfolder Esport Peninjauan.',
+                    );
                   } catch (err) {
-                    setDriveErr(
+                    toast.error(
+                      'Koneksi Drive Gagal',
                       err instanceof Error ? err.message : 'Gagal menghubungkan Google Drive.',
                     );
                   }
@@ -812,35 +865,46 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
           </div>
 
           <div className="space-y-2.5 lg:border-l lg:border-[#E2E7EF] lg:dark:border-[#243242] lg:pl-4">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <p className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9]">
                 Isi Folder Google Drive (&quot;Esport Peninjauan&quot;)
               </p>
               {driveAuth.connected && (
-                <button
-                  type="button"
-                  disabled={loadingDriveFiles}
-                  onClick={() => void refreshDriveFiles()}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-[11px] font-semibold text-[#1D4ED8] dark:text-[#60A5FA] cursor-pointer disabled:opacity-60"
-                >
-                  <RefreshCw className={`w-3 h-3 ${loadingDriveFiles ? 'animate-spin' : ''}`} />
-                  Cek Drive
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={organizingDrive}
+                    onClick={() => void handleOrganizeDriveFolders()}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 cursor-pointer disabled:opacity-60"
+                  >
+                    <FolderTree className={`w-3 h-3 ${organizingDrive ? 'animate-pulse' : ''}`} />
+                    Rapikan Folder
+                  </button>
+                  <button
+                    type="button"
+                    disabled={loadingDriveFiles}
+                    onClick={() => void refreshDriveFiles()}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-[11px] font-semibold text-[#1D4ED8] dark:text-[#60A5FA] cursor-pointer disabled:opacity-60"
+                  >
+                    <RefreshCw className={`w-3 h-3 ${loadingDriveFiles ? 'animate-spin' : ''}`} />
+                    Cek Drive
+                  </button>
+                </div>
               )}
             </div>
 
             {!driveAuth.connected ? (
               <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] leading-relaxed">
-                Hubungkan / Otorisasi Ulang Google Drive di atas untuk memeriksa file yang sudah masuk ke Google Drive dan memindahkan foto profil/logo dari Cloud Web ke Google Drive.
+                Hubungkan Google Drive agar seluruh berkas tersusun otomatis ke folder SK Kepanitiaan, Logo Web &amp; Game, Foto Profil, Berkas Tim, dan Foto Pemain.
               </p>
             ) : driveFiles.length === 0 ? (
               <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] leading-relaxed">
                 {loadingDriveFiles
                   ? 'Memeriksa isi folder Esport Peninjauan...'
-                  : 'Folder Esport Peninjauan di Google Drive masih kosong. Unggah foto baru atau klik "Pindahkan ke Google Drive" di bawah bila ada foto di Cloud Web.'}
+                  : 'Folder Esport Peninjauan masih kosong. Unggah berkas baru atau pindahkan berkas dari penyimpanan sementara.'}
               </p>
             ) : (
-              <div className="max-h-[120px] overflow-y-auto space-y-1.5 pr-1">
+              <div className="max-h-[140px] overflow-y-auto space-y-1.5 pr-1">
                 {driveFiles.map((f) => (
                   <a
                     key={f.id}
@@ -849,9 +913,16 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
                     rel="noopener noreferrer"
                     className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#243242] hover:border-emerald-400 text-[11px]"
                   >
-                    <span className="font-semibold text-[#12161F] dark:text-[#F1F5F9] truncate">
-                      {f.name}
-                    </span>
+                    <div className="min-w-0">
+                      <p className="font-semibold text-[#12161F] dark:text-[#F1F5F9] truncate">
+                        {f.name}
+                      </p>
+                      {f.folderPath && (
+                        <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8] truncate">
+                          {f.folderPath}
+                        </p>
+                      )}
+                    </div>
                     <span className="inline-flex items-center gap-1 font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
                       {(f.sizeBytes / 1024).toFixed(0)} KB
                       <ExternalLink className="w-3 h-3" />
@@ -884,7 +955,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
               ) : (
                 <Upload className="w-3.5 h-3.5" />
               )}
-              {syncingDrive ? 'Memindahkan...' : 'Pindahkan ke Google Drive'}
+              {syncingDrive ? 'Memindahkan...' : 'Pindahkan ke Drive'}
             </button>
           </div>
         )}
@@ -952,11 +1023,6 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
           </div>
         </div>
 
-        {(driveErr || driveAuth.error) && (
-          <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-xs text-amber-800 dark:text-amber-300">
-            {driveErr ?? driveAuth.error}
-          </div>
-        )}
       </div>
 
       {/* PART A: BRANDING, LOGO WEB/FALCON & LOGO GAME ORIGINAL */}
@@ -971,10 +1037,10 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
             </div>
             <div>
               <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
-                Pengaturan Identitas Web, Logo Falcon & Logo Game
+                Identitas Web &amp; Logo
               </h2>
               <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                Unggah logo Web/Falcon dan logo original PUBGM, Mobile Legends, serta Free Fire untuk tampil di seluruh halaman
+                Atur nama situs, logo utama, ikon peramban, dan logo cabang gim.
               </p>
             </div>
           </div>
@@ -989,20 +1055,9 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
             ) : (
               <Save className="w-4 h-4" />
             )}
-            <span>{savingSettings ? 'Menyimpan...' : 'Simpan Pengaturan Logo'}</span>
+            <span>{savingSettings ? 'Menyimpan...' : 'Simpan Logo'}</span>
           </button>
         </div>
-
-        {settingsMsg && (
-          <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-xs font-medium text-emerald-800 dark:text-emerald-300">
-            {settingsMsg}
-          </div>
-        )}
-        {settingsErr && (
-          <div className="p-3 rounded-2xl bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 text-xs font-medium text-red-700 dark:text-red-300">
-            {settingsErr}
-          </div>
-        )}
 
         {/* Web Name + Logo Web + Logo Favicon / Falcon */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -1255,12 +1310,12 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
             </div>
             <div>
               <p className="text-[11px] font-semibold text-[#1D4ED8] dark:text-[#60A5FA]">
-                Integrasi Database Cloud & Sinkronisasi Lintas Perangkat
+                Basis Data &amp; Sinkronisasi Perangkat
               </p>
               <h2 className="text-lg font-display font-extrabold text-[#12161F] dark:text-[#F1F5F9]">
                 {isSupabaseActive
-                  ? 'Mode Cloud Supabase Aktif'
-                  : 'Mode Memori Sementara (Supabase Belum Aktif)'}
+                  ? 'Basis Data Supabase Aktif'
+                  : 'Mode Memori Sementara'}
               </h2>
             </div>
           </div>
@@ -1273,7 +1328,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-[#1A2430] hover:bg-[#F8FAFC] dark:hover:bg-[#243242] border border-[#CBD5E1] dark:border-[#334155] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer disabled:opacity-60"
             >
               <Download className="w-3.5 h-3.5" />
-              Ekspor Cadangan (.json)
+              Ekspor Data (.json)
             </button>
 
             <button
@@ -1283,7 +1338,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-[#1A2430] hover:bg-[#F8FAFC] dark:hover:bg-[#243242] border border-[#CBD5E1] dark:border-[#334155] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer disabled:opacity-60"
             >
               <Upload className="w-3.5 h-3.5" />
-              Impor Cadangan (.json)
+              Impor Data (.json)
             </button>
             <input
               ref={importInputRef}
@@ -1314,11 +1369,11 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
         <div className="p-4 rounded-2xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
-              Isi Database Saat Ini ({isSupabaseActive ? 'Cloud Supabase' : 'Memori Preview'})
+              Ringkasan Data ({isSupabaseActive ? 'Supabase' : 'Memori Lokal'})
             </p>
             <p className="text-xs font-mono-tabular font-bold text-[#12161F] dark:text-[#F1F5F9]">
               {dbSummary
-                ? `${dbSummary.counts.seasons} Season · ${dbSummary.counts.teams} Tim · ${dbSummary.counts.players} Pemain · ${dbSummary.counts.matchResults} Match BR · ${dbSummary.counts.mlBrackets} Bracket ML · ${dbSummary.counts.posts} Postingan · ${dbSummary.counts.committeeAccounts} Akun Panitia`
+                ? `${dbSummary.counts.seasons} Season · ${dbSummary.counts.teams} Tim · ${dbSummary.counts.players} Pemain · ${dbSummary.counts.matchResults} Match BR · ${dbSummary.counts.mlBrackets} Bracket ML · ${dbSummary.counts.posts} Pengumuman · ${dbSummary.counts.committeeAccounts} Akun Panitia`
                 : 'Memuat ringkasan data...'}
             </p>
           </div>
@@ -1345,35 +1400,18 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
             <>
               <CheckCircle2 className="w-4 h-4 shrink-0" />
               <span>
-                Koneksi Cloud Global Aktif: Semua perangkat dan browser yang membuka website ini langsung membaca & menyimpan data ke Supabase PostgreSQL.
+                Sinkronisasi aktif: seluruh perangkat langsung membaca dan menyimpan data turnamen ke Supabase.
               </span>
             </>
           ) : (
             <>
               <ShieldAlert className="w-4 h-4 shrink-0" />
               <span>
-                Hosting masih menggunakan memori sementara. Tambahkan variabel environment <span className="font-mono-tabular font-bold">SUPABASE_URL</span> dan <span className="font-mono-tabular font-bold">SUPABASE_SERVICE_ROLE_KEY</span> di Vercel lalu Redeploy agar data permanen.
+                Hosting memakai memori sementara. Tambahkan <span className="font-mono-tabular font-bold">SUPABASE_URL</span> dan <span className="font-mono-tabular font-bold">SUPABASE_SERVICE_ROLE_KEY</span> di Vercel lalu Deploy Ulang.
               </span>
             </>
           )}
         </div>
-
-        {summaryError && (
-          <div className="p-3 rounded-2xl bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 text-xs font-medium text-red-700 dark:text-red-300">
-            Gagal membaca ringkasan cloud:{' '}
-            {summaryError instanceof Error ? summaryError.message : 'Coba uji koneksi di bawah.'}
-          </div>
-        )}
-        {dbActionMsg && (
-          <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-xs font-medium text-emerald-800 dark:text-emerald-300">
-            {dbActionMsg}
-          </div>
-        )}
-        {dbActionErr && (
-          <div className="p-3 rounded-2xl bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 text-xs font-medium text-red-700 dark:text-red-300">
-            {dbActionErr}
-          </div>
-        )}
       </div>
 
       {/* 2-COLUMN LOWER CARDS: KREDENSIAL & PANDUAN 3 MENIT */}
@@ -1382,10 +1420,10 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
         <div className="bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-4">
           <div>
             <h3 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
-              Kredensial Koneksi API & Environment Vercel
+              Konfigurasi Server &amp; API
             </h3>
             <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-              Status konfigurasi environment server (kunci rahasia tetap tersimpan aman di server)
+              Status variabel server yang terpasang aman.
             </p>
           </div>
 
@@ -1469,7 +1507,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
               ) : (
                 <Database className="w-3.5 h-3.5" />
               )}
-              Uji Koneksi Supabase
+              Uji Koneksi
             </button>
 
             <button
@@ -1558,10 +1596,10 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
           <div className="space-y-4">
             <div>
               <h3 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
-                Panduan Setup 3 Menit & SQL Anti-Error
+                Panduan Setup Supabase
               </h3>
               <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                Langkah cepat menghubungkan database Supabase untuk turnamen Esport Peninjauan
+                Langkah singkat menghubungkan basis data Supabase.
               </p>
             </div>
 

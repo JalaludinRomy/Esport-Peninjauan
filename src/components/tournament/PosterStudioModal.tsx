@@ -133,7 +133,7 @@ export function PosterStudioModal({
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      toast.success('Poster siap post berhasil diunduh (.png)!');
+      toast.success('Poster Diunduh', 'Berkas poster (.png) siap diunggah.');
     } catch {
       toast.error('Gagal mengekspor poster gambar.');
     }
@@ -153,9 +153,9 @@ export function PosterStudioModal({
     });
     try {
       await navigator.clipboard.writeText(caption);
-      toast.success('Caption poster siap post disalin ke clipboard!');
+      toast.success('Teks Disalin', 'Keterangan poster siap ditempel.');
     } catch {
-      toast.error('Gagal menyalin caption.');
+      toast.error('Gagal menyalin keterangan.');
     }
   };
 
@@ -169,10 +169,10 @@ export function PosterStudioModal({
             </div>
             <div>
               <h2 className="text-sm sm:text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
-                Studio Poster Siap Post
+                Buat Poster Turnamen
               </h2>
               <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-                Otomatis tersusun dari data live real-time · Format PNG HD siap unggah
+                Tersusun otomatis dari data klasemen langsung · Format PNG
               </p>
             </div>
           </div>
@@ -280,7 +280,7 @@ export function PosterStudioModal({
                         : 'bg-[#F8FAFC] dark:bg-[#1A2430] text-[#64748B] dark:text-[#94A3B8] border-[#E2E7EF] dark:border-[#243242]'
                     }`}
                   >
-                    Esport Dark
+                    Gelap
                   </button>
                   <button
                     type="button"
@@ -291,7 +291,7 @@ export function PosterStudioModal({
                         : 'bg-[#F8FAFC] dark:bg-[#1A2430] text-[#64748B] dark:text-[#94A3B8] border-[#E2E7EF] dark:border-[#243242]'
                     }`}
                   >
-                    Clean Light
+                    Terang
                   </button>
                 </div>
               </div>
@@ -305,7 +305,7 @@ export function PosterStudioModal({
                 className="w-full py-3 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
-                <span>Unduh Poster PNG Siap Post</span>
+                <span>Unduh Poster (.png)</span>
               </button>
               <button
                 type="button"
@@ -313,7 +313,7 @@ export function PosterStudioModal({
                 className="w-full py-2.5 rounded-full bg-[#F1F4F8] dark:bg-[#1A2430] hover:bg-[#E2E7EF] dark:hover:bg-[#243242] text-[#12161F] dark:text-[#F1F5F9] text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Copy className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA]" />
-                <span>Salin Caption Media Sosial</span>
+                <span>Salin Keterangan</span>
               </button>
             </div>
           </div>

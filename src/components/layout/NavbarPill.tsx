@@ -48,9 +48,9 @@ const GAME_TABS: { id: GameSlug; label: string }[] = [
 
 const ROLE_LABELS: Record<CommitteeRole, string> = {
   super_admin: 'Super Admin',
-  panitia_pubgm: 'Panitia PUBG Mobile',
-  panitia_ml: 'Panitia Mobile Legends',
-  panitia_ff: 'Panitia Free Fire',
+  panitia_pubgm: 'Panitia PUBG',
+  panitia_ml: 'Panitia ML',
+  panitia_ff: 'Panitia FF',
 };
 
 const NOTIF_SEEN_KEY = 'ep_notif_last_seen_ms';
@@ -214,7 +214,7 @@ export function NavbarPill({
             }`}
           >
             <LayoutDashboard className="w-3.5 h-3.5" />
-            <span>Dashboard</span>
+            <span>Dasbor</span>
           </button>
         )}
 
@@ -289,7 +289,7 @@ export function NavbarPill({
                   Notifikasi Turnamen
                 </p>
                 <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-                  Pengumuman terbaru & pembaruan match resmi
+                  Pengumuman &amp; pembaruan skor resmi
                 </p>
               </div>
               {notifications.length > 0 && (
@@ -299,7 +299,7 @@ export function NavbarPill({
                   className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4ED8] dark:text-[#60A5FA] hover:underline cursor-pointer"
                 >
                   <CheckCheck className="w-3.5 h-3.5" />
-                  Tandai dibaca
+                  Tandai Dibaca
                 </button>
               )}
             </div>
@@ -307,7 +307,7 @@ export function NavbarPill({
             <div className="max-h-80 overflow-y-auto divide-y divide-[#F1F5F9] dark:divide-[#1E293B]">
               {notifications.length === 0 ? (
                 <div className="py-8 px-4 text-center text-xs text-[#64748B] dark:text-[#94A3B8]">
-                  Belum ada notifikasi pengumuman atau hasil pertandingan.
+                  Belum ada pengumuman atau hasil pertandingan.
                 </div>
               ) : (
                 notifications.map((item) => (
@@ -434,7 +434,7 @@ export function NavbarPill({
                     className="w-full px-3 py-2 rounded-xl hover:bg-[#EFF6FF] dark:hover:bg-[#1A2430] text-left text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] flex items-center gap-2.5 cursor-pointer"
                   >
                     <KeyRound className="w-4 h-4 text-[#EA580C]" />
-                    <span>Foto Profil, Reset Email & Password</span>
+                    <span>Profil &amp; Akun</span>
                   </button>
 
                   <button
@@ -451,11 +451,7 @@ export function NavbarPill({
                     }`}
                   >
                     <Settings className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA]" />
-                    <span>
-                      {user.role === 'super_admin'
-                        ? 'Pengaturan Web, Logo, Drive & DB'
-                        : 'Pengaturan Google Drive'}
-                    </span>
+                    <span>Pengaturan</span>
                   </button>
 
                   <button
@@ -467,7 +463,7 @@ export function NavbarPill({
                     className="w-full px-3 py-2 rounded-xl hover:bg-red-50 dark:hover:bg-red-500/15 text-left text-xs font-semibold text-red-600 dark:text-red-400 flex items-center gap-2.5 cursor-pointer"
                   >
                     <LogOut className="w-4 h-4" />
-                    <span>Keluar Akun</span>
+                    <span>Keluar</span>
                   </button>
                 </div>
               </div>
@@ -480,7 +476,7 @@ export function NavbarPill({
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#12161F] dark:bg-[#1A2430] hover:bg-[#1E293B] text-white text-xs font-semibold border border-[#F2A900]/40 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <LogIn className="w-3.5 h-3.5 text-[#F2A900]" />
-            <span>Login Panitia</span>
+            <span>Masuk Panitia</span>
           </button>
         )}
       </div>

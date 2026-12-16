@@ -42,7 +42,7 @@ export function RightActivitySidebar({
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
-              Live Match Feed
+              Aktivitas Terbaru
             </h2>
             <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
               Riwayat pembaruan skor panitia
@@ -74,7 +74,7 @@ export function RightActivitySidebar({
                   </div>
                 </div>
                 <span className="px-2 py-0.5 rounded-full bg-[#F1F4F8] dark:bg-[#1A2430] text-[10px] font-bold text-[#94A3B8] shrink-0">
-                  WAITING
+                  MENUNGGU
                 </span>
               </div>
             ))

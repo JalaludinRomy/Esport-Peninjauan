@@ -107,7 +107,7 @@ export function MlBracketView({ matches, teams }: MlBracketViewProps) {
                           {slotLabel} · BO3
                         </span>
                         <span className="px-2 py-0.5 rounded-full bg-[#E2E8F0] dark:bg-[#243242] text-[10px] font-bold text-[#64748B] dark:text-[#94A3B8]">
-                          WAITING
+                          MENUNGGU
                         </span>
                       </div>
 

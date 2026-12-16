@@ -124,8 +124,8 @@ export function MlBracketEditor({
     const cleanB = Math.max(0, editScoreB);
     if (editStatus === 'DONE' && cleanA === cleanB) {
       toast.error(
-        'Skor seri tidak diperbolehkan',
-        'Tentukan pemenang dengan skor berbeda sebelum memilih status Done.',
+        'Skor Seri Tidak Sah',
+        'Tentukan pemenang dengan skor berbeda sebelum menandai Selesai.',
       );
       return;
     }
@@ -226,10 +226,10 @@ export function MlBracketEditor({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h3 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
-            Atur Sket & Skor Bracket — Mobile Legends
+            Sket &amp; Skor Bracket — Mobile Legends
           </h3>
           <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-            Skor berstatus Done otomatis meloloskan pemenang ke babak berikutnya
+            Status Selesai otomatis meloloskan pemenang ke babak berikutnya.
           </p>
         </div>
 
@@ -390,7 +390,7 @@ export function MlBracketEditor({
                       </p>
                     </div>
                     <span className="px-2 py-0.5 rounded-full bg-[#E2E8F0] dark:bg-[#243242] text-[10px] font-bold text-[#64748B] dark:text-[#94A3B8]">
-                      WAITING
+                      MENUNGGU
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-3 pt-1">
@@ -487,15 +487,15 @@ export function MlBracketEditor({
                       onChange={(e) => setEditStatus(e.target.value as MatchStatus)}
                       className="px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E6EBE8] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
                     >
-                      <option value="WAITING">Waiting</option>
-                      <option value="LIVE">Live</option>
-                      <option value="DONE">Done (Loloskan Pemenang)</option>
+                      <option value="WAITING">Menunggu</option>
+                      <option value="LIVE">Berlangsung</option>
+                      <option value="DONE">Selesai (Loloskan Pemenang)</option>
                     </select>
                     <input
                       type="text"
                       value={editMvp}
                       onChange={(e) => setEditMvp(e.target.value)}
-                      placeholder="MVP Match"
+                      placeholder="MVP Pertandingan"
                       className="px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E6EBE8] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
                     />
                   </div>
@@ -515,7 +515,7 @@ export function MlBracketEditor({
                       className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold cursor-pointer"
                     >
                       <Save className="w-3.5 h-3.5" />
-                      Simpan & Update Sket
+                      Simpan &amp; Perbarui Sket
                     </button>
                   </div>
                 </div>
@@ -544,7 +544,7 @@ export function MlBracketEditor({
                     onClick={() => startEdit(m)}
                     className="px-3.5 py-1.5 rounded-full bg-white dark:bg-[#131C26] hover:bg-[#DBEAFE] dark:hover:bg-[#243242] border border-[#CBD5E1] dark:border-[#334155] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] shrink-0 cursor-pointer"
                   >
-                    Update Skor
+                    Perbarui Skor
                   </button>
                 </div>
               )}

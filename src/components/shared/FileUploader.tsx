@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
 import {
-  CheckCircle2,
   ExternalLink,
   Eye,
   FileText,
@@ -67,12 +66,6 @@ export function FileUploader({
   const toast = useToast();
   const [uploading, setUploading] = useState(false);
   const [confirmRemoveDrive, setConfirmRemoveDrive] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [driveNotice, setDriveNotice] = useState<{
-    source: 'google_drive' | 'supabase_storage';
-    text: string;
-    webViewLink?: string;
-  } | null>(null);
 
   const resolvedHelper =
     helperText ??
@@ -84,12 +77,10 @@ export function FileUploader({
 
   const handleFileChange = async (file: File | undefined) => {
     if (!file) return;
-    setError(null);
-    setDriveNotice(null);
 
     const check = validateDocumentFile(file, imageOnly, allowPng);
     if (!check.valid) {
-      setError(check.error ?? 'File tidak valid.');
+      toast.error('Berkas ditolak', check.error ?? 'Format atau ukuran berkas tidak sesuai.');
       return;
     }
 
@@ -111,28 +102,20 @@ export function FileUploader({
         source: result.source,
       });
       if (result.source === 'google_drive') {
-        setDriveNotice({
-          source: 'google_drive',
-          text: 'Tersimpan di Google Drive (folder Esport Peninjauan).',
-          webViewLink: result.webViewLink,
-        });
         toast.success(
-          'Masuk ke Google Drive',
-          `${result.fileName} berhasil diunggah ke folder Esport Peninjauan.`,
+          'Tersimpan di Google Drive',
+          `${result.fileName} masuk ke folder terstruktur di Google Drive.`,
         );
       } else {
-        setDriveNotice({
-          source: 'supabase_storage',
-          text: 'Tersimpan di Cloud Web (bukan Google Drive karena Drive belum aktif di sesi ini). Hubungkan Drive di Pengaturan agar masuk Google Drive.',
-        });
         toast.info(
-          'Tersimpan di Cloud Web (Belum di Drive)',
-          'Hubungkan Google Drive di Pengaturan lalu klik Pindahkan ke Google Drive.',
+          'Tersimpan di Cloud Web',
+          'Aktifkan Google Drive di Pengaturan agar berkas tersimpan ke Drive.',
         );
       }
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Gagal mengunggah dokumen.',
+      toast.error(
+        'Gagal mengunggah berkas',
+        err instanceof Error ? err.message : 'Terjadi kendala saat mengunggah berkas.',
       );
     } finally {
       setUploading(false);
@@ -141,15 +124,16 @@ export function FileUploader({
   };
 
   const handleConfirmClear = async (deleteOnDrive: boolean) => {
-    setError(null);
     if (deleteOnDrive && currentFileId && isDriveStored && driveAuth.connected) {
       try {
         await deleteGoogleDriveFile(currentFileId);
+        toast.info('Berkas dihapus', 'Berkas telah dihapus permanen dari Google Drive.');
       } catch (err) {
-        setError(
+        toast.error(
+          'Gagal menghapus berkas',
           err instanceof Error
             ? err.message
-            : 'Gagal menghapus file di Google Drive.',
+            : 'Berkas gagal dihapus dari Google Drive.',
         );
         return;
       }
@@ -222,7 +206,7 @@ export function FileUploader({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-[#131C26] hover:bg-[#EFF6FF] dark:hover:bg-[#243242] text-[#1D4ED8] dark:text-[#60A5FA] border border-[#DBEAFE] dark:border-[#334155] text-xs font-semibold transition-colors cursor-pointer"
                 >
                   <Eye className="w-3.5 h-3.5" />
-                  Preview
+                  Pratinjau
                 </button>
               )}
               {onClear && (
@@ -309,7 +293,7 @@ export function FileUploader({
           </div>
 
           <span className="px-3 py-1.5 rounded-full bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] whitespace-nowrap shrink-0">
-            Browse
+            Pilih Berkas
           </span>
         </div>
       )}
@@ -335,39 +319,10 @@ export function FileUploader({
           }`}
         >
           {driveAuth.connected
-            ? `Aktif: file akan masuk ke Google Drive (${driveAuth.userEmail ?? 'Terhubung'}) · folder Esport Peninjauan`
+            ? `Google Drive aktif (${driveAuth.userEmail ?? 'Terhubung'}) · tersusun di folder Esport Peninjauan`
             : driveAuth.needsReconnect
-              ? 'Sesi Drive berakhir saat halaman dimuat ulang — upload saat ini masuk ke Cloud Web. Buka menu Pengaturan → Otorisasi Ulang Google Drive jika ingin masuk ke Drive.'
-              : 'Google Drive belum diaktifkan di sesi ini — upload sementara masuk ke Cloud Web. Aktifkan Google Drive di menu Pengaturan agar masuk ke Drive Anda.'}
-        </p>
-      )}
-
-      {driveNotice && (
-        <p
-          className={`text-[11px] font-medium flex items-center gap-1.5 flex-wrap ${
-            driveNotice.source === 'google_drive'
-              ? 'text-emerald-700 dark:text-emerald-300'
-              : 'text-amber-700 dark:text-amber-300'
-          }`}
-        >
-          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-          <span>{driveNotice.text}</span>
-          {driveNotice.webViewLink && (
-            <a
-              href={driveNotice.webViewLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline font-bold"
-            >
-              Lihat File
-            </a>
-          )}
-        </p>
-      )}
-
-      {error && (
-        <p className="text-xs font-medium text-red-600 dark:text-red-400">
-          {error}
+              ? 'Sesi Drive berakhir. Unggahan masuk ke Cloud Web hingga Drive diotorisasi ulang di Pengaturan.'
+              : 'Google Drive belum terhubung. Unggahan sementara tersimpan di Cloud Web.'}
         </p>
       )}
     </div>
