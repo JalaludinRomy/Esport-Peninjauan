@@ -225,7 +225,7 @@ export async function signInWithGoogleDrive(): Promise<GoogleDriveAuthState> {
     memoryAccessToken = token;
     memoryTokenExpiresAt = Date.now() + 50 * 60 * 1000;
     cachedDriveFolderId = null;
-    await resolveTargetDriveFolderId(token, true);
+    await ensureGoogleDriveFolderTree(token, true);
     lastAuthError = null;
     notifyListeners();
     return getGoogleDriveAuthState();
@@ -376,14 +376,37 @@ async function handleDriveApiResponse(res: Response): Promise<Response> {
 const DRIVE_ROOT_FOLDER_NAME = 'Esport Peninjauan';
 const subfolderCache = new Map<string, string>();
 
-const CATEGORY_FOLDER_NAMES: Record<string, string> = {
-  sk: '01 - SK Kepanitiaan',
-  brand_logo: '02 - Logo Web & Game',
-  user_avatar: '03 - Foto Profil Akun',
-  team_doc: '04 - Berkas Tim',
-  player_photo: '05 - Foto Pemain',
-  post_image: '06 - Pengumuman & Poster',
+export type DriveFolderType =
+  | 'sk'
+  | 'web_logo'
+  | 'game_logo'
+  | 'team_logo'
+  | 'profile_photo'
+  | 'user_photo'
+  | 'player_photo'
+  | 'team_doc'
+  | 'post_image';
+
+const FOLDER_TYPE_NAMES: Record<DriveFolderType, string> = {
+  sk: '01 - File SK',
+  web_logo: '02 - Logo Web',
+  game_logo: '03 - Logo Game',
+  team_logo: '04 - Logo Team',
+  profile_photo: '05 - Foto Profil',
+  user_photo: '06 - Foto User',
+  player_photo: '07 - Foto Peserta',
+  team_doc: '08 - Berkas Tim',
+  post_image: '09 - Pengumuman & Poster',
 };
+
+const LEGACY_FOLDER_NAMES = new Set<string>([
+  '01 - SK Kepanitiaan',
+  '02 - Logo Web & Game',
+  '03 - Foto Profil Akun',
+  '04 - Berkas Tim',
+  '05 - Foto Pemain',
+  '06 - Pengumuman & Poster',
+]);
 
 const GAME_SUBFOLDER_NAMES: Record<string, string> = {
   pubgm: 'PUBG Mobile',
@@ -391,17 +414,48 @@ const GAME_SUBFOLDER_NAMES: Record<string, string> = {
   ff: 'Free Fire',
 };
 
-function resolveSubfolderSegments(options?: {
+function resolveFolderType(options?: {
+  folderType?: DriveFolderType;
   category?: string;
   game?: string;
+  fileName?: string;
+}): DriveFolderType {
+  if (options?.folderType && options.folderType in FOLDER_TYPE_NAMES) {
+    return options.folderType;
+  }
+  const cat = options?.category ?? 'team_doc';
+  if (cat === 'brand_logo') {
+    if (options?.game && options.game in GAME_SUBFOLDER_NAMES) {
+      return 'game_logo';
+    }
+    return 'web_logo';
+  }
+  if (cat === 'user_avatar') {
+    return 'profile_photo';
+  }
+  if (cat in FOLDER_TYPE_NAMES) {
+    return cat as DriveFolderType;
+  }
+  const lower = (options?.fileName ?? '').toLowerCase();
+  if (lower.includes('sk')) return 'sk';
+  if (lower.includes('favicon') || lower.includes('logo-web')) return 'web_logo';
+  return 'team_doc';
+}
+
+function resolveSubfolderSegments(options?: {
+  folderType?: DriveFolderType;
+  category?: string;
+  game?: string;
+  fileName?: string;
 }): string[] {
-  const category = options?.category ?? 'team_doc';
-  const primary =
-    CATEGORY_FOLDER_NAMES[category] ?? '07 - Berkas Lainnya';
+  const folderKey = resolveFolderType(options);
+  const primary = FOLDER_TYPE_NAMES[folderKey];
   const segments = [primary];
 
   if (
-    (category === 'team_doc' || category === 'player_photo') &&
+    (folderKey === 'team_logo' ||
+      folderKey === 'player_photo' ||
+      folderKey === 'team_doc') &&
     options?.game &&
     GAME_SUBFOLDER_NAMES[options.game]
   ) {
@@ -528,7 +582,12 @@ async function resolveTargetDriveFolderId(
 
 async function resolveCategorizedDriveFolderId(
   accessToken: string,
-  options?: { category?: string; game?: string },
+  options?: {
+    folderType?: DriveFolderType;
+    category?: string;
+    game?: string;
+    fileName?: string;
+  },
   forceRefresh = false,
 ): Promise<string | null> {
   if (forceRefresh) {
@@ -548,6 +607,64 @@ async function resolveCategorizedDriveFolderId(
     );
   }
   return currentParentId;
+}
+
+export async function ensureGoogleDriveFolderTree(
+  accessToken: string,
+  forceRefresh = false,
+): Promise<string | null> {
+  if (forceRefresh) {
+    subfolderCache.clear();
+  }
+  const rootId = await resolveTargetDriveFolderId(accessToken, forceRefresh);
+  if (!rootId) return null;
+
+  // Fetch existing level-1 folders in a single API call to minimize latency
+  const q = encodeURIComponent(
+    `'${rootId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
+  );
+  const existingRes = await fetch(
+    `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=100`,
+    { headers: { Authorization: `Bearer ${accessToken}` } },
+  );
+  if (existingRes.ok) {
+    const json = (await existingRes.json()) as {
+      files?: Array<{ id: string; name: string }>;
+    };
+    for (const f of json.files ?? []) {
+      subfolderCache.set(`${rootId}::${f.name}`, f.id);
+    }
+  }
+
+  const folderEntries = Object.entries(FOLDER_TYPE_NAMES) as Array<
+    [DriveFolderType, string]
+  >;
+  const resolvedTopIds = new Map<DriveFolderType, string>();
+
+  await Promise.all(
+    folderEntries.map(async ([key, name]) => {
+      const id = await resolveOrCreateChildFolder(accessToken, rootId, name, false);
+      resolvedTopIds.set(key, id);
+    }),
+  );
+
+  // Pre-create PUBG Mobile / Mobile Legends / Free Fire subfolders inside team_logo, player_photo, team_doc
+  const gameSubParents: DriveFolderType[] = [
+    'team_logo',
+    'player_photo',
+    'team_doc',
+  ];
+  await Promise.all(
+    gameSubParents.flatMap((key) => {
+      const parentId = resolvedTopIds.get(key);
+      if (!parentId) return [];
+      return Object.values(GAME_SUBFOLDER_NAMES).map((gameLabel) =>
+        resolveOrCreateChildFolder(accessToken, parentId, gameLabel, false),
+      );
+    }),
+  );
+
+  return rootId;
 }
 
 export interface GoogleDriveListedFile {
@@ -682,37 +799,100 @@ export async function organizeLegacyDriveFiles(): Promise<number> {
     throw new Error('Hubungkan Google Drive terlebih dahulu.');
   }
   const token = memoryAccessToken;
-  const rootId = await resolveTargetDriveFolderId(token);
+  const rootId = await ensureGoogleDriveFolderTree(token, true);
   if (!rootId) return 0;
 
-  const q = encodeURIComponent(
-    `'${rootId}' in parents and mimeType != 'application/vnd.google-apps.folder' and trashed = false`,
+  // Check root files + legacy folder names to migrate into the 9 neat folders
+  const rootQ = encodeURIComponent(
+    `'${rootId}' in parents and trashed = false`,
   );
-  const res = await fetch(
-    `https://www.googleapis.com/drive/v3/files?q=${q}&pageSize=100&fields=files(id,name,description,parents)`,
-    {
-      headers: { Authorization: `Bearer ${token}` },
-    },
+  const rootRes = await fetch(
+    `https://www.googleapis.com/drive/v3/files?q=${rootQ}&pageSize=100&fields=files(id,name,mimeType,description,parents)`,
+    { headers: { Authorization: `Bearer ${token}` } },
   );
-  await handleDriveApiResponse(res);
-  const json = (await res.json()) as {
-    files?: Array<{ id: string; description?: string; parents?: string[] }>;
+  await handleDriveApiResponse(rootRes);
+  const rootJson = (await rootRes.json()) as {
+    files?: Array<{
+      id: string;
+      name?: string;
+      mimeType?: string;
+      description?: string;
+      parents?: string[];
+    }>;
   };
 
+  const candidates: Array<{
+    id: string;
+    name?: string;
+    description?: string;
+    currentParentId: string;
+  }> = [];
+  const legacyFoldersToCheck: Array<{ id: string; name: string }> = [];
+
+  for (const item of rootJson.files ?? []) {
+    if (item.mimeType === 'application/vnd.google-apps.folder') {
+      if (item.name && LEGACY_FOLDER_NAMES.has(item.name)) {
+        legacyFoldersToCheck.push({ id: item.id, name: item.name });
+      }
+    } else {
+      candidates.push({
+        id: item.id,
+        name: item.name,
+        description: item.description,
+        currentParentId: rootId,
+      });
+    }
+  }
+
+  for (const legacyFolder of legacyFoldersToCheck) {
+    const legQ = encodeURIComponent(
+      `'${legacyFolder.id}' in parents and trashed = false`,
+    );
+    const legRes = await fetch(
+      `https://www.googleapis.com/drive/v3/files?q=${legQ}&pageSize=100&fields=files(id,name,mimeType,description,parents)`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    if (!legRes.ok) continue;
+    const legJson = (await legRes.json()) as {
+      files?: Array<{
+        id: string;
+        name?: string;
+        mimeType?: string;
+        description?: string;
+      }>;
+    };
+    for (const child of legJson.files ?? []) {
+      if (child.mimeType !== 'application/vnd.google-apps.folder') {
+        candidates.push({
+          id: child.id,
+          name: child.name,
+          description: child.description,
+          currentParentId: legacyFolder.id,
+        });
+      }
+    }
+  }
+
   let moved = 0;
-  for (const file of json.files ?? []) {
+  for (const file of candidates) {
     const desc = file.description ?? '';
+    const folderMatch = desc.match(/folder=([a-z_]+)/i);
     const catMatch = desc.match(/category=([a-z_]+)/i);
     const gameMatch = desc.match(/game=([a-z_]+)/i);
-    const category = catMatch?.[1] ?? 'team_doc';
+    const folderType = folderMatch?.[1] as DriveFolderType | undefined;
+    const category = catMatch?.[1];
     const game = gameMatch?.[1] ?? 'all';
+
     const targetFolderId = await resolveCategorizedDriveFolderId(token, {
+      folderType,
       category,
       game,
+      fileName: file.name,
     });
-    if (!targetFolderId || targetFolderId === rootId) continue;
+    if (!targetFolderId || targetFolderId === file.currentParentId) continue;
+
     const moveRes = await fetch(
-      `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?addParents=${encodeURIComponent(targetFolderId)}&removeParents=${encodeURIComponent(rootId)}&fields=id`,
+      `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?addParents=${encodeURIComponent(targetFolderId)}&removeParents=${encodeURIComponent(file.currentParentId)}&fields=id`,
       {
         method: 'PATCH',
         headers: { Authorization: `Bearer ${token}` },
@@ -720,6 +900,7 @@ export async function organizeLegacyDriveFiles(): Promise<number> {
     );
     if (moveRes.ok) moved += 1;
   }
+
   return moved;
 }
 
@@ -729,14 +910,21 @@ async function uploadMultipartPayload(params: {
   mimeType: AllowedDriveMimeType;
   bytes: ArrayBuffer;
   folderId: string | null;
+  folderType?: DriveFolderType;
   category?: string;
   game?: string;
   seasonId?: string;
 }): Promise<Response> {
+  const resolvedFolder = resolveFolderType({
+    folderType: params.folderType,
+    category: params.category,
+    game: params.game,
+    fileName: params.fileName,
+  });
   const metadata: Record<string, unknown> = {
     name: params.fileName,
     mimeType: params.mimeType,
-    description: `Esport Peninjauan | category=${params.category ?? 'doc'} | game=${params.game ?? 'all'} | season=${params.seasonId ?? 'active'}`,
+    description: `Esport Peninjauan | folder=${resolvedFolder} | category=${params.category ?? 'doc'} | game=${params.game ?? 'all'} | season=${params.seasonId ?? 'active'}`,
     ...(params.folderId ? { parents: [params.folderId] } : {}),
   };
 
@@ -769,6 +957,7 @@ async function uploadMultipartPayload(params: {
 export async function uploadFileToGoogleDrive(
   file: File,
   options?: {
+    folderType?: DriveFolderType;
     category?: string;
     game?: string;
     seasonId?: string;
@@ -792,8 +981,10 @@ export async function uploadFileToGoogleDrive(
   const fileBytes = await file.arrayBuffer();
   const safeName = file.name.slice(0, 180);
   let folderId = await resolveCategorizedDriveFolderId(memoryAccessToken, {
+    folderType: options?.folderType,
     category: options?.category,
     game: options?.game,
+    fileName: safeName,
   });
 
   let uploadRes = await uploadMultipartPayload({
@@ -802,6 +993,7 @@ export async function uploadFileToGoogleDrive(
     mimeType: validation.mimeType,
     bytes: fileBytes,
     folderId,
+    folderType: options?.folderType,
     category: options?.category,
     game: options?.game,
     seasonId: options?.seasonId,
@@ -812,7 +1004,12 @@ export async function uploadFileToGoogleDrive(
     cachedDriveFolderId = null;
     folderId = await resolveCategorizedDriveFolderId(
       memoryAccessToken,
-      { category: options?.category, game: options?.game },
+      {
+        folderType: options?.folderType,
+        category: options?.category,
+        game: options?.game,
+        fileName: safeName,
+      },
       true,
     );
     uploadRes = await uploadMultipartPayload({
@@ -821,6 +1018,7 @@ export async function uploadFileToGoogleDrive(
       mimeType: validation.mimeType,
       bytes: fileBytes,
       folderId,
+      folderType: options?.folderType,
       category: options?.category,
       game: options?.game,
       seasonId: options?.seasonId,
@@ -883,6 +1081,7 @@ export async function uploadBlobToGoogleDrive(
   fileName: string,
   mimeType: AllowedDriveMimeType,
   options?: {
+    folderType?: DriveFolderType;
     category?: string;
     game?: string;
     seasonId?: string;

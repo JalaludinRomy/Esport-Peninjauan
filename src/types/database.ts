@@ -173,6 +173,7 @@ export interface StoredDocumentMeta {
   category:
     | 'sk'
     | 'team_doc'
+    | 'team_logo'
     | 'post_image'
     | 'player_photo'
     | 'brand_logo'

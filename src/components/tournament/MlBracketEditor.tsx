@@ -10,6 +10,7 @@ import type {
 import { apiDelete, apiPatch, apiPost } from '../../lib/api.ts';
 import { useToast } from '../../lib/toast.tsx';
 import { StatusBadge } from '../shared/StatusBadge.tsx';
+import { TournamentScoringGuide } from './TournamentScoringGuide.tsx';
 
 interface MlBracketEditorProps {
   seasonId: string;
@@ -254,6 +255,8 @@ export function MlBracketEditor({
           </button>
         </div>
       </div>
+
+      <TournamentScoringGuide game="ml" />
 
       {creating && (
         <form

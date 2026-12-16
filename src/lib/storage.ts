@@ -9,6 +9,7 @@ import {
   uploadBlobToGoogleDrive,
   uploadFileToGoogleDrive,
   validateGoogleDriveFile,
+  type DriveFolderType,
 } from './googleDrive.ts';
 
 const MAX_SERVER_FALLBACK_BYTES = 1 * 1024 * 1024; // 1 MB
@@ -74,7 +75,9 @@ export async function uploadTournamentDocument(params: {
     | 'post_image'
     | 'player_photo'
     | 'brand_logo'
+    | 'team_logo'
     | 'user_avatar';
+  folderType?: DriveFolderType;
   game: GameSlug | 'all';
   seasonId: string;
   imageOnly?: boolean;
@@ -100,6 +103,7 @@ export async function uploadTournamentDocument(params: {
   // Primary cloud upload: Google Drive when OAuth session is active
   if (hasActiveGoogleDriveToken() && params.preferGoogleDrive !== false) {
     const driveResult = await uploadFileToGoogleDrive(params.file, {
+      folderType: params.folderType,
       category: params.category,
       game: params.game,
       seasonId: params.seasonId,
@@ -231,7 +235,9 @@ export async function migrateCloudDocToGoogleDrive(params: {
     | 'post_image'
     | 'player_photo'
     | 'brand_logo'
+    | 'team_logo'
     | 'user_avatar';
+  folderType?: DriveFolderType;
   game: GameSlug | 'all';
   seasonId: string;
 }): Promise<{
@@ -258,6 +264,7 @@ export async function migrateCloudDocToGoogleDrive(params: {
     res.meta.fileName,
     driveMime,
     {
+      folderType: params.folderType,
       category: params.category,
       game: params.game,
       seasonId: params.seasonId,

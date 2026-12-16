@@ -12,6 +12,7 @@ import { apiDelete, apiPost } from '../../lib/api.ts';
 import { GAME_META } from '../../lib/assets.ts';
 import { calculateMatchTotalPoints } from '../../lib/scoring.ts';
 import { useToast } from '../../lib/toast.tsx';
+import { TournamentScoringGuide } from './TournamentScoringGuide.tsx';
 
 interface BattleRoyaleScoreFormProps {
   seasonId: string;
@@ -234,7 +235,10 @@ export function BattleRoyaleScoreForm({
     : 'bg-[#EA580C] hover:bg-[#C2410C] text-white';
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
+    <div className="space-y-5">
+      <TournamentScoringGuide game={game} />
+
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
       {/* Input Form (Locked player kill scroll area) */}
       <form
         onSubmit={handleSubmit}
@@ -581,6 +585,7 @@ export function BattleRoyaleScoreForm({
             </tbody>
           </table>
         </div>
+      </div>
       </div>
     </div>
   );

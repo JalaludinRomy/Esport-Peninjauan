@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Camera, Loader2, Plus, Trash2, UserPlus, X } from 'lucide-react';
+import { Camera, Loader2, Plus, RotateCcw, Trash2, Upload, UserPlus, X } from 'lucide-react';
 import type {
   ActivityFeedItem,
   DocumentMimeType,
@@ -86,6 +86,7 @@ export function TeamRegistrationModal({
     },
   ]);
   const [uploadingPhotoIdx, setUploadingPhotoIdx] = useState<number | null>(null);
+  const [uploadingTeamLogo, setUploadingTeamLogo] = useState(false);
   const [saving, setSaving] = useState(false);
 
   if (!open) return null;
@@ -116,6 +117,34 @@ export function TeamRegistrationModal({
     setRoster(roster.map((p, i) => (i === idx ? { ...p, ...patch } : p)));
   };
 
+  const handleUploadTeamLogo = async (file: File | undefined) => {
+    if (!file) return;
+    setUploadingTeamLogo(true);
+    try {
+      const res = await uploadTournamentDocument({
+        file,
+        category: 'team_logo',
+        folderType: 'team_logo',
+        game,
+        seasonId,
+        imageOnly: true,
+        allowPng: true,
+      });
+      setCrestUrl(res.fileId);
+      toast.success(
+        'Logo Tim Diunggah',
+        res.source === 'google_drive'
+          ? 'Tersimpan di Google Drive (folder 04 - Logo Team).'
+          : 'Tersimpan di Cloud Web.',
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal mengunggah logo tim.';
+      toast.error('Unggah Logo Tim Gagal', msg);
+    } finally {
+      setUploadingTeamLogo(false);
+    }
+  };
+
   const handleUploadPlayerPhoto = async (idx: number, file: File | undefined) => {
     if (!file) return;
     setUploadingPhotoIdx(idx);
@@ -123,6 +152,7 @@ export function TeamRegistrationModal({
       const res = await uploadTournamentDocument({
         file,
         category: 'player_photo',
+        folderType: 'player_photo',
         game,
         seasonId,
         imageOnly: true,
@@ -133,13 +163,13 @@ export function TeamRegistrationModal({
         photoUrl: null,
       });
       toast.success(
-        'Foto Pemain Diunggah',
+        'Foto Peserta Diunggah',
         res.source === 'google_drive'
-          ? 'Tersimpan di Google Drive (subfolder Foto Pemain).'
-          : 'Tersimpan di penyimpanan sementara.',
+          ? 'Tersimpan di Google Drive (folder 07 - Foto Peserta).'
+          : 'Tersimpan di Cloud Web.',
       );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Gagal mengunggah foto pemain.';
+      const msg = err instanceof Error ? err.message : 'Gagal mengunggah foto peserta.';
       toast.error('Unggah Foto Gagal', msg);
     } finally {
       setUploadingPhotoIdx(null);
@@ -275,9 +305,9 @@ export function TeamRegistrationModal({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
-                Pilih Emblem Tim
+                Logo / Emblem Tim
               </label>
               <div className="flex items-center gap-2 flex-wrap">
                 {TEAM_CREST_PRESETS.map((preset) => (
@@ -300,7 +330,48 @@ export function TeamRegistrationModal({
                     />
                   </button>
                 ))}
+                {!crestUrl.startsWith('svg:') && (
+                  <div className="flex items-center gap-1.5 pl-1">
+                    <div className="p-1 rounded-2xl border-2 border-[#1D4ED8] bg-[#DBEAFE] dark:bg-[#1D4ED8]/20">
+                      <TeamAvatar
+                        name={name || 'Logo Tim'}
+                        shortTag={shortTag || 'TM'}
+                        crestUrl={crestUrl}
+                        size="sm"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setCrestUrl(TEAM_CREST_PRESETS[0].url)}
+                      title="Kembali ke emblem bawaan"
+                      className="p-1.5 rounded-full bg-[#F1F4F8] dark:bg-[#1A2430] text-[#64748B] hover:text-red-600 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                    </button>
+                  </div>
+                )}
               </div>
+
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#CBD5E1] dark:border-[#334155] hover:border-[#1D4ED8] text-[11px] font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer">
+                {uploadingTeamLogo ? (
+                  <Loader2 className="w-3 h-3 animate-spin text-[#1D4ED8]" />
+                ) : (
+                  <Upload className="w-3 h-3 text-[#1D4ED8] dark:text-[#60A5FA]" />
+                )}
+                <span>
+                  {uploadingTeamLogo
+                    ? 'Mengunggah Logo...'
+                    : !crestUrl.startsWith('svg:')
+                      ? 'Ganti Logo Tim (.png / .jpg)'
+                      : 'Unggah Logo Tim (.png / .jpg)'}
+                </span>
+                <input
+                  type="file"
+                  accept=".png,.jpg,.jpeg,image/png,image/jpeg"
+                  className="hidden"
+                  onChange={(e) => void handleUploadTeamLogo(e.target.files?.[0])}
+                />
+              </label>
             </div>
 
             <div className="space-y-1.5">
@@ -467,7 +538,7 @@ export function TeamRegistrationModal({
             </button>
             <button
               type="submit"
-              disabled={saving || uploadingPhotoIdx !== null}
+              disabled={saving || uploadingPhotoIdx !== null || uploadingTeamLogo}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold disabled:opacity-60 cursor-pointer"
             >
               <UserPlus className="w-4 h-4" />

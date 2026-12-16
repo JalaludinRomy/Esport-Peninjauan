@@ -14,6 +14,7 @@ import {
   getGoogleDriveWebViewUrl,
   isGoogleDriveFileId,
   useGoogleDriveAuth,
+  type DriveFolderType,
 } from '../../lib/googleDrive.ts';
 import { uploadTournamentDocument, validateDocumentFile } from '../../lib/storage.ts';
 import { useToast } from '../../lib/toast.tsx';
@@ -27,7 +28,9 @@ interface FileUploaderProps {
     | 'post_image'
     | 'player_photo'
     | 'brand_logo'
+    | 'team_logo'
     | 'user_avatar';
+  folderType?: DriveFolderType;
   game: GameSlug | 'all';
   seasonId: string;
   imageOnly?: boolean;
@@ -50,6 +53,7 @@ export function FileUploader({
   label,
   helperText,
   category,
+  folderType,
   game,
   seasonId,
   imageOnly = false,
@@ -89,6 +93,7 @@ export function FileUploader({
       const result = await uploadTournamentDocument({
         file,
         category,
+        folderType,
         game,
         seasonId,
         imageOnly,

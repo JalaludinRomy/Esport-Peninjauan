@@ -269,6 +269,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
         const res = await migrateCloudDocToGoogleDrive({
           fileId: webLogoFileId,
           category: 'brand_logo',
+          folderType: 'web_logo',
           game: 'all',
           seasonId,
         });
@@ -284,6 +285,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
         const res = await migrateCloudDocToGoogleDrive({
           fileId: faviconFileId,
           category: 'brand_logo',
+          folderType: 'web_logo',
           game: 'all',
           seasonId,
         });
@@ -299,6 +301,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
         const res = await migrateCloudDocToGoogleDrive({
           fileId: pubgmLogoFileId,
           category: 'brand_logo',
+          folderType: 'game_logo',
           game: 'pubgm',
           seasonId,
         });
@@ -314,6 +317,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
         const res = await migrateCloudDocToGoogleDrive({
           fileId: mlLogoFileId,
           category: 'brand_logo',
+          folderType: 'game_logo',
           game: 'ml',
           seasonId,
         });
@@ -329,6 +333,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
         const res = await migrateCloudDocToGoogleDrive({
           fileId: ffLogoFileId,
           category: 'brand_logo',
+          folderType: 'game_logo',
           game: 'ff',
           seasonId,
         });
@@ -351,6 +356,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
         const res = await migrateCloudDocToGoogleDrive({
           fileId: authUser.avatarFileId,
           category: 'user_avatar',
+          folderType: authUser.role === 'super_admin' ? 'profile_photo' : 'user_photo',
           game: 'all',
           seasonId: 'profile',
         });
@@ -660,6 +666,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
       <FileUploader
         label={`Unggah Logo ${GAME_META[game].shortName} (.jpg / .jpeg / .png)`}
         category="brand_logo"
+        folderType="game_logo"
         game={game}
         seasonId={seasonId}
         imageOnly
@@ -821,7 +828,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
         </div>
 
         <p className="text-xs text-[#64748B] dark:text-[#94A3B8] leading-relaxed">
-          Seluruh berkas <span className="font-semibold">PDF, JPEG, dan PNG</span> (SK Kepanitiaan, berkas pendaftaran tim, foto player, foto profil, dan logo web) diunggah langsung ke folder <span className="font-semibold">Esport Peninjauan</span> di Google Drive bila status Drive di atas aktif (<span className="font-mono-tabular">gdrive_*</span>). Jika Google Drive belum ditautkan saat upload atau sesi browser di-refresh, file sementara disimpan di Cloud Web (<span className="font-mono-tabular">doc_*</span>).
+          Seluruh berkas <span className="font-semibold">PDF, JPEG, dan PNG</span> tersusun otomatis ke folder terpisah di dalam <span className="font-semibold">Esport Peninjauan</span> (<span className="font-semibold">File SK, Logo Web, Logo Game, Logo Team, Foto Profil, Foto User, Foto Peserta, Berkas Tim,</span> dan <span className="font-semibold">Pengumuman &amp; Poster</span>) bila Drive aktif (<span className="font-mono-tabular">gdrive_*</span>). Jika belum ditautkan, file sementara disimpan di Cloud Web (<span className="font-mono-tabular">doc_*</span>).
         </p>
 
         {/* Audit Lokasi Penyimpanan Foto Profil & Logo Web + Daftar File Asli di Google Drive */}
@@ -895,7 +902,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
 
             {!driveAuth.connected ? (
               <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] leading-relaxed">
-                Hubungkan Google Drive agar seluruh berkas tersusun otomatis ke folder SK Kepanitiaan, Logo Web &amp; Game, Foto Profil, Berkas Tim, dan Foto Pemain.
+                Hubungkan Google Drive agar seluruh berkas tersusun otomatis ke folder File SK, Logo Web, Logo Game, Logo Team, Foto Profil, Foto User, Foto Peserta, Berkas Tim, dan Pengumuman &amp; Poster.
               </p>
             ) : driveFiles.length === 0 ? (
               <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] leading-relaxed">
@@ -1118,6 +1125,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
             <FileUploader
               label="Unggah Logo Web Utama (.jpg / .jpeg / .png)"
               category="brand_logo"
+              folderType="web_logo"
               game="all"
               seasonId={seasonId}
               imageOnly
@@ -1211,6 +1219,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
             <FileUploader
               label="Unggah Logo Falcon / Favicon (.png / .jpg / .jpeg)"
               category="brand_logo"
+              folderType="web_logo"
               game="all"
               seasonId={seasonId}
               imageOnly

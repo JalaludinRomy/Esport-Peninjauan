@@ -209,7 +209,12 @@ export function safeMediaUrl(val: unknown, allowSvgPrefix = false): string | nul
   if (typeof val !== 'string') return null;
   const trimmed = val.trim().slice(0, 300);
   if (!trimmed) return null;
-  if (allowSvgPrefix && /^svg:[a-z0-9_-]{1,32}$/i.test(trimmed)) {
+  if (
+    allowSvgPrefix &&
+    (/^(?:svg:[a-z0-9_-]{1,32}|doc_[a-z0-9_-]{4,80}|gdrive_[a-z0-9_-]{4,140})$/i.test(
+      trimmed,
+    ))
+  ) {
     return trimmed;
   }
   if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {

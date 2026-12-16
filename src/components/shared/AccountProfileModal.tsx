@@ -201,6 +201,7 @@ export function AccountProfileModal({
             <FileUploader
               label="Unggah Foto Profil (.jpg / .jpeg / .png)"
               category="user_avatar"
+              folderType={user.role === 'super_admin' ? 'profile_photo' : 'user_photo'}
               game="all"
               seasonId="profile"
               imageOnly

@@ -1599,9 +1599,15 @@ export function createApiApp(): express.Express {
       const dataBase64 = String(req.body?.dataBase64 ?? '');
 
       if (
-        !['sk', 'team_doc', 'post_image', 'player_photo', 'brand_logo', 'user_avatar'].includes(
-          category,
-        )
+        ![
+          'sk',
+          'team_doc',
+          'team_logo',
+          'post_image',
+          'player_photo',
+          'brand_logo',
+          'user_avatar',
+        ].includes(category)
       ) {
         res.status(400).json({ error: 'Kategori dokumen tidak valid.' });
         return;
@@ -1655,6 +1661,7 @@ export function createApiApp(): express.Express {
         category: category as
           | 'sk'
           | 'team_doc'
+          | 'team_logo'
           | 'post_image'
           | 'player_photo'
           | 'brand_logo'
