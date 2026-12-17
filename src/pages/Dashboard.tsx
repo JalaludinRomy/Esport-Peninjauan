@@ -778,14 +778,15 @@ export function Dashboard({
     player: Player,
     file: File | undefined,
   ) => {
-    if (!file || !targetSeason) return;
+    if (!file) return;
+    const resolvedSeasonId = targetSeason?.id || player.seasonId || `${player.game}_season_1`;
     setUpdatingPlayerPhotoId(player.id);
     try {
       const uploaded = await uploadTournamentDocument({
         file,
         category: 'player_photo',
         game: player.game,
-        seasonId: targetSeason.id,
+        seasonId: resolvedSeasonId,
         imageOnly: true,
         allowPng: true,
       });
@@ -794,7 +795,7 @@ export function Dashboard({
         photoUrl: null,
       });
       queryClient.setQueryData<Player[]>(
-        ['players', targetSeason.id, player.game],
+        ['players', resolvedSeasonId, player.game],
         (prev = []) =>
           prev.map((pl) =>
             pl.id === player.id
@@ -2356,16 +2357,14 @@ export function Dashboard({
                   </button>
                 )}
 
-                {targetSeason && (
-                  <button
-                    type="button"
-                    onClick={() => setRegModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    Daftarkan Tim {GAME_META[selectedGame].shortName}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setRegModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Daftarkan Tim {GAME_META[selectedGame].shortName}
+                </button>
               </div>
             </div>
 
@@ -2431,12 +2430,10 @@ export function Dashboard({
             <div className="bg-amber-50 dark:bg-amber-500/10 rounded-2xl px-4 py-3 border border-amber-200 dark:border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-bold text-amber-800 dark:text-amber-300">
-                  Belum ada Season aktif untuk {GAME_META[selectedGame].name} — tabel tetap ditampilkan dalam ukuran penuh.
+                  Season {GAME_META[selectedGame].name} siap digunakan — tabel tetap ditampilkan dalam ukuran penuh.
                 </p>
                 <p className="text-[11px] text-amber-700/80 dark:text-amber-200/80">
-                  {isAdmin
-                    ? 'Aktifkan atau buat Season baru untuk mulai mendaftarkan tim dan menginput skor match.'
-                    : 'Hubungi Super Admin untuk mengaktifkan Season turnamen cabang ini.'}
+                  Season 1 akan aktif otomatis saat Anda menambahkan tim pertama{selectedGame === 'ml' ? ' atau membuat sket bracket' : ''}.
                 </p>
               </div>
               {isAdmin && (
@@ -2448,7 +2445,7 @@ export function Dashboard({
                   }}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold shrink-0 cursor-pointer"
                 >
-                  Buat / Aktifkan Season
+                  Atur Season Manual
                 </button>
               )}
             </div>
@@ -2467,16 +2464,14 @@ export function Dashboard({
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  {targetSeason && (
-                    <button
-                      type="button"
-                      onClick={() => setRegModalOpen(true)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold cursor-pointer"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      Tambah Tim
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => setRegModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Tambah Tim
+                  </button>
                   <Users className="w-5 h-5 text-[#1D4ED8] dark:text-[#60A5FA]" />
                 </div>
               </div>
@@ -2976,17 +2971,15 @@ export function Dashboard({
         </section>
       )}
 
-      {targetSeason && (
-        <TeamRegistrationModal
-          key={`${selectedGame}-${targetSeason.id}`}
-          open={regModalOpen}
-          seasonId={targetSeason.id}
-          game={selectedGame}
-          actorRoleLabel={actorRoleLabel}
-          onClose={() => setRegModalOpen(false)}
-          onPreviewDoc={(fileId) => setPreviewFileId(fileId)}
-        />
-      )}
+      <TeamRegistrationModal
+        key={`${selectedGame}-${targetSeason?.id ?? 'auto'}`}
+        open={regModalOpen}
+        seasonId={targetSeason?.id ?? ''}
+        game={selectedGame}
+        actorRoleLabel={actorRoleLabel}
+        onClose={() => setRegModalOpen(false)}
+        onPreviewDoc={(fileId) => setPreviewFileId(fileId)}
+      />
 
       {targetSeason && (
         <PosterStudioModal

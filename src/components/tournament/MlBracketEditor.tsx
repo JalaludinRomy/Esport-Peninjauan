@@ -5,6 +5,7 @@ import type {
   BracketStage,
   MatchStatus,
   MlBracketMatch,
+  Season,
   Team,
 } from '../../types/database.ts';
 import { apiDelete, apiPatch, apiPost } from '../../lib/api.ts';
@@ -50,17 +51,22 @@ export function MlBracketEditor({
     void queryClient.invalidateQueries({ queryKey: ['activity_feed'] });
   };
 
+  const syncResolvedSeason = (season?: Season | null) => {
+    if (!season) return;
+    queryClient.setQueryData<Season[]>(['seasons'], (prev = []) =>
+      prev.some((s) => s.id === season.id) ? prev : [season, ...prev],
+    );
+    void queryClient.invalidateQueries({ queryKey: ['seasons'] });
+  };
+
   const handleGenerateTemplate = async () => {
-    if (!seasonId) {
-      toast.error(
-        'Season Mobile Legends belum aktif',
-        'Aktifkan Season MLBB di menu Dashboard → Manajemen Season & SK terlebih dahulu.',
-      );
-      return;
-    }
     setSaving(true);
     try {
-      await apiPost('/api/ml-brackets/template', { seasonId });
+      const resp = await apiPost<{ ok: boolean; season?: Season | null }>(
+        '/api/ml-brackets/template',
+        { seasonId: seasonId || 'auto' },
+      );
+      syncResolvedSeason(resp.season);
       refreshBrackets();
       toast.success('Template sket ML dibuat', 'Match Semi Final & Grand Final siap diisi.');
     } catch (err) {
@@ -75,28 +81,25 @@ export function MlBracketEditor({
 
   const handleCreateMatch = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!seasonId) {
-      toast.error(
-        'Season Mobile Legends belum aktif',
-        'Aktifkan Season MLBB di menu Dashboard → Manajemen Season & SK terlebih dahulu.',
-      );
-      return;
-    }
     setSaving(true);
     try {
-      await apiPost('/api/ml-brackets', {
-        seasonId,
-        stage,
-        roundOrder,
-        slotIndex: matches.length,
-        matchLabel: matchLabel.trim() || 'Match MLBB',
-        bestOf,
-        scheduleTime: scheduleTime.trim() || 'Segera',
-        teamAId: teamAId || null,
-        teamBId: teamBId || null,
-        nextMatchId: nextMatchId || null,
-        nextSlot: nextMatchId ? nextSlot : null,
-      });
+      const resp = await apiPost<{ id: string; season?: Season | null }>(
+        '/api/ml-brackets',
+        {
+          seasonId: seasonId || 'auto',
+          stage,
+          roundOrder,
+          slotIndex: matches.length,
+          matchLabel: matchLabel.trim() || 'Match MLBB',
+          bestOf,
+          scheduleTime: scheduleTime.trim() || 'Segera',
+          teamAId: teamAId || null,
+          teamBId: teamBId || null,
+          nextMatchId: nextMatchId || null,
+          nextSlot: nextMatchId ? nextSlot : null,
+        },
+      );
+      syncResolvedSeason(resp.season);
       refreshBrackets();
       setCreating(false);
       toast.success('Node sket ditambahkan', matchLabel.trim() || 'Match MLBB');
@@ -237,7 +240,7 @@ export function MlBracketEditor({
         <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
-            disabled={saving || !seasonId}
+            disabled={saving}
             onClick={() => void handleGenerateTemplate()}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#F1F4F8] dark:bg-[#1A2430] hover:bg-[#E2E7EF] dark:hover:bg-[#243242] disabled:opacity-50 text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer"
           >
@@ -246,9 +249,8 @@ export function MlBracketEditor({
           </button>
           <button
             type="button"
-            disabled={!seasonId}
             onClick={() => setCreating((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5 text-[#FBBF24]" />
             Tambah Match Sket

@@ -31,6 +31,7 @@ import type {
   MatchStatus,
   MlBracketMatch,
   PostCategory,
+  Season,
 } from '../src/types/database.ts';
 
 function stripEnvQuotes(val: string | undefined): string {
@@ -1687,9 +1688,40 @@ export function createApiApp(): express.Express {
     }
   });
 
+  async function ensureActiveSeasonForGame(
+    game: GameSlug,
+    actorId: string,
+  ): Promise<Season> {
+    const allSeasons = await dbStore.listSeasons();
+    const gameSeasons = allSeasons.filter((s) => (s.game ?? 'pubgm') === game);
+    const active = gameSeasons.find((s) => s.status === 'ACTIVE');
+    if (active) return active;
+    if (gameSeasons.length > 0) return gameSeasons[0];
+
+    const today = new Date();
+    const end = new Date(today.getTime() + 14 * 24 * 60 * 60 * 1000);
+    const fmt = (d: Date) => d.toISOString().slice(0, 10);
+    const id = `season_${game}_1_${Date.now().toString(36)}`;
+    return dbStore.createSeason({
+      id,
+      game,
+      name: `${GAME_META[game].name} — Season 1`,
+      seasonNumber: 1,
+      status: 'ACTIVE',
+      prizePool: 'Rp 10.000.000',
+      maxTeamsPerGame: 16,
+      startDate: fmt(today),
+      endDate: fmt(end),
+      skFileId: null,
+      skFileName: null,
+      skMimeType: null,
+      createdBy: actorId,
+    });
+  }
+
   app.post('/api/teams', requireAuth, async (req: AuthedRequest, res: Response) => {
     try {
-      const seasonId = cleanId(req.body?.seasonId);
+      const requestedSeasonId = cleanId(req.body?.seasonId);
       const game = String(req.body?.game ?? '');
       const name = String(req.body?.name ?? '').trim();
       const shortTag = String(req.body?.shortTag ?? '').trim().toUpperCase().slice(0, 8);
@@ -1697,13 +1729,19 @@ export function createApiApp(): express.Express {
       const status = req.body?.status === 'PENDING' ? 'PENDING' : 'VERIFIED';
       const rosterInput = Array.isArray(req.body?.roster) ? req.body.roster : [];
 
-      if (!seasonId || !VALID_GAMES.has(game)) {
-        res.status(400).json({ error: 'Season atau game tidak valid.' });
+      if (!VALID_GAMES.has(game)) {
+        res.status(400).json({ error: 'Cabang game tidak valid.' });
         return;
       }
       if (!canManageGame(req.authUser!.role, game as GameSlug)) {
         res.status(403).json({ error: 'Tidak memiliki izin mengelola divisi game ini.' });
         return;
+      }
+      let resolvedSeason: Season | null = null;
+      let seasonId = requestedSeasonId && requestedSeasonId !== 'auto' ? requestedSeasonId : '';
+      if (!seasonId) {
+        resolvedSeason = await ensureActiveSeasonForGame(game as GameSlug, req.authUser!.sub);
+        seasonId = resolvedSeason.id;
       }
       if (name.length < 2 || shortTag.length < 2 || rosterInput.length === 0) {
         res.status(400).json({ error: 'Nama tim, tag, dan minimal 1 pemain roster wajib diisi.' });
@@ -1784,6 +1822,7 @@ export function createApiApp(): express.Express {
 
       res.status(201).json({
         id: teamId,
+        season: resolvedSeason,
         team: savedTeam.team,
         players: savedTeam.players,
         feedItem: savedTeam.feedItem,
@@ -2000,10 +2039,13 @@ export function createApiApp(): express.Express {
           res.status(403).json({ error: 'Khusus Panitia Mobile Legends atau Super Admin.' });
           return;
         }
-        const seasonId = cleanId(req.body?.seasonId);
+        const requestedSeasonId = cleanId(req.body?.seasonId);
+        let resolvedSeason: Season | null = null;
+        let seasonId =
+          requestedSeasonId && requestedSeasonId !== 'auto' ? requestedSeasonId : '';
         if (!seasonId) {
-          res.status(400).json({ error: 'Season ID wajib diisi.' });
-          return;
+          resolvedSeason = await ensureActiveSeasonForGame('ml', req.authUser!.sub);
+          seasonId = resolvedSeason.id;
         }
         const t = await dbStore.listTeams(seasonId, 'ml');
         const prefix = `ml_${Date.now().toString(36)}`;
@@ -2085,7 +2127,7 @@ export function createApiApp(): express.Express {
         ];
 
         await dbStore.insertMlBrackets(matches);
-        res.status(201).json({ ok: true });
+        res.status(201).json({ ok: true, season: resolvedSeason });
       } catch (err) {
         console.error('[POST /api/ml-brackets/template]', err);
         res.status(500).json({ error: 'Gagal membuat template bracket.' });
@@ -2099,7 +2141,7 @@ export function createApiApp(): express.Express {
         res.status(403).json({ error: 'Khusus Panitia Mobile Legends atau Super Admin.' });
         return;
       }
-      const seasonId = cleanId(req.body?.seasonId);
+      const requestedSeasonId = cleanId(req.body?.seasonId);
       const stage = String(req.body?.stage ?? 'QUARTERFINAL');
       const roundOrder = Math.max(1, Math.min(8, Math.floor(Number(req.body?.roundOrder ?? 1))));
       const slotIndex = Math.max(0, Math.floor(Number(req.body?.slotIndex ?? 0)));
@@ -2112,9 +2154,16 @@ export function createApiApp(): express.Express {
       const nextMatchId = cleanId(req.body?.nextMatchId) || null;
       const nextSlot = req.body?.nextSlot === 'A' || req.body?.nextSlot === 'B' ? req.body.nextSlot : null;
 
-      if (!seasonId || !VALID_STAGES.has(stage)) {
+      if (!VALID_STAGES.has(stage)) {
         res.status(400).json({ error: 'Data bracket tidak valid.' });
         return;
+      }
+      let resolvedSeason: Season | null = null;
+      let seasonId =
+        requestedSeasonId && requestedSeasonId !== 'auto' ? requestedSeasonId : '';
+      if (!seasonId) {
+        resolvedSeason = await ensureActiveSeasonForGame('ml', req.authUser!.sub);
+        seasonId = resolvedSeason.id;
       }
 
       const mlTeams = await dbStore.listTeams(seasonId, 'ml');
@@ -2148,7 +2197,7 @@ export function createApiApp(): express.Express {
         },
       ]);
 
-      res.status(201).json({ id });
+      res.status(201).json({ id, season: resolvedSeason });
     } catch (err) {
       console.error('[POST /api/ml-brackets]', err);
       res.status(500).json({ error: 'Gagal menambahkan match bracket.' });

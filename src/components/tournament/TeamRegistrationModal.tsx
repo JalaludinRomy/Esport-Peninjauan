@@ -6,6 +6,7 @@ import type {
   DocumentMimeType,
   GameSlug,
   Player,
+  Season,
   Team,
 } from '../../types/database.ts';
 import { apiPost } from '../../lib/api.ts';
@@ -117,6 +118,8 @@ export function TeamRegistrationModal({
     setRoster(roster.map((p, i) => (i === idx ? { ...p, ...patch } : p)));
   };
 
+  const uploadSeasonId = seasonId || `${game}_season_1`;
+
   const handleUploadTeamLogo = async (file: File | undefined) => {
     if (!file) return;
     setUploadingTeamLogo(true);
@@ -126,7 +129,7 @@ export function TeamRegistrationModal({
         category: 'team_logo',
         folderType: 'team_logo',
         game,
-        seasonId,
+        seasonId: uploadSeasonId,
         imageOnly: true,
         allowPng: true,
       });
@@ -154,7 +157,7 @@ export function TeamRegistrationModal({
         category: 'player_photo',
         folderType: 'player_photo',
         game,
-        seasonId,
+        seasonId: uploadSeasonId,
         imageOnly: true,
         allowPng: true,
       });
@@ -197,11 +200,12 @@ export function TeamRegistrationModal({
     try {
       const resp = await apiPost<{
         id: string;
+        season?: Season | null;
         team?: Team;
         players?: Player[];
         feedItem?: ActivityFeedItem;
       }>('/api/teams', {
-        seasonId,
+        seasonId: seasonId || 'auto',
         game,
         name: cleanName,
         shortTag: cleanTag,
@@ -212,21 +216,30 @@ export function TeamRegistrationModal({
         docMimeType: docMeta?.mimeType ?? null,
         roster: validPlayers.slice(0, 5),
       });
-      if (resp.team) {
+      const resolvedSeasonId = resp.team?.seasonId ?? resp.season?.id ?? seasonId;
+      if (resp.season) {
+        queryClient.setQueryData<Season[]>(['seasons'], (prev = []) =>
+          prev.some((s) => s.id === resp.season!.id)
+            ? prev
+            : [resp.season!, ...prev],
+        );
+        void queryClient.invalidateQueries({ queryKey: ['seasons'] });
+      }
+      if (resp.team && resolvedSeasonId) {
         queryClient.setQueryData<Team[]>(
-          ['teams', seasonId, game],
+          ['teams', resolvedSeasonId, game],
           (prev = []) => [...prev, resp.team!],
         );
       }
-      if (resp.players && resp.players.length > 0) {
+      if (resp.players && resp.players.length > 0 && resolvedSeasonId) {
         queryClient.setQueryData<Player[]>(
-          ['players', seasonId, game],
+          ['players', resolvedSeasonId, game],
           (prev = []) => [...prev, ...resp.players!],
         );
       }
-      if (resp.feedItem) {
+      if (resp.feedItem && resolvedSeasonId) {
         queryClient.setQueryData<ActivityFeedItem[]>(
-          ['activity_feed', seasonId],
+          ['activity_feed', resolvedSeasonId],
           (prev = []) => [resp.feedItem!, ...prev].slice(0, 40),
         );
       }
@@ -393,7 +406,7 @@ export function TeamRegistrationModal({
             label="Bukti Pembayaran / Identitas Tim (.pdf / .jpg / .png)"
             category="team_doc"
             game={game}
-            seasonId={seasonId}
+            seasonId={uploadSeasonId}
             currentFileId={docMeta?.fileId}
             currentFileName={docMeta?.fileName}
             currentMimeType={docMeta?.mimeType}

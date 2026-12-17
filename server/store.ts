@@ -161,9 +161,18 @@ function mapSiteSettings(row: Record<string, unknown>): SiteSettings {
 }
 
 function mapSeason(row: Record<string, unknown>): Season {
-  const rawGame = String(row.game ?? 'pubgm');
-  const game: GameSlug =
-    rawGame === 'pubgm' || rawGame === 'ml' || rawGame === 'ff' ? rawGame : 'pubgm';
+  const explicitGame = typeof row.game === 'string' ? row.game.trim().toLowerCase() : '';
+  const idLower = String(row.id ?? '').toLowerCase();
+  const nameLower = String(row.name ?? '').toLowerCase();
+  const inferred =
+    explicitGame === 'pubgm' || explicitGame === 'ml' || explicitGame === 'ff'
+      ? explicitGame
+      : idLower.includes('season_ml_') || nameLower.includes('mobile legends') || nameLower.includes('mlbb')
+        ? 'ml'
+        : idLower.includes('season_ff_') || nameLower.includes('free fire')
+          ? 'ff'
+          : 'pubgm';
+  const game: GameSlug = inferred;
   return {
     id: String(row.id),
     game,
