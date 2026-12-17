@@ -3,6 +3,7 @@ import {
   Bell,
   CheckCheck,
   ChevronDown,
+  Globe,
   KeyRound,
   LayoutDashboard,
   LogIn,
@@ -16,7 +17,7 @@ import {
 } from 'lucide-react';
 import type { CommitteeRole, GameSlug } from '../../types/database.ts';
 import type { AuthUserProfile } from '../../lib/api.ts';
-import { GAME_META, GAME_THEME } from '../../lib/assets.ts';
+import { GAME_META } from '../../lib/assets.ts';
 import { parseTimestampMillis } from '../../lib/date.ts';
 import { useTheme } from '../../lib/theme.tsx';
 import type { NotificationItem } from '../../lib/tournamentHooks.ts';
@@ -25,6 +26,28 @@ import { UserAvatar } from '../shared/UserAvatar.tsx';
 
 export type AppView = 'public' | 'login' | 'dashboard';
 export type DashboardSection = 'overview' | 'pubgm' | 'ml' | 'ff' | 'settings';
+export type PublicFocusSection =
+  | 'beranda'
+  | 'klasemen'
+  | 'bracket'
+  | 'mvp'
+  | 'pengumuman'
+  | 'jadwal'
+  | 'dokumen';
+
+export type DashboardOverviewTab = 'bento' | 'posts' | 'seasons' | 'committee';
+export type GameWorkspaceSubTab = 'daftar' | 'input' | 'klasemen' | 'mvp';
+
+export type DashboardNavIntent =
+  | { kind: 'overview'; tab: DashboardOverviewTab; seq: number }
+  | {
+      kind: 'game';
+      game: GameSlug;
+      subTab: GameWorkspaceSubTab;
+      openRegModal?: boolean;
+      seq: number;
+    }
+  | { kind: 'settings'; seq: number };
 
 interface NavbarPillProps {
   currentView: AppView;
@@ -40,6 +63,7 @@ interface NavbarPillProps {
   onOpenProfileModal: () => void;
   onLogout: () => void;
   onToggleMobileSidebar?: () => void;
+  onOpenNotificationsOverview?: () => void;
 }
 
 const GAME_TABS: { id: GameSlug; label: string }[] = [
@@ -184,11 +208,15 @@ export function NavbarPill({
     }
   };
 
+  const siteParts = siteName.trim().split(/\s+/);
+  const brandFirst = siteParts[0] ?? 'Esport';
+  const brandRest = siteParts.slice(1).join(' ');
+
   return (
-    <header className="w-full ep-header-gradient text-white shadow-[0_6px_24px_rgba(134,82,240,0.18)]">
-      <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
-        {/* Zone 1: Mobile Hamburger + Brand logo & single-line wordmark */}
-        <div className="flex items-center gap-2.5 min-w-0">
+    <header className="w-full ep-header-gradient text-white shadow-[0_6px_24px_rgba(134,82,240,0.18)] sticky top-0 z-30">
+      <div className="w-full px-4 sm:px-5 py-2.5 flex items-center justify-between gap-3">
+        {/* Zone 1: Brand Lockup aligned cleanly with 240px desktop sidebar */}
+        <div className="flex items-center gap-2.5 lg:w-56 min-w-0 shrink-0">
           {onToggleMobileSidebar && (
             <button
               type="button"
@@ -203,62 +231,55 @@ export function NavbarPill({
           <button
             type="button"
             onClick={handleBrandClick}
-            className="flex items-center gap-2.5 text-left cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white rounded-xl"
+            className="flex items-center gap-2.5 text-left cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white rounded-xl pr-1"
           >
             <WebBrandLogo
               size="lg"
-              className="ring-2 ring-white/30 bg-white/15"
+              className="ring-2 ring-white/35 bg-white/15"
             />
-            <span className="text-base sm:text-lg font-display font-extrabold tracking-tight text-white whitespace-nowrap drop-shadow-xs">
-              {siteName}
-            </span>
+            <div className="leading-tight">
+              <span className="block text-sm sm:text-[15px] font-display font-extrabold tracking-tight text-white drop-shadow-xs">
+                {brandFirst}
+              </span>
+              {brandRest && (
+                <span className="block text-xs font-display font-bold text-white/90 tracking-tight">
+                  {brandRest}
+                </span>
+              )}
+            </div>
           </button>
         </div>
 
-        {/* Zone 2: Center Frosted Game Selector Pill */}
+        {/* Zone 2: Master Design Center White Floating Pill for Game Switcher */}
         <nav
           aria-label="Navigasi Divisi Game"
-          className="hidden md:flex items-center gap-1 p-1 bg-white/18 backdrop-blur-md rounded-full border border-white/25 shadow-inner"
+          className="hidden md:flex items-center gap-1 p-1 bg-white/95 dark:bg-[#121826]/95 backdrop-blur-md rounded-full border border-white/60 dark:border-[#243242] shadow-[0_6px_22px_rgba(18,22,31,0.14)]"
         >
-          {isAuthorized && (
-            <button
-              type="button"
-              onClick={() => {
-                onSelectDashboardSection('overview');
-                onNavigate('dashboard');
-              }}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
-                currentView === 'dashboard' && dashboardSection === 'overview'
-                  ? 'bg-white text-[#6B35D9] shadow-sm'
-                  : 'text-white/90 hover:text-white hover:bg-white/15'
-              }`}
-            >
-              <LayoutDashboard className="w-3.5 h-3.5" />
-              <span>Dasbor</span>
-            </button>
-          )}
-
           {visibleGameTabs.map((tab) => {
-            const isActive = isAuthorized
-              ? currentView === 'dashboard' && dashboardSection === tab.id
-              : currentView === 'public' && activeGame === tab.id;
+            const isActive =
+              currentView === 'dashboard' && (dashboardSection === 'pubgm' || dashboardSection === 'ml' || dashboardSection === 'ff')
+                ? dashboardSection === tab.id
+                : activeGame === tab.id;
             return (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => {
                   onSelectGame(tab.id);
-                  if (isAuthorized) {
+                  if (isAuthorized && currentView === 'dashboard') {
+                    onSelectDashboardSection(tab.id);
+                    onNavigate('dashboard');
+                  } else if (isAuthorized) {
                     onSelectDashboardSection(tab.id);
                     onNavigate('dashboard');
                   } else {
                     onNavigate('public');
                   }
                 }}
-                className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-bold transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
                   isActive
-                    ? GAME_THEME[tab.id].activePill
-                    : 'text-white/90 hover:text-white hover:bg-white/15 border border-transparent'
+                    ? 'bg-gradient-to-r from-[#8652F0] to-[#6B42E8] text-white shadow-[0_4px_12px_rgba(134,82,240,0.35)]'
+                    : 'text-[#334155] dark:text-[#CBD5E1] hover:text-[#12161F] dark:hover:text-white hover:bg-[#F4F5FA] dark:hover:bg-[#1B2336]'
                 }`}
               >
                 <GameLogo game={tab.id} size="xs" className="rounded-md" />
@@ -268,7 +289,7 @@ export function NavbarPill({
           })}
         </nav>
 
-        {/* Zone 3: Theme Toggle + Notification Bell + User Profile Menu */}
+        {/* Zone 3: Notification Bell + Theme Toggle + User Profile / Login */}
         <div
           ref={rightClusterRef}
           className="relative flex items-center gap-2 shrink-0"
@@ -297,13 +318,17 @@ export function NavbarPill({
             title={isDark ? 'Beralih ke Light Mode' : 'Beralih ke Dark Mode'}
             className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
           >
-            {isDark ? <Sun className="w-4 h-4 text-[#FDE047]" /> : <Moon className="w-4 h-4" />}
+            {isDark ? (
+              <Sun className="w-4 h-4 text-[#FDE047]" />
+            ) : (
+              <Moon className="w-4 h-4" />
+            )}
           </button>
 
           {/* Notifications Dropdown */}
           {notifOpen && (
-            <div className="absolute right-0 top-12 w-80 sm:w-96 bg-white dark:bg-[#121826] rounded-3xl border border-[#E6EAF2] dark:border-[#243242] shadow-xl z-40 overflow-hidden text-[#12161F] dark:text-[#F1F5F9]">
-              <div className="px-5 py-3.5 border-b border-[#EEF2F6] dark:border-[#243242] flex items-center justify-between gap-2">
+            <div className="absolute right-0 top-12 w-80 sm:w-96 bg-white dark:bg-[#121826] rounded-3xl border border-[#E6EAF2] dark:border-[#1F273B] shadow-2xl z-40 overflow-hidden text-[#12161F] dark:text-[#F1F5F9]">
+              <div className="px-5 py-3.5 border-b border-[#EEF2F6] dark:border-[#1F273B] flex items-center justify-between gap-2">
                 <div>
                   <p className="text-xs font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
                     Notifikasi Turnamen
@@ -336,7 +361,10 @@ export function NavbarPill({
                       type="button"
                       onClick={() => {
                         if (isAuthorized) {
-                          if (item.game !== 'all' && allowedGames.includes(item.game)) {
+                          if (
+                            item.game !== 'all' &&
+                            allowedGames.includes(item.game)
+                          ) {
                             onSelectGame(item.game);
                             onSelectDashboardSection(item.game);
                           } else {
@@ -354,7 +382,7 @@ export function NavbarPill({
                       className="w-full text-left px-4 py-3 hover:bg-[#F4F5FA] dark:hover:bg-[#1B2336] transition-colors flex items-start gap-3 cursor-pointer"
                     >
                       <div
-                        className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
+                        className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
                           item.kind === 'post'
                             ? 'bg-[#20D8CF]/15 text-[#0F9F97] dark:text-[#20D8CF]'
                             : 'bg-[#8652F0]/15 text-[#8652F0] dark:text-[#C4B5FD]'
@@ -416,7 +444,7 @@ export function NavbarPill({
                   <p className="text-xs font-bold text-white truncate">
                     {user.displayName}
                   </p>
-                  <p className="text-[10px] text-white/80 truncate">
+                  <p className="text-[10px] text-white/85 truncate">
                     {ROLE_LABELS[user.role]}
                   </p>
                 </div>
@@ -424,8 +452,8 @@ export function NavbarPill({
               </button>
 
               {profileOpen && (
-                <div className="absolute right-0 top-12 w-72 bg-white dark:bg-[#121826] rounded-3xl border border-[#E6EAF2] dark:border-[#243242] shadow-xl z-40 overflow-hidden text-[#12161F] dark:text-[#F1F5F9]">
-                  <div className="p-4 bg-[#F4F5FA] dark:bg-[#1B2336] border-b border-[#E6EAF2] dark:border-[#243242] flex items-center gap-3">
+                <div className="absolute right-0 top-12 w-72 bg-white dark:bg-[#121826] rounded-3xl border border-[#E6EAF2] dark:border-[#1F273B] shadow-2xl z-40 overflow-hidden text-[#12161F] dark:text-[#F1F5F9]">
+                  <div className="p-4 bg-[#F4F5FA] dark:bg-[#1B2336] border-b border-[#E6EAF2] dark:border-[#1F273B] flex items-center gap-3">
                     <UserAvatar
                       name={user.displayName}
                       avatarUrl={user.avatarUrl}
@@ -445,11 +473,41 @@ export function NavbarPill({
                     </div>
                   </div>
 
-                  <div className="px-4 py-2 border-b border-[#F1F5F9] dark:border-[#243242] text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate">
-                    Email: <span className="text-[#12161F] dark:text-[#F1F5F9] font-medium">{user.email}</span>
+                  <div className="px-4 py-2 border-b border-[#F1F5F9] dark:border-[#1F273B] text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate">
+                    Email:{' '}
+                    <span className="text-[#12161F] dark:text-[#F1F5F9] font-medium">
+                      {user.email}
+                    </span>
                   </div>
 
                   <div className="p-2 space-y-1">
+                    {currentView !== 'dashboard' ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelectDashboardSection('overview');
+                          onNavigate('dashboard');
+                          setProfileOpen(false);
+                        }}
+                        className="w-full px-3 py-2 rounded-xl hover:bg-[#F4F5FA] dark:hover:bg-[#1B2336] text-left text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] flex items-center gap-2.5 cursor-pointer"
+                      >
+                        <LayoutDashboard className="w-4 h-4 text-[#8652F0]" />
+                        <span>Buka Dasbor</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onNavigate('public');
+                          setProfileOpen(false);
+                        }}
+                        className="w-full px-3 py-2 rounded-xl hover:bg-[#F4F5FA] dark:hover:bg-[#1B2336] text-left text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] flex items-center gap-2.5 cursor-pointer"
+                      >
+                        <Globe className="w-4 h-4 text-[#20D8CF]" />
+                        <span>Lihat Portal Publik</span>
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       onClick={() => {
@@ -470,7 +528,8 @@ export function NavbarPill({
                         setProfileOpen(false);
                       }}
                       className={`w-full px-3 py-2 rounded-xl text-left text-xs font-semibold flex items-center gap-2.5 cursor-pointer ${
-                        currentView === 'dashboard' && dashboardSection === 'settings'
+                        currentView === 'dashboard' &&
+                        dashboardSection === 'settings'
                           ? 'bg-[#8652F0]/12 dark:bg-[#8652F0]/25 text-[#8652F0] dark:text-[#DDD6FE]'
                           : 'hover:bg-[#F4F5FA] dark:hover:bg-[#1B2336] text-[#12161F] dark:text-[#F1F5F9]'
                       }`}

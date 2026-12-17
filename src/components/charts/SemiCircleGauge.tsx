@@ -22,8 +22,8 @@ export function SemiCircleGauge({
   return (
     <div className="flex flex-col justify-between h-full">
       <div>
-        <h3 className="text-sm font-bold text-[#1A1D1F]">{title}</h3>
-        <p className="text-xs text-[#6F767E] mt-0.5">{subtitle}</p>
+        <h3 className="text-sm font-bold text-[#12161F] dark:text-[#F1F5F9]">{title}</h3>
+        <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-0.5">{subtitle}</p>
       </div>
 
       <div className="relative flex flex-col items-center justify-center pt-3">
@@ -33,11 +33,18 @@ export function SemiCircleGauge({
           role="img"
           aria-label={`${title}: ${current} dari ${safeMax}`}
         >
+          <defs>
+            <linearGradient id="epSemiGaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#8652F0" />
+              <stop offset="55%" stopColor="#20D8CF" />
+              <stop offset="100%" stopColor="#00B878" />
+            </linearGradient>
+          </defs>
           {/* Background Arc */}
           <path
             d="M 22 90 A 68 68 0 0 1 158 90"
             fill="none"
-            stroke="#EAF0EC"
+            className="stroke-[#E6EAF2] dark:stroke-[#1F273B]"
             strokeWidth="16"
             strokeLinecap="round"
           />
@@ -45,7 +52,7 @@ export function SemiCircleGauge({
           <path
             d="M 22 90 A 68 68 0 0 1 158 90"
             fill="none"
-            stroke="#74C686"
+            stroke="url(#epSemiGaugeGrad)"
             strokeWidth="16"
             strokeLinecap="round"
             strokeDasharray={circumference}
@@ -55,11 +62,11 @@ export function SemiCircleGauge({
         </svg>
 
         <div className="absolute bottom-1 text-center">
-          <div className="text-2xl font-display font-extrabold font-mono-tabular text-[#1A1D1F]">
+          <div className="text-2xl font-display font-extrabold font-mono-tabular text-[#12161F] dark:text-[#F1F5F9]">
             {current}
-            <span className="text-sm font-semibold text-[#6F767E]">/{safeMax}</span>
+            <span className="text-sm font-semibold text-[#64748B] dark:text-[#94A3B8]">/{safeMax}</span>
           </div>
-          <p className="text-[11px] font-semibold text-[#2D7A42]">
+          <p className="text-[11px] font-semibold text-[#00B878] dark:text-[#20D8CF]">
             {percentage}% Terisi
           </p>
         </div>

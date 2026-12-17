@@ -26,18 +26,18 @@ export function VerticalBarStat({
     <div className="flex flex-col justify-between h-full">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h3 className="text-sm font-bold text-[#1A1D1F]">{title}</h3>
-          <p className="text-xs text-[#6F767E] mt-0.5">{subtitle}</p>
+          <h3 className="text-sm font-bold text-[#12161F] dark:text-[#F1F5F9]">{title}</h3>
+          <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-0.5">{subtitle}</p>
         </div>
         {activeIdx !== null && items[activeIdx] && (
-          <span className="text-xs font-mono-tabular font-semibold text-[#2D7A42] whitespace-nowrap">
+          <span className="text-xs font-mono-tabular font-semibold text-[#00B878] dark:text-[#20D8CF] whitespace-nowrap">
             {items[activeIdx].value} {unit}
           </span>
         )}
       </div>
 
       {items.length === 0 ? (
-        <div className="h-28 flex items-center justify-center text-xs text-[#6F767E]">
+        <div className="h-28 flex items-center justify-center text-xs text-[#64748B] dark:text-[#94A3B8]">
           Belum ada data statistik
         </div>
       ) : (
@@ -53,20 +53,20 @@ export function VerticalBarStat({
                 className="flex flex-col items-center gap-1.5 h-full justify-end group"
                 title={item.hint ?? `${item.label}: ${item.value} ${unit}`}
               >
-                <span className="text-[11px] font-mono-tabular font-bold text-[#1A1D1F]">
+                <span className="text-[11px] font-mono-tabular font-bold text-[#12161F] dark:text-[#F1F5F9]">
                   {item.value}
                 </span>
-                <div className="w-full max-w-[28px] h-20 bg-[#EEF3F0] rounded-xl flex items-end overflow-hidden p-0.5">
+                <div className="w-full max-w-[28px] h-20 bg-[#F4F5FA] dark:bg-[#1B2336] rounded-xl flex items-end overflow-hidden p-0.5">
                   <div
                     style={{ height: `${pct}%` }}
                     className={`w-full rounded-lg transition-all duration-300 ${
                       isTop
-                        ? 'bg-[#74C686]'
-                        : 'bg-[#9ED9AB] group-hover:bg-[#74C686]'
+                        ? 'bg-gradient-to-t from-[#8652F0] to-[#20D8CF]'
+                        : 'bg-[#8652F0]/45 group-hover:bg-[#00B878]'
                     }`}
                   />
                 </div>
-                <span className="text-[10px] font-semibold text-[#6F767E] truncate max-w-full">
+                <span className="text-[10px] font-semibold text-[#64748B] dark:text-[#94A3B8] truncate max-w-full">
                   {item.label}
                 </span>
               </div>

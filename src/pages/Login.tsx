@@ -175,9 +175,13 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
         <div className="h-1.5 w-full ep-header-gradient" />
 
         <div className="p-7 sm:p-8 space-y-6">
-          <div className="space-y-2 text-center">
+          <div className="space-y-2.5 text-center">
             <div className="flex justify-center">
               <WebBrandLogo size="xl" />
+            </div>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#8652F0]/10 dark:bg-[#8652F0]/20 text-[#8652F0] dark:text-[#C4B5FD] text-[11px] font-bold">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>Esport Peninjauan · Portal Resmi</span>
             </div>
             <h1 className="text-2xl font-display font-extrabold text-[#12161F] dark:text-[#F1F5F9]">
               {mode === 'reset'

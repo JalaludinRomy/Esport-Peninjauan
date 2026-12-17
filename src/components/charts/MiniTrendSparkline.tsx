@@ -26,15 +26,15 @@ export function MiniTrendSparkline({
   const area = `0,50 ${polyline} 180,50`;
 
   return (
-    <div className="bg-white rounded-3xl p-5 border border-[#E6EBE8] space-y-3">
+    <div className="bg-white dark:bg-[#121826] rounded-3xl p-5 border border-[#E6EAF2] dark:border-[#1F273B] space-y-3">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="text-xs font-medium text-[#6F767E]">{title}</p>
-          <p className="text-2xl font-display font-extrabold font-mono-tabular text-[#1A1D1F] mt-1">
+          <p className="text-xs font-medium text-[#64748B] dark:text-[#94A3B8]">{title}</p>
+          <p className="text-2xl font-display font-extrabold font-mono-tabular text-[#12161F] dark:text-[#F1F5F9] mt-1">
             {value}
           </p>
         </div>
-        <span className="px-2.5 py-1 rounded-full bg-[#EAF6ED] text-[#2D7A42] text-xs font-semibold whitespace-nowrap">
+        <span className="px-2.5 py-1 rounded-full bg-[#00B878]/12 dark:bg-[#00B878]/20 text-[#008C5B] dark:text-[#4ADE80] text-xs font-semibold whitespace-nowrap">
           {deltaLabel}
         </span>
       </div>
@@ -45,15 +45,15 @@ export function MiniTrendSparkline({
         aria-hidden="true"
       >
         <defs>
-          <linearGradient id="sageTrendGrad" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="#74C686" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="#74C686" stopOpacity="0" />
+          <linearGradient id="epTrendGrad" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stopColor="#8652F0" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="#20D8CF" stopOpacity="0" />
           </linearGradient>
         </defs>
-        <polygon points={area} fill="url(#sageTrendGrad)" />
+        <polygon points={area} fill="url(#epTrendGrad)" />
         <polyline
           fill="none"
-          stroke="#74C686"
+          stroke="#8652F0"
           strokeWidth="2.5"
           strokeLinecap="round"
           strokeLinejoin="round"

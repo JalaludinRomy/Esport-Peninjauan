@@ -58,6 +58,35 @@
   background: linear-gradient(135deg, #16142C 0%, #2A1B5E 48%, #0E3A42 100%);
 }
 
+/* Official Master Design KPI Pastel Surface Tints */
+.ep-kpi-purple {
+  background: linear-gradient(135deg, #F5F0FF 0%, #FFFFFF 70%);
+}
+html.dark .ep-kpi-purple {
+  background: linear-gradient(135deg, rgba(134, 82, 240, 0.16) 0%, #121826 75%);
+}
+
+.ep-kpi-green {
+  background: linear-gradient(135deg, #ECFDF5 0%, #FFFFFF 70%);
+}
+html.dark .ep-kpi-green {
+  background: linear-gradient(135deg, rgba(0, 184, 120, 0.16) 0%, #121826 75%);
+}
+
+.ep-kpi-cyan {
+  background: linear-gradient(135deg, #ECFEFF 0%, #FFFFFF 70%);
+}
+html.dark .ep-kpi-cyan {
+  background: linear-gradient(135deg, rgba(32, 216, 207, 0.16) 0%, #121826 75%);
+}
+
+.ep-kpi-lime {
+  background: linear-gradient(135deg, #F2FDE9 0%, #FFFFFF 70%);
+}
+html.dark .ep-kpi-lime {
+  background: linear-gradient(135deg, rgba(80, 240, 32, 0.14) 0%, #121826 75%);
+}
+
 /* Custom thin scrollbars for bracket and locked-dimension tables */
 ::-webkit-scrollbar {
   width: 6px;

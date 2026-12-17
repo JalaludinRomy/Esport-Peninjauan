@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Loader2 } from 'lucide-react';
+import { Gamepad2, Loader2, ShieldCheck, Trophy, Users } from 'lucide-react';
 import type { GameSlug } from './types/database.ts';
 import { logoutAuthSession } from './lib/api.ts';
 import { sanitizeRealMediaUrl } from './lib/initials.ts';
@@ -16,7 +16,11 @@ import {
 import {
   NavbarPill,
   type AppView,
+  type DashboardNavIntent,
+  type DashboardOverviewTab,
   type DashboardSection,
+  type GameWorkspaceSubTab,
+  type PublicFocusSection,
 } from './components/layout/NavbarPill.tsx';
 import { SidebarNav } from './components/layout/SidebarNav.tsx';
 import { AccountProfileModal } from './components/shared/AccountProfileModal.tsx';
@@ -96,6 +100,15 @@ function EsportPeninjauanShell() {
   const [dashboardSection, setDashboardSection] = useState<DashboardSection>(
     initialNav.dashboardSection,
   );
+  const [publicFocus, setPublicFocus] = useState<PublicFocusSection>('beranda');
+  const [dashboardOverviewTab, setDashboardOverviewTab] =
+    useState<DashboardOverviewTab>('bento');
+  const [dashboardGameSubTab, setDashboardGameSubTab] =
+    useState<GameWorkspaceSubTab>('daftar');
+  const [dashboardNavIntent, setDashboardNavIntent] =
+    useState<DashboardNavIntent | null>(null);
+  const intentSeqRef = useRef(0);
+
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const toast = useToast();
@@ -183,10 +196,64 @@ function EsportPeninjauanShell() {
     setCurrentView(nextView);
   };
 
+  const handleSelectPublicFocus = (
+    focus: PublicFocusSection,
+    targetGame?: GameSlug,
+  ) => {
+    if (targetGame) {
+      setActiveGame(targetGame);
+    }
+    setPublicFocus(focus);
+    setCurrentView('public');
+  };
+
+  const handleDispatchDashboard = (
+    section: DashboardSection,
+    opts?: {
+      overviewTab?: DashboardOverviewTab;
+      game?: GameSlug;
+      gameSubTab?: GameWorkspaceSubTab;
+      openRegModal?: boolean;
+    },
+  ) => {
+    if (!authSession.isAuthorized) {
+      setCurrentView('login');
+      return;
+    }
+    setDashboardSection(section);
+    if (section === 'pubgm' || section === 'ml' || section === 'ff') {
+      setActiveGame(section);
+    }
+    if (opts?.game) {
+      setActiveGame(opts.game);
+    }
+    const seq = ++intentSeqRef.current;
+    if (section === 'settings') {
+      setDashboardNavIntent({ kind: 'settings', seq });
+    } else if (section === 'overview') {
+      const tab = opts?.overviewTab ?? 'bento';
+      setDashboardOverviewTab(tab);
+      setDashboardNavIntent({ kind: 'overview', tab, seq });
+    } else {
+      const g = opts?.game ?? (section as GameSlug);
+      const subTab = opts?.gameSubTab ?? 'daftar';
+      setDashboardGameSubTab(subTab);
+      setDashboardNavIntent({
+        kind: 'game',
+        game: g,
+        subTab,
+        openRegModal: opts?.openRegModal,
+        seq,
+      });
+    }
+    setCurrentView('dashboard');
+  };
+
   const handleLogout = () => {
     void logoutAuthSession();
     void queryClient.invalidateQueries({ queryKey: ['auth_status'] });
     setDashboardSection('overview');
+    setPublicFocus('beranda');
     setCurrentView('public');
     toast.info('Berhasil keluar', 'Sesi akun Anda telah ditutup dengan aman.');
   };
@@ -202,7 +269,10 @@ function EsportPeninjauanShell() {
         notifications={notifications}
         siteName={siteName}
         onSelectGame={setActiveGame}
-        onSelectDashboardSection={setDashboardSection}
+        onSelectDashboardSection={(sec) => {
+          setDashboardSection(sec);
+          if (sec === 'overview') setDashboardOverviewTab('bento');
+        }}
         onNavigate={handleNavigate}
         onOpenProfileModal={() => setProfileModalOpen(true)}
         onLogout={handleLogout}
@@ -215,13 +285,16 @@ function EsportPeninjauanShell() {
             currentView={currentView}
             activeGame={activeGame}
             dashboardSection={dashboardSection}
+            publicFocus={publicFocus}
+            dashboardOverviewTab={dashboardOverviewTab}
+            dashboardGameSubTab={dashboardGameSubTab}
             isAuthorized={authSession.isAuthorized}
             user={authSession.user}
             siteName={siteName}
             mobileOpen={mobileSidebarOpen}
             onCloseMobile={() => setMobileSidebarOpen(false)}
-            onSelectGame={setActiveGame}
-            onSelectDashboardSection={setDashboardSection}
+            onSelectPublicFocus={handleSelectPublicFocus}
+            onDispatchDashboard={handleDispatchDashboard}
             onNavigate={handleNavigate}
             onLogout={handleLogout}
           />
@@ -236,8 +309,10 @@ function EsportPeninjauanShell() {
                   seasonsError instanceof Error ? seasonsError.message : null
                 }
                 activeGame={activeGame}
+                publicFocus={publicFocus}
                 isAuthorized={authSession.isAuthorized}
                 onSelectGame={setActiveGame}
+                onSelectPublicFocus={handleSelectPublicFocus}
                 onOpenInputAction={handleOpenInputAction}
               />
             )}
@@ -259,6 +334,9 @@ function EsportPeninjauanShell() {
                   authSession={authSession}
                   seasons={seasons}
                   activeSection={dashboardSection}
+                  navIntent={dashboardNavIntent}
+                  onOverviewTabChange={setDashboardOverviewTab}
+                  onGameSubTabChange={setDashboardGameSubTab}
                   onChangeSection={(sec) => {
                     setDashboardSection(sec);
                     if (sec === 'pubgm' || sec === 'ml' || sec === 'ff') {
@@ -284,29 +362,67 @@ function EsportPeninjauanShell() {
               ))}
           </div>
 
-          <footer className="px-4 sm:px-6 pb-6 pt-2">
-            <div className="w-full max-w-[1380px] mx-auto rounded-2xl ep-header-gradient text-white px-5 py-3.5 shadow-[0_10px_28px_rgba(134,82,240,0.2)] flex flex-col md:flex-row items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-3 min-w-0">
-                <WebBrandLogo size="sm" className="bg-white/20 ring-1 ring-white/30 shrink-0" />
-                <div className="min-w-0">
-                  <p className="font-display font-extrabold text-white truncate">
-                    {siteName}
-                  </p>
-                  <p className="text-[11px] text-white/85 truncate">
-                    Portal Resmi Klasemen, Bracket &amp; Manajemen Turnamen
-                  </p>
+          {/* Bottom Master Design Banner Footer */}
+          {currentView !== 'login' && (
+            <footer className="px-4 sm:px-6 pb-6 pt-2">
+              <div className="w-full max-w-[1380px] mx-auto rounded-2xl ep-header-gradient text-white px-5 py-3.5 shadow-[0_10px_28px_rgba(134,82,240,0.2)] flex flex-col lg:flex-row items-center justify-between gap-4 text-xs">
+                <div className="flex items-center gap-3 min-w-0">
+                  <WebBrandLogo
+                    size="md"
+                    className="bg-white/20 ring-1 ring-white/30 shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <p className="font-display font-extrabold text-sm text-white truncate">
+                      {siteName}
+                    </p>
+                    <p className="text-[11px] text-white/85 truncate">
+                      Platform Turnamen &amp; Klasemen Esports Terintegrasi
+                    </p>
+                  </div>
                 </div>
-              </div>
 
-              <div className="flex flex-wrap items-center justify-center gap-4 text-[11px] font-semibold text-white/95">
-                <span>PUBG Mobile</span>
-                <span aria-hidden="true" className="text-white/50">·</span>
-                <span>Mobile Legends</span>
-                <span aria-hidden="true" className="text-white/50">·</span>
-                <span>Free Fire</span>
+                <div className="flex flex-wrap items-center justify-center gap-5 text-[11px] font-semibold text-white/95">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Gamepad2 className="w-4 h-4 text-white/90" />
+                    <span>Multi Game (PUBG, ML, FF)</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Trophy className="w-4 h-4 text-white/90" />
+                    <span>Turnamen Berkualitas</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Users className="w-4 h-4 text-white/90" />
+                    <span>Komunitas Solid</span>
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (authSession.isAuthorized) {
+                      if (currentView === 'public') {
+                        handleDispatchDashboard('overview', { overviewTab: 'bento' });
+                      } else {
+                        setCurrentView('public');
+                      }
+                    } else {
+                      setCurrentView('login');
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#00B878] to-[#3EE635] hover:brightness-105 text-white text-xs font-bold shadow-sm transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>
+                    {authSession.isAuthorized
+                      ? currentView === 'public'
+                        ? 'Kelola Dasbor'
+                        : 'Portal Publik'
+                      : 'Masuk Panitia'}
+                  </span>
+                </button>
               </div>
-            </div>
-          </footer>
+            </footer>
+          )}
         </div>
       </div>
 

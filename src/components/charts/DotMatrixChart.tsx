@@ -27,19 +27,19 @@ export function DotMatrixChart({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-4 text-xs text-[#6F767E]">
+        <div className="flex items-center gap-4 text-xs text-[#64748B] dark:text-[#94A3B8]">
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#74C686]" aria-hidden="true" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#00B878]" aria-hidden="true" />
             <span>{primaryLabel}</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#426B82]" aria-hidden="true" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#8652F0]" aria-hidden="true" />
             <span>{secondaryLabel}</span>
           </span>
         </div>
 
         {hoveredIdx !== null && data[hoveredIdx] && (
-          <div className="text-xs font-mono-tabular text-[#1A1D1F] font-semibold">
+          <div className="text-xs font-mono-tabular text-[#12161F] dark:text-[#F1F5F9] font-semibold">
             {data[hoveredIdx].label}: {data[hoveredIdx].primaryValue} / {data[hoveredIdx].secondaryValue}
           </div>
         )}
@@ -61,37 +61,37 @@ export function DotMatrixChart({
               key={item.label}
               onMouseEnter={() => setHoveredIdx(idx)}
               onMouseLeave={() => setHoveredIdx(null)}
-              className="flex flex-col items-center gap-2 p-1.5 rounded-2xl hover:bg-[#F4F6F5] transition-colors cursor-default"
+              className="flex flex-col items-center gap-2 p-1.5 rounded-2xl hover:bg-[#F4F5FA] dark:hover:bg-[#1B2336] transition-colors cursor-default"
             >
               <div className="flex items-end gap-1.5 h-28">
-                {/* Primary column (Mint Green) */}
+                {/* Primary column (EP Green) */}
                 <div className="flex flex-col-reverse gap-1">
                   {Array.from({ length: maxDots }).map((_, dotIdx) => (
                     <span
                       key={dotIdx}
                       className={`w-2.5 h-2.5 rounded-full transition-colors ${
                         dotIdx < primaryFilled
-                          ? 'bg-[#74C686]'
-                          : 'bg-[#E9EFEA]'
+                          ? 'bg-[#00B878]'
+                          : 'bg-[#E6EAF2] dark:bg-[#1F273B]'
                       }`}
                     />
                   ))}
                 </div>
-                {/* Secondary column (Slate Blue) */}
+                {/* Secondary column (EP Purple) */}
                 <div className="flex flex-col-reverse gap-1">
                   {Array.from({ length: maxDots }).map((_, dotIdx) => (
                     <span
                       key={dotIdx}
                       className={`w-2.5 h-2.5 rounded-full transition-colors ${
                         dotIdx < secondaryFilled
-                          ? 'bg-[#426B82]'
-                          : 'bg-[#EAEFF2]'
+                          ? 'bg-[#8652F0]'
+                          : 'bg-[#E6EAF2] dark:bg-[#1F273B]'
                       }`}
                     />
                   ))}
                 </div>
               </div>
-              <span className="text-[11px] font-medium text-[#6F767E] whitespace-nowrap">
+              <span className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8] whitespace-nowrap">
                 {item.label}
               </span>
             </div>

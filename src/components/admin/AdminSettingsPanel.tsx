@@ -655,7 +655,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
                     : { ffLogoFileId: null, ffLogoUrl: null };
               void persistSettingsPayload(patch, `Logo ${GAME_META[game].shortName} direset ke emblem bawaan.`);
             }}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
           >
             <RotateCcw className="w-3 h-3" />
             Reset
@@ -767,7 +767,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
                       toast.info('Koneksi Drive Diputuskan'),
                     )
                   }
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#334155] text-xs font-semibold text-[#64748B] dark:text-[#94A3B8] hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] text-xs font-semibold text-[#64748B] dark:text-[#94A3B8] hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   Putuskan Drive
@@ -1099,7 +1099,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
                       'Logo Web utama berhasil direset.',
                     );
                   }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
                   title="Reset logo web"
                 >
                   <RotateCcw className="w-3 h-3" />
@@ -1207,7 +1207,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
                       'Logo Falcon / Favicon berhasil direset.',
                     );
                   }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
                   title="Reset logo favicon / falcon"
                 >
                   <RotateCcw className="w-3 h-3" />
