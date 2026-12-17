@@ -421,7 +421,7 @@ export function NavbarPill({
             </div>
           )}
 
-          {/* Authenticated Profile Menu OR Login CTA */}
+          {/* Authenticated Profile Menu OR Single Login CTA */}
           {isAuthorized && user ? (
             <>
               <button
@@ -553,7 +553,7 @@ export function NavbarPill({
                 </div>
               )}
             </>
-          ) : (
+          ) : currentView !== 'login' ? (
             <button
               type="button"
               onClick={() => onNavigate('login')}
@@ -562,7 +562,7 @@ export function NavbarPill({
               <LogIn className="w-3.5 h-3.5 text-[#8652F0]" />
               <span>Masuk Panitia</span>
             </button>
-          )}
+          ) : null}
         </div>
       </div>
     </header>

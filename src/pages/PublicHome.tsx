@@ -531,12 +531,12 @@ export function PublicHome({
                       ? `Jadwal & Info Turnamen — ${gameMeta.name}`
                       : publicFocus === 'dokumen'
                         ? 'Dokumen & SK Kepanitiaan Resmi'
-                        : currentSeason
-                          ? currentSeason.name
-                          : `Esport Peninjauan — ${gameMeta.name}`}
+                        : `Selamat Datang di ${siteSettings?.siteName ?? 'Esport Peninjauan'} 👋`}
           </h1>
           <p className="text-xs sm:text-sm text-[#64748B] dark:text-[#94A3B8]">
-            Selamat datang di Portal Resmi Esport Peninjauan — pantau klasemen, bracket, dan MVP secara real-time.
+            {currentSeason
+              ? `${currentSeason.name} · Pantau klasemen, bracket, dan statistik MVP secara real-time.`
+              : 'Selamat datang di Portal Resmi Esport Peninjauan — pantau klasemen, bracket, dan MVP secara real-time.'}
           </p>
         </div>
 
@@ -1434,7 +1434,10 @@ export function PublicHome({
               </div>
 
               {/* Postingan & Informasi Resmi Admin */}
-              <div className="bg-white dark:bg-[#121826] rounded-3xl p-5 sm:p-6 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-4">
+              <div
+                id="public-posts-section"
+                className="scroll-mt-20 bg-white dark:bg-[#121826] rounded-3xl p-5 sm:p-6 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-4"
+              >
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">

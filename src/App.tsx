@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Gamepad2, Loader2, ShieldCheck, Trophy, Users } from 'lucide-react';
+import { Gamepad2, Loader2, Trophy, Users } from 'lucide-react';
 import type { GameSlug } from './types/database.ts';
 import { logoutAuthSession } from './lib/api.ts';
 import { sanitizeRealMediaUrl } from './lib/initials.ts';
@@ -273,14 +273,23 @@ function EsportPeninjauanShell() {
           setDashboardSection(sec);
           if (sec === 'overview') setDashboardOverviewTab('bento');
         }}
-        onNavigate={handleNavigate}
+        onNavigate={(nextView) => {
+          if (nextView === 'public') {
+            setPublicFocus('beranda');
+          }
+          handleNavigate(nextView);
+        }}
         onOpenProfileModal={() => setProfileModalOpen(true)}
         onLogout={handleLogout}
-        onToggleMobileSidebar={() => setMobileSidebarOpen((v) => !v)}
+        onToggleMobileSidebar={
+          currentView === 'dashboard' && authSession.isAuthorized
+            ? () => setMobileSidebarOpen((v) => !v)
+            : undefined
+        }
       />
 
       <div className="flex-1 flex min-w-0">
-        {currentView !== 'login' && (
+        {currentView === 'dashboard' && authSession.isAuthorized && (
           <SidebarNav
             currentView={currentView}
             activeGame={activeGame}
@@ -320,7 +329,10 @@ function EsportPeninjauanShell() {
             {currentView === 'login' && (
               <Login
                 authSession={authSession}
-                onGoHome={() => setCurrentView('public')}
+                onGoHome={() => {
+                  setPublicFocus('beranda');
+                  setCurrentView('public');
+                }}
                 onGoDashboard={() => {
                   setDashboardSection('overview');
                   setCurrentView('dashboard');
@@ -353,7 +365,10 @@ function EsportPeninjauanShell() {
               ) : (
                 <Login
                   authSession={authSession}
-                  onGoHome={() => setCurrentView('public')}
+                  onGoHome={() => {
+                    setPublicFocus('beranda');
+                    setCurrentView('public');
+                  }}
                   onGoDashboard={() => {
                     setDashboardSection('overview');
                     setCurrentView('dashboard');
@@ -362,10 +377,10 @@ function EsportPeninjauanShell() {
               ))}
           </div>
 
-          {/* Bottom Master Design Banner Footer */}
+          {/* Bottom Master Design Banner Footer (Persis gambar referensi: Ikuti Kami + YouTube, TikTok, Facebook) */}
           {currentView !== 'login' && (
             <footer className="px-4 sm:px-6 pb-6 pt-2">
-              <div className="w-full max-w-[1380px] mx-auto rounded-2xl ep-header-gradient text-white px-5 py-3.5 shadow-[0_10px_28px_rgba(134,82,240,0.2)] flex flex-col lg:flex-row items-center justify-between gap-4 text-xs">
+              <div className="w-full max-w-[1380px] mx-auto rounded-2xl ep-header-gradient text-white px-5 py-3.5 shadow-[0_10px_28px_rgba(134,82,240,0.2)] flex flex-col xl:flex-row items-center justify-between gap-4 text-xs">
                 <div className="flex items-center gap-3 min-w-0">
                   <WebBrandLogo
                     size="md"
@@ -376,50 +391,100 @@ function EsportPeninjauanShell() {
                       {siteName}
                     </p>
                     <p className="text-[11px] text-white/85 truncate">
-                      Platform Turnamen &amp; Klasemen Esports Terintegrasi
+                      Komunitas Esports Terbaik di Peninjauan
                     </p>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-center gap-5 text-[11px] font-semibold text-white/95">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Gamepad2 className="w-4 h-4 text-white/90" />
-                    <span>Multi Game (PUBG, ML, FF)</span>
+                <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-5 text-[11px] font-semibold text-white/95">
+                  <span className="hidden xl:block h-6 w-px bg-white/25" aria-hidden="true" />
+                  <span className="inline-flex items-center gap-2">
+                    <Gamepad2 className="w-4 h-4 text-white/90 shrink-0" />
+                    <span className="leading-tight">
+                      <strong className="block font-bold">Multi Game</strong>
+                      <span className="text-[10px] text-white/80">(PUBG, ML, FF)</span>
+                    </span>
                   </span>
+                  <span className="hidden sm:block h-6 w-px bg-white/25" aria-hidden="true" />
                   <span className="inline-flex items-center gap-1.5">
-                    <Trophy className="w-4 h-4 text-white/90" />
+                    <Trophy className="w-4 h-4 text-white/90 shrink-0" />
                     <span>Turnamen Berkualitas</span>
                   </span>
+                  <span className="hidden sm:block h-6 w-px bg-white/25" aria-hidden="true" />
                   <span className="inline-flex items-center gap-1.5">
-                    <Users className="w-4 h-4 text-white/90" />
+                    <Users className="w-4 h-4 text-white/90 shrink-0" />
                     <span>Komunitas Solid</span>
                   </span>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (authSession.isAuthorized) {
-                      if (currentView === 'public') {
-                        handleDispatchDashboard('overview', { overviewTab: 'bento' });
-                      } else {
-                        setCurrentView('public');
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = document.getElementById('public-posts-section');
+                      if (target) {
+                        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      } else if (authSession.isAuthorized) {
+                        handleDispatchDashboard('overview', { overviewTab: 'posts' });
                       }
-                    } else {
-                      setCurrentView('login');
-                    }
-                  }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#00B878] to-[#3EE635] hover:brightness-105 text-white text-xs font-bold shadow-sm transition-all whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>
-                    {authSession.isAuthorized
-                      ? currentView === 'public'
-                        ? 'Kelola Dasbor'
-                        : 'Portal Publik'
-                      : 'Masuk Panitia'}
-                  </span>
-                </button>
+                      if (navigator.clipboard?.writeText) {
+                        void navigator.clipboard.writeText(window.location.href).catch(() => {});
+                      }
+                      toast.success(
+                        'Ikuti Esport Peninjauan',
+                        'Tautan portal turnamen disalin — ikuti pembaruan resmi kami!',
+                      );
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#00B878] to-[#50F020] hover:brightness-105 text-white text-xs font-bold shadow-sm transition-all whitespace-nowrap cursor-pointer"
+                  >
+                    <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current shrink-0" aria-hidden="true">
+                      <path d="M12 2a10 10 0 0 0-8.54 15.22L2 22l4.94-1.39A10 10 0 1 0 12 2Zm5.13 14.12c-.22.61-1.27 1.17-1.76 1.24-.45.07-1.02.1-1.64-.1a14.8 14.8 0 0 1-1.5-.55c-2.64-1.14-4.37-3.82-4.5-4-.13-.18-1.08-1.44-1.08-2.74s.68-1.94.92-2.21c.24-.27.53-.34.7-.34h.5c.16 0 .38-.06.6.46.22.53.75 1.83.82 1.96.07.13.11.29.02.47-.09.18-.13.29-.27.45-.13.16-.28.35-.4.47-.13.13-.27.28-.12.55.15.27.68 1.12 1.46 1.81 1 .89 1.85 1.17 2.12 1.3.27.13.42.11.58-.07.16-.18.67-.78.85-1.05.18-.27.36-.22.6-.13.24.09 1.56.74 1.83.87.27.13.44.2.5.31.07.11.07.64-.15 1.25Z" />
+                    </svg>
+                    <span>Ikuti Kami</span>
+                  </button>
+
+                  {/* YouTube Logo */}
+                  <a
+                    href="https://www.youtube.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="YouTube Esport Peninjauan"
+                    title="YouTube Esport Peninjauan"
+                    className="w-8 h-8 rounded-xl bg-[#FF0000] hover:brightness-110 text-white flex items-center justify-center shadow-sm transition-transform hover:-translate-y-0.5"
+                  >
+                    <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current" aria-hidden="true">
+                      <path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31.3 31.3 0 0 0 0 12a31.3 31.3 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31.3 31.3 0 0 0 24 12a31.3 31.3 0 0 0-.5-5.8ZM9.6 15.6V8.4L15.9 12l-6.3 3.6Z" />
+                    </svg>
+                  </a>
+
+                  {/* TikTok Logo */}
+                  <a
+                    href="https://www.tiktok.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="TikTok Esport Peninjauan"
+                    title="TikTok Esport Peninjauan"
+                    className="w-8 h-8 rounded-xl bg-[#0F1117] hover:bg-black text-white ring-1 ring-white/20 flex items-center justify-center shadow-sm transition-transform hover:-translate-y-0.5"
+                  >
+                    <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current" aria-hidden="true">
+                      <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1Z" />
+                    </svg>
+                  </a>
+
+                  {/* Facebook Logo */}
+                  <a
+                    href="https://www.facebook.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Facebook Esport Peninjauan"
+                    title="Facebook Esport Peninjauan"
+                    className="w-8 h-8 rounded-xl bg-[#1877F2] hover:brightness-110 text-white flex items-center justify-center shadow-sm transition-transform hover:-translate-y-0.5"
+                  >
+                    <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current" aria-hidden="true">
+                      <path d="M13.5 22v-8h2.7l.4-3h-3.1V9.1c0-.9.3-1.5 1.6-1.5h1.6V4.9c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.4-4 4.1V11H7.7v3h2.6v8h3.2Z" />
+                    </svg>
+                  </a>
+                </div>
               </div>
             </footer>
           )}

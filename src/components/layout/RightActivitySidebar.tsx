@@ -1,15 +1,15 @@
-import { Activity, Bell, FileText, Megaphone, Trophy, Users } from 'lucide-react';
+import { Activity, Bell, Megaphone, Trophy, Users } from 'lucide-react';
 import type { ActivityFeedItem, Post, Season } from '../../types/database.ts';
 import { parseTimestampMillis } from '../../lib/date.ts';
 
 interface RightActivitySidebarProps {
-  season: Season | null;
+  season?: Season | null;
   feedItems: ActivityFeedItem[];
   posts?: Post[];
-  totalTeams: number;
-  leaderName: string;
-  leaderPointsLabel: string;
-  onPreviewSk: (fileId: string) => void;
+  totalTeams?: number;
+  leaderName?: string;
+  leaderPointsLabel?: string;
+  onPreviewSk?: (fileId: string) => void;
   onViewAllAnnouncements?: () => void;
 }
 
@@ -35,13 +35,8 @@ const TIMELINE_NODE_COLORS = [
 ];
 
 export function RightActivitySidebar({
-  season,
   feedItems,
   posts = [],
-  totalTeams,
-  leaderName,
-  leaderPointsLabel,
-  onPreviewSk,
   onViewAllAnnouncements,
 }: RightActivitySidebarProps) {
   const notifCount = posts.length + Math.min(feedItems.length, 3);
@@ -54,12 +49,22 @@ export function RightActivitySidebar({
           <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
             Aktivitas Terbaru
           </h2>
-          <span className="text-xs font-bold text-[#8652F0] dark:text-[#20D8CF] tabular-nums">
-            {feedItems.length} Entri
-          </span>
+          {onViewAllAnnouncements ? (
+            <button
+              type="button"
+              onClick={onViewAllAnnouncements}
+              className="text-xs font-bold text-[#8652F0] dark:text-[#20D8CF] hover:underline cursor-pointer shrink-0"
+            >
+              Lihat Semua →
+            </button>
+          ) : (
+            <span className="text-xs font-bold text-[#8652F0] dark:text-[#20D8CF] tabular-nums">
+              {feedItems.length} Entri
+            </span>
+          )}
         </div>
 
-        <div className="h-[290px] min-h-[290px] max-h-[290px] overflow-y-auto pr-1">
+        <div className="h-[296px] min-h-[296px] max-h-[296px] overflow-y-auto pr-1">
           {feedItems.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center px-4 py-6 rounded-2xl bg-[#F4F5FA]/80 dark:bg-[#1B2336]/55 border border-dashed border-[#CBD5E1] dark:border-[#2C354A]">
               <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#8652F0]/15 to-[#20D8CF]/20 text-[#8652F0] dark:text-[#20D8CF] flex items-center justify-center mb-3">
@@ -144,7 +149,7 @@ export function RightActivitySidebar({
           )}
         </div>
 
-        <div className="space-y-2.5 max-h-[190px] overflow-y-auto pr-1">
+        <div className="space-y-2.5 max-h-[210px] overflow-y-auto pr-1">
           {posts.length === 0 && feedItems.length === 0 ? (
             <div className="py-5 px-4 rounded-2xl bg-[#F4F5FA]/80 dark:bg-[#1B2336]/60 border border-dashed border-[#CBD5E1] dark:border-[#2C354A] text-center">
               <p className="text-xs font-semibold text-[#64748B] dark:text-[#94A3B8]">
@@ -202,56 +207,6 @@ export function RightActivitySidebar({
             </>
           )}
         </div>
-      </div>
-
-      {/* EP Gradient Arena Summary Card */}
-      <div className="ep-hero-gradient text-white rounded-3xl p-5 space-y-4 border border-[#8652F0]/35 shadow-[0_12px_28px_rgba(134,82,240,0.18)]">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-xs font-medium text-white/75 tracking-wide">
-              Total Hadiah Turnamen
-            </p>
-            <p className="text-2xl font-display font-extrabold font-mono-tabular text-[#50F020] mt-0.5">
-              {season?.prizePool ?? 'Rp 0'}
-            </p>
-          </div>
-          <div className="w-10 h-10 rounded-2xl bg-[#8652F0]/30 border border-[#20D8CF]/35 flex items-center justify-center text-[#20D8CF] shrink-0">
-            <Trophy className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 pt-2 border-t border-white/15">
-          <div>
-            <p className="text-[11px] text-white/70">Total Tim</p>
-            <p className="text-base font-display font-bold font-mono-tabular mt-0.5">
-              {totalTeams} Tim
-            </p>
-          </div>
-          <div className="min-w-0">
-            <p className="text-[11px] text-white/70">Pemimpin Klasemen</p>
-            <p className="text-xs font-bold truncate mt-1">{leaderName}</p>
-            <p className="text-[11px] font-mono-tabular text-[#20D8CF] truncate">
-              {leaderPointsLabel}
-            </p>
-          </div>
-        </div>
-
-        {season?.skFileId ? (
-          <button
-            type="button"
-            onClick={() => onPreviewSk(season.skFileId!)}
-            className="w-full py-2.5 px-4 rounded-full bg-[#00B878] hover:bg-[#00A56B] text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm"
-          >
-            <FileText className="w-3.5 h-3.5" />
-            Lihat SK Kepanitiaan Resmi
-          </button>
-        ) : (
-          <div className="w-full py-2.5 px-4 rounded-full bg-white/10 text-white/85 text-xs font-medium text-center border border-white/15">
-            {season
-              ? `Periode ${season.startDate} s/d ${season.endDate}`
-              : 'Menunggu Season Aktif'}
-          </div>
-        )}
       </div>
     </aside>
   );
