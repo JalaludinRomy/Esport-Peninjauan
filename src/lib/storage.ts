@@ -57,7 +57,17 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
   return btoa(binary);
 }
 
+const SAFE_PREVIEW_MIME_TYPES = new Set<string>([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+]);
+
 function base64ToBlob(base64: string, mimeType: string): Blob {
+  if (!SAFE_PREVIEW_MIME_TYPES.has(mimeType)) {
+    throw new Error('Tipe berkas tidak diizinkan untuk pratinjau.');
+  }
   const binary = atob(base64);
   const len = binary.length;
   const bytes = new Uint8Array(len);

@@ -1,8 +1,10 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
 import {
+  computePasswordTag,
   hashPassword,
   signSessionToken,
   verifyPassword,
+  verifyPasswordTag,
   verifyPlaintextConstantTime,
   verifySessionToken,
   type SessionPayload,
@@ -15,7 +17,9 @@ import {
   isBotLikeAuthRequest,
   recordAuthFailure,
   safeMediaUrl,
+  safeSocialUrl,
   sanitizeBackupPayload,
+  sanitizeFileName,
   securityHeadersMiddleware,
   stripPrototypePollution,
   verifyBase64FileMagic,
@@ -214,7 +218,13 @@ async function resolveSessionUser(
     if (!envPass) return null;
     try {
       const persisted = await dbStore.getCommitteeById('acc_super_admin_primary');
-      if (persisted && persisted.active) {
+      if (persisted) {
+        if (
+          !persisted.active ||
+          !verifyPasswordTag(computePasswordTag(persisted.passwordHash), payload.tv)
+        ) {
+          return null;
+        }
         return {
           user: {
             sub: persisted.id,
@@ -232,11 +242,20 @@ async function resolveSessionUser(
     } catch {
       // Ignore if committee_accounts table is not created yet
     }
+    if (!verifyPasswordTag(computePasswordTag(envPass), payload.tv)) {
+      return null;
+    }
     return { user: payload, viaCookie };
   }
 
   const acc = await dbStore.getCommitteeById(payload.sub);
-  if (!acc || !acc.active) return null;
+  if (
+    !acc ||
+    !acc.active ||
+    !verifyPasswordTag(computePasswordTag(acc.passwordHash), payload.tv)
+  ) {
+    return null;
+  }
   return {
     user: {
       sub: acc.id,
@@ -290,24 +309,6 @@ function cleanId(val: unknown): string {
   return s;
 }
 
-function safeSocialUrl(val: unknown): string | null {
-  if (typeof val !== 'string') return null;
-  let raw = val.trim();
-  if (!raw) return null;
-  if (/^(javascript|data|vbscript|file):/i.test(raw)) return null;
-  if (!/^https?:\/\//i.test(raw)) {
-    if (!/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.test(raw)) return null;
-    raw = `https://${raw}`;
-  }
-  try {
-    const parsed = new URL(raw);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
-    return parsed.toString().slice(0, 500);
-  } catch {
-    return null;
-  }
-}
-
 export function createApiApp(): express.Express {
   const app = express();
   app.disable('x-powered-by');
@@ -342,6 +343,7 @@ export function createApiApp(): express.Express {
 
   app.use('/api', (req: Request, res: Response, next: NextFunction) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
     if (req.method === 'GET' || req.method === 'HEAD') {
       readLimiter(req, res, next);
       return;
@@ -390,8 +392,8 @@ export function createApiApp(): express.Express {
 
   app.post('/api/auth/bootstrap-admin', authLimiter, async (req: Request, res: Response) => {
     try {
-      if (isBotLikeAuthRequest(req)) {
-        res.status(403).json({ error: 'Permintaan otomatis ditolak oleh sistem keamanan.' });
+      if (!hasValidCookieCsrf(req) || isBotLikeAuthRequest(req)) {
+        res.status(403).json({ error: 'Permintaan otomatis atau lintas-asal ditolak oleh sistem keamanan.' });
         return;
       }
       const envPass = stripEnvQuotes(process.env.ADMIN_PASSWORD);
@@ -448,7 +450,10 @@ export function createApiApp(): express.Express {
         avatarUrl: null,
         avatarFileId: null,
       };
-      const token = signSessionToken(userPayload, SESSION_TTL_SECONDS);
+      const token = signSessionToken(
+        { ...userPayload, tv: computePasswordTag(passwordHash) },
+        SESSION_TTL_SECONDS,
+      );
       setSessionCookie(req, res, token);
       res.status(201).json({ token, user: userPayload });
     } catch (err) {
@@ -459,8 +464,8 @@ export function createApiApp(): express.Express {
 
   app.post('/api/auth/login', authLimiter, async (req: Request, res: Response) => {
     try {
-      if (isBotLikeAuthRequest(req)) {
-        res.status(403).json({ error: 'Permintaan otomatis ditolak oleh sistem keamanan.' });
+      if (!hasValidCookieCsrf(req) || isBotLikeAuthRequest(req)) {
+        res.status(403).json({ error: 'Permintaan otomatis atau lintas-asal ditolak oleh sistem keamanan.' });
         return;
       }
       const identifier = String(req.body?.identifier ?? '')
@@ -470,6 +475,10 @@ export function createApiApp(): express.Express {
 
       if (!identifier || !password) {
         res.status(400).json({ error: 'Username/Email dan password wajib diisi.' });
+        return;
+      }
+      if (identifier.length > 160 || password.length > 256) {
+        res.status(401).json({ error: 'Username/Email atau password salah.' });
         return;
       }
 
@@ -522,7 +531,10 @@ export function createApiApp(): express.Express {
           avatarUrl: matchedDbAcc.avatarUrl ?? null,
           avatarFileId: matchedDbAcc.avatarFileId ?? null,
         };
-        const token = signSessionToken(userPayload, SESSION_TTL_SECONDS);
+        const token = signSessionToken(
+          { ...userPayload, tv: computePasswordTag(matchedDbAcc.passwordHash) },
+          SESSION_TTL_SECONDS,
+        );
         setSessionCookie(req, res, token);
         res.json({ token, user: userPayload });
         return;
@@ -546,7 +558,10 @@ export function createApiApp(): express.Express {
           avatarUrl: null,
           avatarFileId: null,
         };
-        const token = signSessionToken(userPayload, SESSION_TTL_SECONDS);
+        const token = signSessionToken(
+          { ...userPayload, tv: computePasswordTag(envAdminPass) },
+          SESSION_TTL_SECONDS,
+        );
         setSessionCookie(req, res, token);
         res.json({ token, user: userPayload });
         return;
@@ -561,6 +576,10 @@ export function createApiApp(): express.Express {
   });
 
   app.post('/api/auth/logout', (req: Request, res: Response) => {
+    if (!hasValidCookieCsrf(req)) {
+      res.status(403).json({ error: 'Permintaan lintas-asal tidak diizinkan.' });
+      return;
+    }
     clearSessionCookie(req, res);
     res.json({ ok: true });
   });
@@ -572,7 +591,8 @@ export function createApiApp(): express.Express {
         res.status(401).json({ error: 'Sesi tidak valid atau berakhir.' });
         return;
       }
-      res.json({ user: resolved.user });
+      const { tv: _tv, ...safeUser } = resolved.user;
+      res.json({ user: safeUser });
     } catch (err) {
       console.error('[GET /api/auth/me]', err);
       res.status(500).json({ error: 'Gagal memeriksa sesi.' });
@@ -657,7 +677,10 @@ export function createApiApp(): express.Express {
           avatarUrl,
           avatarFileId,
         };
-        const token = signSessionToken(updatedUser, SESSION_TTL_SECONDS);
+        const token = signSessionToken(
+          { ...updatedUser, tv: computePasswordTag(hashToSave) },
+          SESSION_TTL_SECONDS,
+        );
         setSessionCookie(req, res, token);
         res.json({ token, user: updatedUser });
         return;
@@ -684,12 +707,13 @@ export function createApiApp(): express.Express {
         }
       }
 
+      const nextPasswordHash = passwordChanged ? hashPassword(newPassword) : acc.passwordHash;
       const updated = await dbStore.updateCommitteeProfile(acc.id, {
         displayName,
         email: nextEmail,
         avatarUrl,
         avatarFileId,
-        ...(passwordChanged ? { passwordHash: hashPassword(newPassword) } : {}),
+        ...(passwordChanged ? { passwordHash: nextPasswordHash } : {}),
       });
 
       const resolved = updated ?? acc;
@@ -702,7 +726,13 @@ export function createApiApp(): express.Express {
         avatarUrl: resolved.avatarUrl ?? null,
         avatarFileId: resolved.avatarFileId ?? null,
       };
-      const token = signSessionToken(updatedUser, SESSION_TTL_SECONDS);
+      const token = signSessionToken(
+        {
+          ...updatedUser,
+          tv: computePasswordTag(resolved.passwordHash || nextPasswordHash),
+        },
+        SESSION_TTL_SECONDS,
+      );
       setSessionCookie(req, res, token);
       res.json({ token, user: updatedUser });
     } catch (err) {
@@ -715,8 +745,8 @@ export function createApiApp(): express.Express {
 
   app.post('/api/auth/reset-credentials', authLimiter, async (req: Request, res: Response) => {
     try {
-      if (isBotLikeAuthRequest(req)) {
-        res.status(403).json({ error: 'Permintaan otomatis ditolak oleh sistem keamanan.' });
+      if (!hasValidCookieCsrf(req) || isBotLikeAuthRequest(req)) {
+        res.status(403).json({ error: 'Permintaan otomatis atau lintas-asal ditolak oleh sistem keamanan.' });
         return;
       }
       const identifier = String(req.body?.identifier ?? '')
@@ -732,6 +762,10 @@ export function createApiApp(): express.Express {
         res.status(400).json({
           error: 'Username/Email akun dan password saat ini (atau kunci pemulihan) wajib diisi.',
         });
+        return;
+      }
+      if (identifier.length > 160 || currentPassword.length > 256) {
+        res.status(401).json({ error: 'Username/Email atau password verifikasi tidak cocok.' });
         return;
       }
       if (!newEmailRaw && !newPassword) {
@@ -981,10 +1015,12 @@ export function createApiApp(): express.Express {
       if (record.category === 'team_doc') {
         const resolved = await resolveSessionUser(req);
         const user = resolved?.user;
-        if (
-          !user ||
-          (record.game !== 'all' && !canManageGame(user.role, record.game))
-        ) {
+        const allowed =
+          Boolean(user) &&
+          (record.game === 'all'
+            ? user!.role === 'super_admin'
+            : canManageGame(user!.role, record.game));
+        if (!allowed) {
           res.status(403).json({
             error: 'Berkas identitas/pembayaran tim hanya dapat diakses panitia berwenang.',
           });
@@ -1617,7 +1653,8 @@ export function createApiApp(): express.Express {
       const category = String(req.body?.category ?? '');
       const game = String(req.body?.game ?? 'all');
       const seasonId = cleanId(req.body?.seasonId);
-      const fileName = String(req.body?.fileName ?? '').trim().slice(0, 200);
+      const rawFileName = typeof req.body?.fileName === 'string' ? req.body.fileName.trim() : '';
+      const fileName = sanitizeFileName(rawFileName);
       const mimeType = String(req.body?.mimeType ?? '');
       const dataBase64 = String(req.body?.dataBase64 ?? '');
 
@@ -1635,7 +1672,7 @@ export function createApiApp(): express.Express {
         res.status(400).json({ error: 'Kategori dokumen tidak valid.' });
         return;
       }
-      if (!VALID_POST_GAMES.has(game) || !seasonId || !fileName) {
+      if (!VALID_POST_GAMES.has(game) || !seasonId || !rawFileName) {
         res.status(400).json({ error: 'Metadata dokumen tidak lengkap.' });
         return;
       }
@@ -1657,13 +1694,11 @@ export function createApiApp(): express.Express {
           res.status(403).json({ error: 'Hanya Super Admin yang dapat mengunggah dokumen ini.' });
           return;
         }
-      } else if (
-        category !== 'user_avatar' &&
-        game !== 'all' &&
-        !canManageGame(req.authUser!.role, game as GameSlug)
-      ) {
-        res.status(403).json({ error: 'Anda tidak memiliki akses ke cabang game ini.' });
-        return;
+      } else if (category !== 'user_avatar') {
+        if (!VALID_GAMES.has(game) || !canManageGame(req.authUser!.role, game as GameSlug)) {
+          res.status(403).json({ error: 'Anda tidak memiliki akses ke cabang game ini.' });
+          return;
+        }
       }
 
       const byteSize = Buffer.byteLength(dataBase64, 'base64');
@@ -1764,6 +1799,12 @@ export function createApiApp(): express.Express {
       if (!seasonId) {
         resolvedSeason = await ensureActiveSeasonForGame(game as GameSlug, req.authUser!.sub);
         seasonId = resolvedSeason.id;
+      } else {
+        const targetSeason = await dbStore.getSeason(seasonId);
+        if (targetSeason && (targetSeason.game ?? 'pubgm') !== game) {
+          res.status(403).json({ error: 'Season tersebut bukan milik divisi game ini.' });
+          return;
+        }
       }
       if (name.length < 2 || shortTag.length < 2 || rosterInput.length === 0) {
         res.status(400).json({ error: 'Nama tim, tag, dan minimal 1 pemain roster wajib diisi.' });
@@ -1930,13 +1971,18 @@ export function createApiApp(): express.Express {
         return;
       }
 
-      const [team, teamPlayers, existingDuplicate, existingPlacement] = await Promise.all([
+      const [season, team, teamPlayers, existingDuplicate, existingPlacement] = await Promise.all([
+        dbStore.getSeason(seasonId),
         dbStore.getTeam(teamId),
         dbStore.listTeamPlayers(teamId),
         dbStore.findDuplicateMatchResult(seasonId, game, matchNumber, teamId),
         dbStore.findDuplicateMatchPlacement(seasonId, game, matchNumber, placement),
       ]);
 
+      if (season && (season.game ?? 'pubgm') !== game) {
+        res.status(403).json({ error: 'Season tersebut bukan milik divisi game ini.' });
+        return;
+      }
       if (!team || team.game !== game || team.seasonId !== seasonId) {
         res.status(404).json({ error: 'Tim tidak ditemukan pada cabang/season ini.' });
         return;
@@ -2068,6 +2114,12 @@ export function createApiApp(): express.Express {
         if (!seasonId) {
           resolvedSeason = await ensureActiveSeasonForGame('ml', req.authUser!.sub);
           seasonId = resolvedSeason.id;
+        } else {
+          const targetSeason = await dbStore.getSeason(seasonId);
+          if (targetSeason && (targetSeason.game ?? 'pubgm') !== 'ml') {
+            res.status(403).json({ error: 'Season tersebut bukan milik divisi Mobile Legends.' });
+            return;
+          }
         }
         const t = await dbStore.listTeams(seasonId, 'ml');
         const prefix = `ml_${Date.now().toString(36)}`;
@@ -2186,6 +2238,12 @@ export function createApiApp(): express.Express {
       if (!seasonId) {
         resolvedSeason = await ensureActiveSeasonForGame('ml', req.authUser!.sub);
         seasonId = resolvedSeason.id;
+      } else {
+        const targetSeason = await dbStore.getSeason(seasonId);
+        if (targetSeason && (targetSeason.game ?? 'pubgm') !== 'ml') {
+          res.status(403).json({ error: 'Season tersebut bukan milik divisi Mobile Legends.' });
+          return;
+        }
       }
 
       const mlTeams = await dbStore.listTeams(seasonId, 'ml');
@@ -2351,6 +2409,17 @@ export function createApiApp(): express.Express {
     } catch (err) {
       console.error('[DELETE /api/ml-brackets/:id]', err);
       res.status(500).json({ error: 'Gagal menghapus match bracket.' });
+    }
+  });
+
+  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    if (err instanceof SyntaxError && 'body' in err) {
+      res.status(400).json({ error: 'Format permintaan JSON tidak valid.' });
+      return;
+    }
+    console.error('[ExpressError]', err);
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Terjadi kesalahan internal server.' });
     }
   });
 

@@ -14,10 +14,39 @@ export function isBuiltInStockPhoto(url?: string | null): boolean {
 export function sanitizeRealMediaUrl(url?: string | null): string | null {
   if (!url) return null;
   const trimmed = url.trim();
-  if (!trimmed || trimmed.startsWith('svg:') || isBuiltInStockPhoto(trimmed)) {
+  if (
+    !trimmed ||
+    trimmed.startsWith('svg:') ||
+    isBuiltInStockPhoto(trimmed) ||
+    /[\u0000-\u001f\u007f]/.test(trimmed) ||
+    /^(javascript|data|vbscript|file):/i.test(trimmed)
+  ) {
     return null;
   }
-  return trimmed;
+  if (trimmed.startsWith('/')) {
+    if (
+      trimmed.startsWith('//') ||
+      trimmed.startsWith('/\\') ||
+      trimmed.includes('\\') ||
+      trimmed.includes('..')
+    ) {
+      return null;
+    }
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (
+      parsed.protocol !== 'https:' &&
+      parsed.protocol !== 'http:' &&
+      parsed.protocol !== 'blob:'
+    ) {
+      return null;
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
 }
 
 /**

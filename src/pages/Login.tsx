@@ -252,6 +252,18 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
             </div>
           ) : authSession.needsAdminSetup ? (
             <form onSubmit={handleBootstrapAdmin} className="space-y-4">
+              <div className="sr-only" aria-hidden="true">
+                <label htmlFor="hp-website-setup">Website</label>
+                <input
+                  id="hp-website-setup"
+                  name="website"
+                  type="text"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={website}
+                  onChange={(e) => setWebsite(e.target.value)}
+                />
+              </div>
               <div className="p-3.5 rounded-2xl bg-[#8652F0]/10 dark:bg-[#8652F0]/20 border border-[#8652F0]/30 text-xs text-[#12161F] dark:text-[#F1F5F9] space-y-1">
                 <p className="font-bold text-[#8652F0] dark:text-[#C4B5FD]">
                   Aktivasi Akun Admin Awal
@@ -326,6 +338,18 @@ export function Login({ authSession, onGoHome, onGoDashboard }: LoginProps) {
             </form>
           ) : mode === 'reset' ? (
             <form onSubmit={handleResetCredentials} className="space-y-4">
+              <div className="sr-only" aria-hidden="true">
+                <label htmlFor="hp-website-reset">Website</label>
+                <input
+                  id="hp-website-reset"
+                  name="website"
+                  type="text"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={website}
+                  onChange={(e) => setWebsite(e.target.value)}
+                />
+              </div>
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
                   Username atau Email Akun

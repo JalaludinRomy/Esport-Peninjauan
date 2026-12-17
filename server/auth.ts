@@ -47,6 +47,22 @@ export function verifyPlaintextConstantTime(a: string, b: string): boolean {
   return crypto.timingSafeEqual(digestA, digestB);
 }
 
+export function computePasswordTag(passwordHashOrSecret: string): string {
+  return crypto
+    .createHmac('sha256', getSigningSecret())
+    .update(`tv:${passwordHashOrSecret}`)
+    .digest('hex')
+    .slice(0, 16);
+}
+
+export function verifyPasswordTag(expectedTag: string, actualTag?: string | null): boolean {
+  if (!actualTag || actualTag.length !== expectedTag.length) return false;
+  const a = Buffer.from(expectedTag, 'utf8');
+  const b = Buffer.from(actualTag, 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
 export interface SessionPayload {
   sub: string;
   username: string;
@@ -55,6 +71,7 @@ export interface SessionPayload {
   role: CommitteeRole;
   avatarUrl?: string | null;
   avatarFileId?: string | null;
+  tv?: string;
   exp: number;
 }
 

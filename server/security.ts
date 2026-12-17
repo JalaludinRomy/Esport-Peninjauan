@@ -14,12 +14,16 @@ interface LockoutEntry {
 
 const rateBuckets = new Map<string, RateBucket>();
 const authLockouts = new Map<string, LockoutEntry>();
+const globalIdentifierLockouts = new Map<string, LockoutEntry>();
 
 const CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
+const MAX_TRACKED_ENTRIES = 10_000;
 let lastCleanupAt = Date.now();
 
 function cleanupExpiredMaps(now: number) {
-  if (now - lastCleanupAt < CLEANUP_INTERVAL_MS) return;
+  if (now - lastCleanupAt < CLEANUP_INTERVAL_MS && rateBuckets.size < MAX_TRACKED_ENTRIES) {
+    return;
+  }
   lastCleanupAt = now;
   for (const [k, b] of rateBuckets.entries()) {
     if (b.resetAt <= now) rateBuckets.delete(k);
@@ -29,14 +33,36 @@ function cleanupExpiredMaps(now: number) {
       authLockouts.delete(k);
     }
   }
+  for (const [k, entry] of globalIdentifierLockouts.entries()) {
+    if (entry.lockedUntil <= now && now - entry.lastAttemptAt > 30 * 60 * 1000) {
+      globalIdentifierLockouts.delete(k);
+    }
+  }
+  // Hard cap against memory exhaustion under botnet floods
+  if (rateBuckets.size > MAX_TRACKED_ENTRIES) {
+    const excess = rateBuckets.size - MAX_TRACKED_ENTRIES;
+    let deleted = 0;
+    for (const k of rateBuckets.keys()) {
+      rateBuckets.delete(k);
+      deleted += 1;
+      if (deleted >= excess) break;
+    }
+  }
+  if (authLockouts.size > MAX_TRACKED_ENTRIES) {
+    const excess = authLockouts.size - MAX_TRACKED_ENTRIES;
+    let deleted = 0;
+    for (const k of authLockouts.keys()) {
+      authLockouts.delete(k);
+      deleted += 1;
+      if (deleted >= excess) break;
+    }
+  }
 }
 
 export function getClientIp(req: Request): string {
-  const xff = req.headers['x-forwarded-for'];
-  if (typeof xff === 'string' && xff.trim()) {
-    return xff.split(',')[0].trim().slice(0, 64);
-  }
-  return (req.ip || req.socket?.remoteAddress || 'unknown').slice(0, 64);
+  // Use Express's trust-proxy-verified req.ip instead of raw client-spoofable X-Forwarded-For[0]
+  const trustedIp = req.ip || req.socket?.remoteAddress || 'unknown';
+  return trustedIp.replace(/^::ffff:/, '').trim().slice(0, 64) || 'unknown';
 }
 
 export function createRateLimiter(options: {
@@ -80,7 +106,9 @@ export function createRateLimiter(options: {
 }
 
 const MAX_LOGIN_FAILURES = 7;
+const MAX_GLOBAL_ID_FAILURES = 20;
 const LOCKOUT_DURATION_MS = 15 * 60 * 1000;
+const GLOBAL_LOCKOUT_DURATION_MS = 10 * 60 * 1000;
 
 export function getAuthLockoutStatus(
   ip: string,
@@ -88,13 +116,20 @@ export function getAuthLockoutStatus(
 ): { locked: boolean; retryAfterSec: number } {
   const now = Date.now();
   cleanupExpiredMaps(now);
-  const key = `${ip}::${identifier.toLowerCase()}`;
+  const cleanId = identifier.toLowerCase();
+  const key = `${ip}::${cleanId}`;
   const entry = authLockouts.get(key);
-  if (!entry) return { locked: false, retryAfterSec: 0 };
-  if (entry.lockedUntil > now) {
+  if (entry && entry.lockedUntil > now) {
     return {
       locked: true,
       retryAfterSec: Math.max(1, Math.ceil((entry.lockedUntil - now) / 1000)),
+    };
+  }
+  const globalEntry = globalIdentifierLockouts.get(cleanId);
+  if (globalEntry && globalEntry.lockedUntil > now) {
+    return {
+      locked: true,
+      retryAfterSec: Math.max(1, Math.ceil((globalEntry.lockedUntil - now) / 1000)),
     };
   }
   return { locked: false, retryAfterSec: 0 };
@@ -102,7 +137,8 @@ export function getAuthLockoutStatus(
 
 export function recordAuthFailure(ip: string, identifier: string): void {
   const now = Date.now();
-  const key = `${ip}::${identifier.toLowerCase()}`;
+  const cleanId = identifier.toLowerCase();
+  const key = `${ip}::${cleanId}`;
   const existing = authLockouts.get(key);
   const nextFailures =
     existing && now - existing.lastAttemptAt < 30 * 60 * 1000
@@ -115,11 +151,29 @@ export function recordAuthFailure(ip: string, identifier: string): void {
     lockedUntil,
     lastAttemptAt: now,
   });
+
+  const gExisting = globalIdentifierLockouts.get(cleanId);
+  const gFailures =
+    gExisting && now - gExisting.lastAttemptAt < 20 * 60 * 1000
+      ? gExisting.failures + 1
+      : 1;
+  const gLockedUntil =
+    gFailures >= MAX_GLOBAL_ID_FAILURES ? now + GLOBAL_LOCKOUT_DURATION_MS : 0;
+  globalIdentifierLockouts.set(cleanId, {
+    failures: gFailures,
+    lockedUntil: gLockedUntil,
+    lastAttemptAt: now,
+  });
 }
 
 export function clearAuthFailure(ip: string, identifier: string): void {
-  authLockouts.delete(`${ip}::${identifier.toLowerCase()}`);
+  const cleanId = identifier.toLowerCase();
+  authLockouts.delete(`${ip}::${cleanId}`);
+  globalIdentifierLockouts.delete(cleanId);
 }
+
+const BOT_UA_PATTERN =
+  /sqlmap|nikto|nuclei|masscan|nmap|dirbuster|gobuster|wpscan|acunetix|havij|python-requests|aiohttp|httpx|scrapy|libwww-perl|headlesschrome|puppeteer|playwright|selenium|phantomjs|go-http-client|wget/i;
 
 export function isBotLikeAuthRequest(req: Request): boolean {
   const body = req.body as Record<string, unknown> | undefined;
@@ -130,8 +184,8 @@ export function isBotLikeAuthRequest(req: Request): boolean {
   if (body && typeof body.hpField === 'string' && body.hpField.trim().length > 0) {
     return true;
   }
-  const ua = String(req.headers['user-agent'] ?? '').toLowerCase();
-  if (!ua || /sqlmap|nikto|nuclei|masscan|nmap|dirbuster|gobuster|wpscan|acunetix|havij/i.test(ua)) {
+  const ua = String(req.headers['user-agent'] ?? '').trim();
+  if (!ua || ua.length < 8 || BOT_UA_PATTERN.test(ua)) {
     return true;
   }
   return false;
@@ -147,6 +201,7 @@ export function securityHeadersMiddleware(
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
   res.setHeader('X-DNS-Prefetch-Control', 'off');
+  res.setHeader('Content-Security-Policy', "base-uri 'self'; object-src 'none'");
   if (req.secure || req.headers['x-forwarded-proto'] === 'https') {
     res.setHeader(
       'Strict-Transport-Security',
@@ -209,15 +264,25 @@ export function safeMediaUrl(val: unknown, allowSvgPrefix = false): string | nul
   if (typeof val !== 'string') return null;
   const trimmed = val.trim().slice(0, 300);
   if (!trimmed) return null;
+  // Block control chars, backslash protocol tricks, and traversal
+  if (/[\u0000-\u001f\u007f]/.test(trimmed)) return null;
   if (
     allowSvgPrefix &&
-    (/^(?:svg:[a-z0-9_-]{1,32}|doc_[a-z0-9_-]{4,80}|gdrive_[a-z0-9_-]{4,140})$/i.test(
+    /^(?:svg:[a-z0-9_-]{1,32}|doc_[a-z0-9_-]{4,80}|gdrive_[a-z0-9_-]{4,140})$/i.test(
       trimmed,
-    ))
+    )
   ) {
     return trimmed;
   }
-  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+  if (trimmed.startsWith('/')) {
+    if (
+      trimmed.startsWith('//') ||
+      trimmed.startsWith('/\\') ||
+      trimmed.includes('\\') ||
+      trimmed.includes('..')
+    ) {
+      return null;
+    }
     return trimmed;
   }
   try {
@@ -229,6 +294,37 @@ export function safeMediaUrl(val: unknown, allowSvgPrefix = false): string | nul
   } catch {
     return null;
   }
+}
+
+export function safeSocialUrl(val: unknown): string | null {
+  if (typeof val !== 'string') return null;
+  let raw = val.trim();
+  if (!raw || /[\u0000-\u001f\u007f]/.test(raw)) return null;
+  if (/^(javascript|data|vbscript|file):/i.test(raw)) return null;
+  if (!/^https?:\/\//i.test(raw)) {
+    if (!/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.test(raw)) return null;
+    raw = `https://${raw}`;
+  }
+  try {
+    const parsed = new URL(raw);
+    if (parsed.username || parsed.password) return null;
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    if (isPrivateOrMetadataHost(parsed.hostname)) return null;
+    return parsed.toString().slice(0, 500);
+  } catch {
+    return null;
+  }
+}
+
+export function sanitizeFileName(raw: unknown): string {
+  const s = typeof raw === 'string' ? raw : '';
+  const stripped = s
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .replace(/[/\\]+/g, '_')
+    .replace(/\.\.+/g, '.')
+    .trim()
+    .slice(0, 200);
+  return stripped || 'dokumen';
 }
 
 export function verifyBase64FileMagic(
@@ -267,6 +363,9 @@ export function verifyBase64FileMagic(
 }
 
 const VALID_GAMES = new Set<GameSlug>(['pubgm', 'ml', 'ff']);
+const VALID_POST_GAMES = new Set<string>(['all', 'pubgm', 'ml', 'ff']);
+const VALID_CATEGORIES = new Set<string>(['PENGUMUMAN', 'JADWAL', 'HASIL', 'ATURAN']);
+const VALID_STATUSES = new Set<string>(['DONE', 'LIVE', 'WAITING']);
 
 export function sanitizeBackupPayload(rawBody: unknown): {
   valid: boolean;
@@ -303,8 +402,88 @@ export function sanitizeBackupPayload(rawBody: unknown): {
       return {
         ...item,
         game: VALID_GAMES.has(g as GameSlug) ? g : 'pubgm',
+        name: String(item.name ?? 'Season').slice(0, 120),
+        status: item.status === 'ARCHIVED' ? 'ARCHIVED' : 'ACTIVE',
       };
     });
+  }
+
+  if (Array.isArray(clean.posts)) {
+    clean.posts = clean.posts.map((p) => {
+      const item = (p && typeof p === 'object' ? p : {}) as Record<string, unknown>;
+      const g = String(item.game ?? 'all');
+      const cat = String(item.category ?? 'PENGUMUMAN');
+      return {
+        ...item,
+        game: VALID_POST_GAMES.has(g) ? g : 'all',
+        category: VALID_CATEGORIES.has(cat) ? cat : 'PENGUMUMAN',
+        title: String(item.title ?? '').slice(0, 140),
+        content: String(item.content ?? '').slice(0, 2500),
+        coverImageUrl: safeMediaUrl(item.coverImageUrl),
+      };
+    });
+  }
+
+  if (Array.isArray(clean.teams)) {
+    clean.teams = clean.teams.map((t) => {
+      const item = (t && typeof t === 'object' ? t : {}) as Record<string, unknown>;
+      const g = String(item.game ?? 'pubgm');
+      return {
+        ...item,
+        game: VALID_GAMES.has(g as GameSlug) ? g : 'pubgm',
+        name: String(item.name ?? '').slice(0, 80),
+        shortTag: String(item.shortTag ?? '').slice(0, 12),
+        crestUrl: safeMediaUrl(item.crestUrl, true) ?? 'svg:sage',
+        status: item.status === 'PENDING' ? 'PENDING' : 'VERIFIED',
+      };
+    });
+  }
+
+  if (Array.isArray(clean.players)) {
+    clean.players = clean.players.map((p) => {
+      const item = (p && typeof p === 'object' ? p : {}) as Record<string, unknown>;
+      const g = String(item.game ?? 'pubgm');
+      return {
+        ...item,
+        game: VALID_GAMES.has(g as GameSlug) ? g : 'pubgm',
+        nickname: String(item.nickname ?? '').slice(0, 60),
+        photoUrl: safeMediaUrl(item.photoUrl),
+      };
+    });
+  }
+
+  if (Array.isArray(clean.activityFeed)) {
+    clean.activityFeed = clean.activityFeed.map((f) => {
+      const item = (f && typeof f === 'object' ? f : {}) as Record<string, unknown>;
+      const g = String(item.game ?? 'all');
+      const st = String(item.status ?? 'DONE');
+      return {
+        ...item,
+        game: VALID_POST_GAMES.has(g) ? g : 'all',
+        status: VALID_STATUSES.has(st) ? st : 'DONE',
+        crestUrl: safeMediaUrl(item.crestUrl, true) ?? 'svg:sage',
+      };
+    });
+  }
+
+  if (clean.siteSettings && typeof clean.siteSettings === 'object' && !Array.isArray(clean.siteSettings)) {
+    const ss = clean.siteSettings as Record<string, unknown>;
+    clean.siteSettings = {
+      ...ss,
+      siteName: String(ss.siteName ?? 'Esport Peninjauan').slice(0, 60),
+      webLogoUrl: safeMediaUrl(ss.webLogoUrl),
+      faviconUrl: safeMediaUrl(ss.faviconUrl),
+      pubgmLogoUrl: null,
+      pubgmLogoFileId: null,
+      mlLogoUrl: null,
+      mlLogoFileId: null,
+      ffLogoUrl: null,
+      ffLogoFileId: null,
+      whatsappUrl: safeSocialUrl(ss.whatsappUrl),
+      youtubeUrl: safeSocialUrl(ss.youtubeUrl),
+      tiktokUrl: safeSocialUrl(ss.tiktokUrl),
+      facebookUrl: safeSocialUrl(ss.facebookUrl),
+    };
   }
 
   return { valid: true, data: clean };

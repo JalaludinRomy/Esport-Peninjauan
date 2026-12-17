@@ -9,6 +9,32 @@ interface FilePreviewModalProps {
   onClose: () => void;
 }
 
+function safePreviewUrl(
+  raw: string | null | undefined,
+  allowBlob: boolean,
+): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (allowBlob && trimmed.startsWith('blob:')) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (
+      parsed.protocol === 'https:' &&
+      (parsed.hostname === 'drive.google.com' ||
+        parsed.hostname === 'docs.google.com' ||
+        parsed.hostname.endsWith('.googleusercontent.com'))
+    ) {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function FilePreviewModal({ fileId, onClose }: FilePreviewModalProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,12 +63,18 @@ export function FilePreviewModal({ fileId, onClose }: FilePreviewModalProps) {
           }
           return;
         }
-        if (!res.isExternalEmbed && res.objectUrl.startsWith('blob:')) {
-          createdUrl = res.objectUrl;
+        const safeObject = safePreviewUrl(res.objectUrl, !res.isExternalEmbed);
+        const safeWebView = safePreviewUrl(res.webViewLink, false);
+        if (!res.isExternalEmbed && safeObject?.startsWith('blob:')) {
+          createdUrl = safeObject;
+        }
+        if (!safeObject) {
+          setError('Tautan pratinjau dokumen tidak memenuhi validasi keamanan.');
+          return;
         }
         setMeta(res.meta);
-        setObjectUrl(res.objectUrl);
-        setWebViewLink(res.webViewLink ?? null);
+        setObjectUrl(safeObject);
+        setWebViewLink(safeWebView);
         setIsExternalEmbed(Boolean(res.isExternalEmbed));
       })
       .catch((err) => {
