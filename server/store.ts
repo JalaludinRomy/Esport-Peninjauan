@@ -79,6 +79,10 @@ const DEFAULT_SITE_SETTINGS: SiteSettings = {
   mlLogoFileId: null,
   ffLogoUrl: null,
   ffLogoFileId: null,
+  whatsappUrl: null,
+  youtubeUrl: null,
+  tiktokUrl: null,
+  facebookUrl: null,
   updatedBy: 'system',
   updatedAt: null,
 };
@@ -155,6 +159,10 @@ function mapSiteSettings(row: Record<string, unknown>): SiteSettings {
     mlLogoFileId: (row.ml_logo_file_id as string | null) ?? null,
     ffLogoUrl: (row.ff_logo_url as string | null) ?? null,
     ffLogoFileId: (row.ff_logo_file_id as string | null) ?? null,
+    whatsappUrl: (row.whatsapp_url as string | null) ?? null,
+    youtubeUrl: (row.youtube_url as string | null) ?? null,
+    tiktokUrl: (row.tiktok_url as string | null) ?? null,
+    facebookUrl: (row.facebook_url as string | null) ?? null,
     updatedBy: String(row.updated_by ?? 'system'),
     updatedAt: (row.updated_at as string | null) ?? null,
   };
@@ -1654,6 +1662,39 @@ export const dbStore = {
       if (!('favicon_file_id' in row) && mem.siteSettings.faviconFileId) {
         mapped.faviconFileId = mem.siteSettings.faviconFileId;
       }
+      if (
+        !('whatsapp_url' in row) ||
+        !('youtube_url' in row) ||
+        !('tiktok_url' in row) ||
+        !('facebook_url' in row)
+      ) {
+        try {
+          const { data: socialDoc } = await supabase
+            .from('stored_documents')
+            .select('data_base64')
+            .eq('id', 'site_social_links_default')
+            .maybeSingle();
+          if (socialDoc?.data_base64) {
+            const parsed = JSON.parse(
+              Buffer.from(String(socialDoc.data_base64), 'base64').toString('utf8'),
+            ) as Partial<SiteSettings>;
+            if (mapped.whatsappUrl === null && parsed.whatsappUrl !== undefined) {
+              mapped.whatsappUrl = parsed.whatsappUrl ?? null;
+            }
+            if (mapped.youtubeUrl === null && parsed.youtubeUrl !== undefined) {
+              mapped.youtubeUrl = parsed.youtubeUrl ?? null;
+            }
+            if (mapped.tiktokUrl === null && parsed.tiktokUrl !== undefined) {
+              mapped.tiktokUrl = parsed.tiktokUrl ?? null;
+            }
+            if (mapped.facebookUrl === null && parsed.facebookUrl !== undefined) {
+              mapped.facebookUrl = parsed.facebookUrl ?? null;
+            }
+          }
+        } catch {
+          // Ignore fallback read errors
+        }
+      }
       mem.siteSettings = mapped;
       siteSettingsCache = { value: mapped, expiresAt: now + CACHE_TTL_MS };
       return mapped;
@@ -1688,18 +1729,59 @@ export const dbStore = {
         updated_by: full.updatedBy,
         updated_at: now,
       };
-      const { error } = await supabase.from('site_settings').upsert({
+      const extendedPayload = {
         ...basePayload,
         favicon_url: full.faviconUrl ?? null,
         favicon_file_id: full.faviconFileId ?? null,
-      });
-      if (error && error.message.toLowerCase().includes('favicon')) {
-        const { error: fallbackErr } = await supabase
-          .from('site_settings')
-          .upsert(basePayload);
-        assertOk(fallbackErr, 'site_settings.upsert');
-        siteSettingsCache = { value: full, expiresAt: Date.now() + CACHE_TTL_MS };
-        return full;
+        whatsapp_url: full.whatsappUrl ?? null,
+        youtube_url: full.youtubeUrl ?? null,
+        tiktok_url: full.tiktokUrl ?? null,
+        facebook_url: full.facebookUrl ?? null,
+      };
+
+      // Always persist social links in stored_documents so they survive restarts even without extra columns
+      try {
+        const socialJson = JSON.stringify({
+          whatsappUrl: full.whatsappUrl ?? null,
+          youtubeUrl: full.youtubeUrl ?? null,
+          tiktokUrl: full.tiktokUrl ?? null,
+          facebookUrl: full.facebookUrl ?? null,
+        });
+        const socialB64 = Buffer.from(socialJson, 'utf8').toString('base64');
+        await supabase.from('stored_documents').upsert({
+          id: 'site_social_links_default',
+          category: 'brand_logo',
+          game: 'all',
+          season_id: 'default',
+          file_name: 'social-links.json',
+          mime_type: 'application/pdf',
+          file_size: Buffer.byteLength(socialJson, 'utf8'),
+          data_base64: socialB64,
+          uploaded_by: full.updatedBy,
+          created_at: now,
+        });
+      } catch {
+        // Non-fatal fallback
+      }
+
+      const { error } = await supabase.from('site_settings').upsert(extendedPayload);
+      if (error) {
+        const errLow = error.message.toLowerCase();
+        if (
+          errLow.includes('favicon') ||
+          errLow.includes('whatsapp_url') ||
+          errLow.includes('youtube_url') ||
+          errLow.includes('tiktok_url') ||
+          errLow.includes('facebook_url') ||
+          errLow.includes('column')
+        ) {
+          const { error: fallbackErr } = await supabase
+            .from('site_settings')
+            .upsert(basePayload);
+          assertOk(fallbackErr, 'site_settings.upsert');
+          siteSettingsCache = { value: full, expiresAt: Date.now() + CACHE_TTL_MS };
+          return full;
+        }
       }
       assertOk(error, 'site_settings.upsert');
       siteSettingsCache = { value: full, expiresAt: Date.now() + CACHE_TTL_MS };
@@ -2244,12 +2326,18 @@ export const dbStore = {
           siteName: payload.siteSettings.siteName || 'Esport Peninjauan',
           webLogoUrl: payload.siteSettings.webLogoUrl ?? null,
           webLogoFileId: payload.siteSettings.webLogoFileId ?? null,
+          faviconUrl: payload.siteSettings.faviconUrl ?? null,
+          faviconFileId: payload.siteSettings.faviconFileId ?? null,
           pubgmLogoUrl: payload.siteSettings.pubgmLogoUrl ?? null,
           pubgmLogoFileId: payload.siteSettings.pubgmLogoFileId ?? null,
           mlLogoUrl: payload.siteSettings.mlLogoUrl ?? null,
           mlLogoFileId: payload.siteSettings.mlLogoFileId ?? null,
           ffLogoUrl: payload.siteSettings.ffLogoUrl ?? null,
           ffLogoFileId: payload.siteSettings.ffLogoFileId ?? null,
+          whatsappUrl: payload.siteSettings.whatsappUrl ?? null,
+          youtubeUrl: payload.siteSettings.youtubeUrl ?? null,
+          tiktokUrl: payload.siteSettings.tiktokUrl ?? null,
+          facebookUrl: payload.siteSettings.facebookUrl ?? null,
           updatedBy: payload.siteSettings.updatedBy || 'backup_import',
         });
       }

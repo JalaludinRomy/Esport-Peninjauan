@@ -10,6 +10,7 @@ import { GAME_META } from './assets.ts';
 import { getInitials, sanitizeRealMediaUrl } from './initials.ts';
 import { rankMvpPlayers } from './scoring.ts';
 import { fetchCachedImageUrl } from './storage.ts';
+import { getOfficialGameLogoDataUrl } from '../components/shared/GameLogo.tsx';
 
 export type PosterKind =
   | 'pubgm_standings'
@@ -261,25 +262,12 @@ export async function renderTournamentPoster(
   const padX = 56;
   const headerY = 48;
 
-  const gameLogoUrl =
-    game === 'pubgm'
-      ? input.siteSettings?.pubgmLogoUrl
-      : game === 'ml'
-        ? input.siteSettings?.mlLogoUrl
-        : input.siteSettings?.ffLogoUrl;
-  const gameLogoFileId =
-    game === 'pubgm'
-      ? input.siteSettings?.pubgmLogoFileId
-      : game === 'ml'
-        ? input.siteSettings?.mlLogoFileId
-        : input.siteSettings?.ffLogoFileId;
-
   const [brandImg, gameImg] = await Promise.all([
     resolveSafeCanvasImage(
       input.siteSettings?.webLogoUrl,
       input.siteSettings?.webLogoFileId,
     ),
-    resolveSafeCanvasImage(gameLogoUrl, gameLogoFileId),
+    resolveSafeCanvasImage(getOfficialGameLogoDataUrl(game)),
   ]);
 
   if (brandImg) {

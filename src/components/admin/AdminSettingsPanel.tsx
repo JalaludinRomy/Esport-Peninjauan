@@ -11,6 +11,7 @@ import {
   ExternalLink,
   FolderTree,
   Image as ImageIcon,
+  Link2,
   Loader2,
   LogOut,
   RefreshCw,
@@ -19,7 +20,7 @@ import {
   ShieldAlert,
   Upload,
 } from 'lucide-react';
-import type { DocumentMimeType, GameSlug, SiteSettings } from '../../types/database.ts';
+import type { DocumentMimeType, SiteSettings } from '../../types/database.ts';
 import {
   apiGet,
   apiPatch,
@@ -27,7 +28,6 @@ import {
   setAuthSession,
   type AuthUserProfile,
 } from '../../lib/api.ts';
-import { GAME_META } from '../../lib/assets.ts';
 import { sanitizeRealMediaUrl } from '../../lib/initials.ts';
 import {
   isGoogleDriveFileId,
@@ -43,7 +43,7 @@ import { SUPABASE_SCHEMA_SQL } from '../../lib/schemaSql.ts';
 import { useToast } from '../../lib/toast.tsx';
 import { useAuthSession, useSiteSettingsRealtime } from '../../lib/tournamentHooks.ts';
 import { FileUploader } from '../shared/FileUploader.tsx';
-import { GameLogo, WebBrandLogo } from '../shared/GameLogo.tsx';
+import { WebBrandLogo } from '../shared/GameLogo.tsx';
 
 interface DbSummaryResponse {
   mode: 'supabase' | 'memory';
@@ -101,20 +101,11 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
   const [faviconFileName, setFaviconFileName] = useState<string | null>(null);
   const [faviconMime, setFaviconMime] = useState<DocumentMimeType | null>(null);
 
-  const [pubgmLogoUrl, setPubgmLogoUrl] = useState('');
-  const [pubgmLogoFileId, setPubgmLogoFileId] = useState<string | null>(null);
-  const [pubgmLogoFileName, setPubgmLogoFileName] = useState<string | null>(null);
-  const [pubgmLogoMime, setPubgmLogoMime] = useState<DocumentMimeType | null>(null);
-
-  const [mlLogoUrl, setMlLogoUrl] = useState('');
-  const [mlLogoFileId, setMlLogoFileId] = useState<string | null>(null);
-  const [mlLogoFileName, setMlLogoFileName] = useState<string | null>(null);
-  const [mlLogoMime, setMlLogoMime] = useState<DocumentMimeType | null>(null);
-
-  const [ffLogoUrl, setFfLogoUrl] = useState('');
-  const [ffLogoFileId, setFfLogoFileId] = useState<string | null>(null);
-  const [ffLogoFileName, setFfLogoFileName] = useState<string | null>(null);
-  const [ffLogoMime, setFfLogoMime] = useState<DocumentMimeType | null>(null);
+  // Social Media Footer links state
+  const [whatsappUrl, setWhatsappUrl] = useState('');
+  const [youtubeUrl, setYoutubeUrl] = useState('');
+  const [tiktokUrl, setTiktokUrl] = useState('');
+  const [facebookUrl, setFacebookUrl] = useState('');
 
   const [savingSettings, setSavingSettings] = useState(false);
 
@@ -232,15 +223,12 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
       setDriveFiles([]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [driveAuth.connected, webLogoFileId, faviconFileId, pubgmLogoFileId, mlLogoFileId, ffLogoFileId, authUser?.avatarFileId]);
+  }, [driveAuth.connected, webLogoFileId, faviconFileId, authUser?.avatarFileId]);
 
   const assetLocationChecks = [
     { label: 'Foto Profil Akun', fileId: authUser?.avatarFileId ?? null },
     { label: 'Logo Web Utama', fileId: webLogoFileId },
     { label: 'Logo Falcon / Favicon', fileId: faviconFileId },
-    { label: 'Logo PUBGM', fileId: pubgmLogoFileId },
-    { label: 'Logo Mobile Legends', fileId: mlLogoFileId },
-    { label: 'Logo Free Fire', fileId: ffLogoFileId },
   ];
 
   const pendingCloudItemsCount = assetLocationChecks.filter(
@@ -257,12 +245,6 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
         webLogoUrl: string | null;
         faviconFileId: string | null;
         faviconUrl: string | null;
-        pubgmLogoFileId: string | null;
-        pubgmLogoUrl: string | null;
-        mlLogoFileId: string | null;
-        mlLogoUrl: string | null;
-        ffLogoFileId: string | null;
-        ffLogoUrl: string | null;
       }> = {};
 
       if (webLogoFileId && !isGoogleDriveFileId(webLogoFileId)) {
@@ -294,54 +276,6 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
         setFaviconMime(res.mimeType);
         settingsPatch.faviconFileId = res.fileId;
         settingsPatch.faviconUrl = null;
-        movedCount += 1;
-      }
-
-      if (pubgmLogoFileId && !isGoogleDriveFileId(pubgmLogoFileId)) {
-        const res = await migrateCloudDocToGoogleDrive({
-          fileId: pubgmLogoFileId,
-          category: 'brand_logo',
-          folderType: 'game_logo',
-          game: 'pubgm',
-          seasonId,
-        });
-        setPubgmLogoFileId(res.fileId);
-        setPubgmLogoFileName(res.fileName);
-        setPubgmLogoMime(res.mimeType);
-        settingsPatch.pubgmLogoFileId = res.fileId;
-        settingsPatch.pubgmLogoUrl = null;
-        movedCount += 1;
-      }
-
-      if (mlLogoFileId && !isGoogleDriveFileId(mlLogoFileId)) {
-        const res = await migrateCloudDocToGoogleDrive({
-          fileId: mlLogoFileId,
-          category: 'brand_logo',
-          folderType: 'game_logo',
-          game: 'ml',
-          seasonId,
-        });
-        setMlLogoFileId(res.fileId);
-        setMlLogoFileName(res.fileName);
-        setMlLogoMime(res.mimeType);
-        settingsPatch.mlLogoFileId = res.fileId;
-        settingsPatch.mlLogoUrl = null;
-        movedCount += 1;
-      }
-
-      if (ffLogoFileId && !isGoogleDriveFileId(ffLogoFileId)) {
-        const res = await migrateCloudDocToGoogleDrive({
-          fileId: ffLogoFileId,
-          category: 'brand_logo',
-          folderType: 'game_logo',
-          game: 'ff',
-          seasonId,
-        });
-        setFfLogoFileId(res.fileId);
-        setFfLogoFileName(res.fileName);
-        setFfLogoMime(res.mimeType);
-        settingsPatch.ffLogoFileId = res.fileId;
-        settingsPatch.ffLogoUrl = null;
         movedCount += 1;
       }
 
@@ -402,12 +336,10 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
       webLogoFileId: settings.webLogoFileId,
       faviconUrl: settings.faviconUrl,
       faviconFileId: settings.faviconFileId,
-      pubgmLogoUrl: settings.pubgmLogoUrl,
-      pubgmLogoFileId: settings.pubgmLogoFileId,
-      mlLogoUrl: settings.mlLogoUrl,
-      mlLogoFileId: settings.mlLogoFileId,
-      ffLogoUrl: settings.ffLogoUrl,
-      ffLogoFileId: settings.ffLogoFileId,
+      whatsappUrl: settings.whatsappUrl ?? null,
+      youtubeUrl: settings.youtubeUrl ?? null,
+      tiktokUrl: settings.tiktokUrl ?? null,
+      facebookUrl: settings.facebookUrl ?? null,
     });
     if (lastSyncedStampRef.current === stamp) return;
     lastSyncedStampRef.current = stamp;
@@ -416,12 +348,10 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
     setWebLogoFileId(settings.webLogoFileId ?? null);
     setFaviconUrl(sanitizeRealMediaUrl(settings.faviconUrl) ?? '');
     setFaviconFileId(settings.faviconFileId ?? null);
-    setPubgmLogoUrl(sanitizeRealMediaUrl(settings.pubgmLogoUrl) ?? '');
-    setPubgmLogoFileId(settings.pubgmLogoFileId ?? null);
-    setMlLogoUrl(sanitizeRealMediaUrl(settings.mlLogoUrl) ?? '');
-    setMlLogoFileId(settings.mlLogoFileId ?? null);
-    setFfLogoUrl(sanitizeRealMediaUrl(settings.ffLogoUrl) ?? '');
-    setFfLogoFileId(settings.ffLogoFileId ?? null);
+    setWhatsappUrl(settings.whatsappUrl ?? '');
+    setYoutubeUrl(settings.youtubeUrl ?? '');
+    setTiktokUrl(settings.tiktokUrl ?? '');
+    setFacebookUrl(settings.facebookUrl ?? '');
   }, [settings]);
 
   const persistSettingsPayload = async (
@@ -431,12 +361,10 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
       webLogoFileId: string | null;
       faviconUrl: string | null;
       faviconFileId: string | null;
-      pubgmLogoUrl: string | null;
-      pubgmLogoFileId: string | null;
-      mlLogoUrl: string | null;
-      mlLogoFileId: string | null;
-      ffLogoUrl: string | null;
-      ffLogoFileId: string | null;
+      whatsappUrl: string | null;
+      youtubeUrl: string | null;
+      tiktokUrl: string | null;
+      facebookUrl: string | null;
     }> = {},
     customToastTitle?: string,
   ) => {
@@ -460,32 +388,14 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
             ? null
             : faviconUrl.trim() || null;
 
-      const nextPubgmFileId =
-        overrides.pubgmLogoFileId !== undefined ? overrides.pubgmLogoFileId : pubgmLogoFileId;
-      const nextPubgmUrl =
-        overrides.pubgmLogoUrl !== undefined
-          ? overrides.pubgmLogoUrl
-          : nextPubgmFileId
-            ? null
-            : pubgmLogoUrl.trim() || null;
-
-      const nextMlFileId =
-        overrides.mlLogoFileId !== undefined ? overrides.mlLogoFileId : mlLogoFileId;
-      const nextMlUrl =
-        overrides.mlLogoUrl !== undefined
-          ? overrides.mlLogoUrl
-          : nextMlFileId
-            ? null
-            : mlLogoUrl.trim() || null;
-
-      const nextFfFileId =
-        overrides.ffLogoFileId !== undefined ? overrides.ffLogoFileId : ffLogoFileId;
-      const nextFfUrl =
-        overrides.ffLogoUrl !== undefined
-          ? overrides.ffLogoUrl
-          : nextFfFileId
-            ? null
-            : ffLogoUrl.trim() || null;
+      const nextWhatsapp =
+        overrides.whatsappUrl !== undefined ? overrides.whatsappUrl : whatsappUrl.trim() || null;
+      const nextYoutube =
+        overrides.youtubeUrl !== undefined ? overrides.youtubeUrl : youtubeUrl.trim() || null;
+      const nextTiktok =
+        overrides.tiktokUrl !== undefined ? overrides.tiktokUrl : tiktokUrl.trim() || null;
+      const nextFacebook =
+        overrides.facebookUrl !== undefined ? overrides.facebookUrl : facebookUrl.trim() || null;
 
       const saved = await apiPatch<SiteSettings>('/api/admin/settings', {
         siteName: (overrides.siteName ?? siteName).trim() || 'Esport Peninjauan',
@@ -493,21 +403,19 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
         webLogoFileId: nextWebFileId,
         faviconUrl: nextFavUrl,
         faviconFileId: nextFavFileId,
-        pubgmLogoUrl: nextPubgmUrl,
-        pubgmLogoFileId: nextPubgmFileId,
-        mlLogoUrl: nextMlUrl,
-        mlLogoFileId: nextMlFileId,
-        ffLogoUrl: nextFfUrl,
-        ffLogoFileId: nextFfFileId,
+        whatsappUrl: nextWhatsapp,
+        youtubeUrl: nextYoutube,
+        tiktokUrl: nextTiktok,
+        facebookUrl: nextFacebook,
       });
       queryClient.setQueryData(['site_settings'], saved);
       void queryClient.invalidateQueries({ queryKey: ['site_settings'] });
       const msg =
         customToastTitle ??
-        'Identitas web dan logo berhasil disimpan.';
+        'Identitas web, logo, dan tautan sosial media footer berhasil disimpan.';
       toast.success('Pengaturan Tersimpan', msg);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Gagal menyimpan pengaturan logo.';
+      const msg = err instanceof Error ? err.message : 'Gagal menyimpan pengaturan web.';
       toast.error('Gagal Menyimpan', msg);
     } finally {
       setSavingSettings(false);
@@ -603,119 +511,6 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
   };
 
   const isSupabaseActive = dbSummary?.mode === 'supabase';
-
-  const renderGameLogoConfig = (
-    game: GameSlug,
-    urlVal: string,
-    setUrlVal: (v: string) => void,
-    fileId: string | null,
-    setFileId: (v: string | null) => void,
-    fileName: string | null,
-    setFileName: (v: string | null) => void,
-    mime: DocumentMimeType | null,
-    setMime: (v: DocumentMimeType | null) => void,
-  ) => (
-    <div
-      key={game}
-      className="p-4 rounded-2xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] space-y-3"
-    >
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <GameLogo
-            game={game}
-            size="xl"
-            overrideUrl={fileId ? null : urlVal.trim() || null}
-            overrideFileId={fileId}
-          />
-          <div>
-            <p className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9]">
-              Logo {GAME_META[game].name}
-            </p>
-            <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-              {fileId || urlVal.trim()
-                ? 'Menggunakan Logo Kustom/Original'
-                : 'Menggunakan Emblem Bawaan'}
-            </p>
-          </div>
-        </div>
-
-        {(fileId || urlVal.trim()) && (
-          <button
-            type="button"
-            onClick={() => {
-              setUrlVal('');
-              setFileId(null);
-              setFileName(null);
-              setMime(null);
-              const patch =
-                game === 'pubgm'
-                  ? { pubgmLogoFileId: null, pubgmLogoUrl: null }
-                  : game === 'ml'
-                    ? { mlLogoFileId: null, mlLogoUrl: null }
-                    : { ffLogoFileId: null, ffLogoUrl: null };
-              void persistSettingsPayload(patch, `Logo ${GAME_META[game].shortName} direset ke emblem bawaan.`);
-            }}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
-          >
-            <RotateCcw className="w-3 h-3" />
-            Reset
-          </button>
-        )}
-      </div>
-
-      <FileUploader
-        label={`Unggah Logo ${GAME_META[game].shortName} (.jpg / .jpeg / .png)`}
-        category="brand_logo"
-        folderType="game_logo"
-        game={game}
-        seasonId={seasonId}
-        imageOnly
-        allowPng
-        currentFileId={fileId}
-        currentFileName={fileName ?? (fileId ? `logo-${game}.png` : null)}
-        currentMimeType={mime ?? 'image/png'}
-        onUploaded={(meta) => {
-          setFileId(meta.fileId);
-          setFileName(meta.fileName);
-          setMime(meta.mimeType);
-          setUrlVal('');
-          const patch =
-            game === 'pubgm'
-              ? { pubgmLogoFileId: meta.fileId, pubgmLogoUrl: null }
-              : game === 'ml'
-                ? { mlLogoFileId: meta.fileId, mlLogoUrl: null }
-                : { ffLogoFileId: meta.fileId, ffLogoUrl: null };
-          void persistSettingsPayload(patch, `Logo ${GAME_META[game].shortName} berhasil diperbarui!`);
-        }}
-        onClear={() => {
-          setFileId(null);
-          setFileName(null);
-          setMime(null);
-          const patch =
-            game === 'pubgm'
-              ? { pubgmLogoFileId: null, pubgmLogoUrl: null }
-              : game === 'ml'
-                ? { mlLogoFileId: null, mlLogoUrl: null }
-                : { ffLogoFileId: null, ffLogoUrl: null };
-          void persistSettingsPayload(patch, `Logo ${GAME_META[game].shortName} dihapus.`);
-        }}
-      />
-
-      <input
-        type="url"
-        value={urlVal}
-        onChange={(e) => {
-          setUrlVal(e.target.value);
-          if (e.target.value.trim()) {
-            setFileId(null);
-            setFileName(null);
-          }
-        }}
-        placeholder={`Atau tempel URL logo resmi ${GAME_META[game].shortName}...`}
-        className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#8652F0]"
-      />
-    </div>
-  );
 
   return (
     <div className="space-y-6">
@@ -1044,10 +839,10 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
             </div>
             <div>
               <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
-                Identitas Web &amp; Logo
+                Identitas Web, Logo &amp; Sosial Media Footer
               </h2>
               <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                Atur nama situs, logo utama, ikon peramban, dan logo cabang gim.
+                Atur nama situs, logo utama, ikon peramban, dan tautan sosial media pada footer.
               </p>
             </div>
           </div>
@@ -1062,7 +857,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
             ) : (
               <Save className="w-4 h-4" />
             )}
-            <span>{savingSettings ? 'Menyimpan...' : 'Simpan Logo'}</span>
+            <span>{savingSettings ? 'Menyimpan...' : 'Simpan Pengaturan'}</span>
           </button>
         </div>
 
@@ -1262,45 +1057,97 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
               className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#8652F0]"
             />
           </div>
+        </div>
 
-          {/* Logo PUBGM */}
-          {renderGameLogoConfig(
-            'pubgm',
-            pubgmLogoUrl,
-            setPubgmLogoUrl,
-            pubgmLogoFileId,
-            setPubgmLogoFileId,
-            pubgmLogoFileName,
-            setPubgmLogoFileName,
-            pubgmLogoMime,
-            setPubgmLogoMime,
-          )}
+        {/* Tautan Sosial Media Footer (WhatsApp / Ikuti Kami, YouTube, TikTok, Facebook) */}
+        <div className="p-5 rounded-2xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#00B878]/15 dark:bg-[#00B878]/25 text-[#008C5B] dark:text-[#4ADE80] flex items-center justify-center shrink-0">
+              <Link2 className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9]">
+                Tautan Sosial Media Footer
+              </h3>
+              <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+                Masukkan tautan resmi untuk tombol <strong>Ikuti Kami</strong>, <strong>YouTube</strong>, <strong>TikTok</strong>, dan <strong>Facebook</strong> di footer bawah.
+              </p>
+            </div>
+          </div>
 
-          {/* Logo Mobile Legends */}
-          {renderGameLogoConfig(
-            'ml',
-            mlLogoUrl,
-            setMlLogoUrl,
-            mlLogoFileId,
-            setMlLogoFileId,
-            mlLogoFileName,
-            setMlLogoFileName,
-            mlLogoMime,
-            setMlLogoMime,
-          )}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label className="flex items-center gap-2 text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+                <span className="w-5 h-5 rounded-full bg-gradient-to-r from-[#00B878] to-[#50F020] text-white flex items-center justify-center shrink-0">
+                  <svg viewBox="0 0 24 24" className="w-3 h-3 fill-current" aria-hidden="true">
+                    <path d="M12 2a10 10 0 0 0-8.54 15.22L2 22l4.94-1.39A10 10 0 1 0 12 2Zm5.13 14.12c-.22.61-1.27 1.17-1.76 1.24-.45.07-1.02.1-1.64-.1a14.8 14.8 0 0 1-1.5-.55c-2.64-1.14-4.37-3.82-4.5-4-.13-.18-1.08-1.44-1.08-2.74s.68-1.94.92-2.21c.24-.27.53-.34.7-.34h.5c.16 0 .38-.06.6.46.22.53.75 1.83.82 1.96.07.13.11.29.02.47-.09.18-.13.29-.27.45-.13.16-.28.35-.4.47-.13.13-.27.28-.12.55.15.27.68 1.12 1.46 1.81 1 .89 1.85 1.17 2.12 1.3.27.13.42.11.58-.07.16-.18.67-.78.85-1.05.18-.27.36-.22.6-.13.24.09 1.56.74 1.83.87.27.13.44.2.5.31.07.11.07.64-.15 1.25Z" />
+                  </svg>
+                </span>
+                <span>Link Tombol &quot;Ikuti Kami&quot; (WhatsApp / Saluran)</span>
+              </label>
+              <input
+                type="text"
+                value={whatsappUrl}
+                onChange={(e) => setWhatsappUrl(e.target.value)}
+                placeholder="https://wa.me/628... atau https://whatsapp.com/channel/..."
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#00B878]"
+              />
+            </div>
 
-          {/* Logo Free Fire */}
-          {renderGameLogoConfig(
-            'ff',
-            ffLogoUrl,
-            setFfLogoUrl,
-            ffLogoFileId,
-            setFfLogoFileId,
-            ffLogoFileName,
-            setFfLogoFileName,
-            ffLogoMime,
-            setFfLogoMime,
-          )}
+            <div className="space-y-1.5">
+              <label className="flex items-center gap-2 text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+                <span className="w-5 h-5 rounded-md bg-[#FF0000] text-white flex items-center justify-center shrink-0">
+                  <svg viewBox="0 0 24 24" className="w-3 h-3 fill-current" aria-hidden="true">
+                    <path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31.3 31.3 0 0 0 0 12a31.3 31.3 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31.3 31.3 0 0 0 24 12a31.3 31.3 0 0 0-.5-5.8ZM9.6 15.6V8.4L15.9 12l-6.3 3.6Z" />
+                  </svg>
+                </span>
+                <span>Link Channel YouTube</span>
+              </label>
+              <input
+                type="text"
+                value={youtubeUrl}
+                onChange={(e) => setYoutubeUrl(e.target.value)}
+                placeholder="https://www.youtube.com/@esportpeninjauan"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#FF0000]"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="flex items-center gap-2 text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+                <span className="w-5 h-5 rounded-md bg-[#0F1117] text-white flex items-center justify-center shrink-0">
+                  <svg viewBox="0 0 24 24" className="w-3 h-3 fill-current" aria-hidden="true">
+                    <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1Z" />
+                  </svg>
+                </span>
+                <span>Link Akun TikTok</span>
+              </label>
+              <input
+                type="text"
+                value={tiktokUrl}
+                onChange={(e) => setTiktokUrl(e.target.value)}
+                placeholder="https://www.tiktok.com/@esportpeninjauan"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#8652F0]"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="flex items-center gap-2 text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+                <span className="w-5 h-5 rounded-md bg-[#1877F2] text-white flex items-center justify-center shrink-0">
+                  <svg viewBox="0 0 24 24" className="w-3 h-3 fill-current" aria-hidden="true">
+                    <path d="M13.5 22v-8h2.7l.4-3h-3.1V9.1c0-.9.3-1.5 1.6-1.5h1.6V4.9c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.4-4 4.1V11H7.7v3h2.6v8h3.2Z" />
+                  </svg>
+                </span>
+                <span>Link Halaman Facebook</span>
+              </label>
+              <input
+                type="text"
+                value={facebookUrl}
+                onChange={(e) => setFacebookUrl(e.target.value)}
+                placeholder="https://www.facebook.com/esportpeninjauan"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#1877F2]"
+              />
+            </div>
+          </div>
         </div>
       </form>
 

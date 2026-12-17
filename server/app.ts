@@ -290,6 +290,24 @@ function cleanId(val: unknown): string {
   return s;
 }
 
+function safeSocialUrl(val: unknown): string | null {
+  if (typeof val !== 'string') return null;
+  let raw = val.trim();
+  if (!raw) return null;
+  if (/^(javascript|data|vbscript|file):/i.test(raw)) return null;
+  if (!/^https?:\/\//i.test(raw)) {
+    if (!/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.test(raw)) return null;
+    raw = `https://${raw}`;
+  }
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    return parsed.toString().slice(0, 500);
+  } catch {
+    return null;
+  }
+}
+
 export function createApiApp(): express.Express {
   const app = express();
   app.disable('x-powered-by');
@@ -1018,12 +1036,16 @@ export function createApiApp(): express.Express {
           webLogoFileId: cleanId(req.body?.webLogoFileId) || null,
           faviconUrl: req.body?.faviconFileId ? null : safeMediaUrl(req.body?.faviconUrl),
           faviconFileId: cleanId(req.body?.faviconFileId) || null,
-          pubgmLogoUrl: req.body?.pubgmLogoFileId ? null : safeMediaUrl(req.body?.pubgmLogoUrl),
-          pubgmLogoFileId: cleanId(req.body?.pubgmLogoFileId) || null,
-          mlLogoUrl: req.body?.mlLogoFileId ? null : safeMediaUrl(req.body?.mlLogoUrl),
-          mlLogoFileId: cleanId(req.body?.mlLogoFileId) || null,
-          ffLogoUrl: req.body?.ffLogoFileId ? null : safeMediaUrl(req.body?.ffLogoUrl),
-          ffLogoFileId: cleanId(req.body?.ffLogoFileId) || null,
+          pubgmLogoUrl: null,
+          pubgmLogoFileId: null,
+          mlLogoUrl: null,
+          mlLogoFileId: null,
+          ffLogoUrl: null,
+          ffLogoFileId: null,
+          whatsappUrl: safeSocialUrl(req.body?.whatsappUrl),
+          youtubeUrl: safeSocialUrl(req.body?.youtubeUrl),
+          tiktokUrl: safeSocialUrl(req.body?.tiktokUrl),
+          facebookUrl: safeSocialUrl(req.body?.facebookUrl),
           updatedBy: req.authUser!.sub,
         });
         res.json(saved);

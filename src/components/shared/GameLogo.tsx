@@ -57,195 +57,133 @@ export function GameLogo({
   game,
   size = 'sm',
   className = '',
-  overrideUrl,
-  overrideFileId,
 }: GameLogoProps) {
   const uid = useId().replace(/:/g, '');
-  const pubgGradId = `pubgGold-${uid}`;
-  const mlBlueId = `mlBlue-${uid}`;
-  const mlGoldId = `mlGold-${uid}`;
-  const ffFlameId = `ffFlame-${uid}`;
-  const { data: settings } = useSiteSettingsRealtime();
+  const ffGoldId = `ffGold-${uid}`;
   const dim = SIZE_MAP[size];
 
-  const targetUrl =
-    overrideUrl !== undefined
-      ? overrideUrl
-      : game === 'pubgm'
-        ? settings?.pubgmLogoUrl
-        : game === 'ml'
-          ? settings?.mlLogoUrl
-          : settings?.ffLogoUrl;
-
-  const targetFileId =
-    overrideFileId !== undefined
-      ? overrideFileId
-      : game === 'pubgm'
-        ? settings?.pubgmLogoFileId
-        : game === 'ml'
-          ? settings?.mlLogoFileId
-          : settings?.ffLogoFileId;
-
-  const customSrc = useResolvedMedia(targetUrl, targetFileId);
-  const [fallbackStep, setFallbackStep] = useState<0 | 1 | 2>(0);
-
-  useEffect(() => {
-    setFallbackStep(0);
-  }, [customSrc, targetFileId, targetUrl]);
-
-  const effectiveSrc =
-    fallbackStep === 0
-      ? customSrc
-      : fallbackStep === 1 && targetFileId && isGoogleDriveFileId(targetFileId)
-        ? getGoogleDriveLegacyThumbnailUrl(targetFileId)
-        : null;
-
-  if (effectiveSrc && fallbackStep < 2) {
-    return (
-      <img
-        src={effectiveSrc}
-        alt={`Logo ${game.toUpperCase()}`}
-        referrerPolicy="no-referrer"
-        onError={() =>
-          setFallbackStep((prev) =>
-            prev === 0 && targetFileId && isGoogleDriveFileId(targetFileId) ? 1 : 2,
-          )
-        }
-        className={`${dim} rounded-lg object-cover bg-white shrink-0 ${className}`}
-      />
-    );
-  }
-
   if (game === 'pubgm') {
-    // PUBG Mobile — Battleground Gold & Gunmetal Helmet + PUBGM Emblem
+    // PUBG Mobile — Official White Level-3 Spetsnaz Helmet SVG on Dark Badge
     return (
       <svg
-        viewBox="0 0 40 40"
+        viewBox="0 0 100 100"
         className={`${dim} shrink-0 ${className}`}
         aria-hidden="true"
       >
-        <defs>
-          <linearGradient id={pubgGradId} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#FBBF24" />
-            <stop offset="100%" stopColor="#D97706" />
-          </linearGradient>
-        </defs>
-        <rect width="40" height="40" rx="10" fill="#121417" />
-        <rect
-          x="1.2"
-          y="1.2"
-          width="37.6"
-          height="37.6"
-          rx="8.8"
-          fill="none"
-          stroke={`url(#${pubgGradId})`}
-          strokeWidth="1.4"
-        />
+        <rect width="100" height="100" rx="22" fill="#0B0C0F" />
+        {/* Top Helmet Dome & Ear Shield */}
         <path
-          d="M11 16.5C11 11 14.9 7.5 20 7.5C25.1 7.5 29 11 29 16.5V26.2C29 27.6 27.9 28.6 26.5 28.6H13.5C12.1 28.6 11 27.6 11 26.2V16.5Z"
-          fill="#23272D"
-          stroke={`url(#${pubgGradId})`}
-          strokeWidth="1.6"
+          d="M 27 29 C 34 16, 48 11, 63 13 C 81 16, 93 30, 93 52 C 93 66, 91 74, 83 79 C 76 83, 68 80, 64 75 L 77 56 C 79 52, 77 48, 72 46 L 27 29 Z"
+          fill="#FFFFFF"
         />
-        <rect
-          x="13"
-          y="14.5"
-          width="14"
-          height="5.8"
-          rx="2"
-          fill="#0B0D10"
-          stroke="#F2A900"
-          strokeWidth="1.2"
+        {/* Back Helmet Strap Bracket Cutout */}
+        <path
+          d="M 88 57 L 93 57 L 93 68 L 88 67 Z"
+          fill="none"
+          stroke="#0B0C0F"
+          strokeWidth="2.4"
+          strokeLinejoin="round"
         />
-        <rect x="15.2" y="16.7" width="9.6" height="1.5" rx="0.75" fill="#F2A900" />
-        <path d="M20 7.5V14.5" stroke="#F2A900" strokeWidth="1.4" />
-        <text
-          x="20"
-          y="35"
-          textAnchor="middle"
-          fill="#F2A900"
-          fontSize="6.5"
-          fontWeight="900"
-          fontFamily="sans-serif"
-          letterSpacing="0.6"
-        >
-          PUBGM
-        </text>
+        {/* Curved Brow Visor Band */}
+        <path
+          d="M 20 31 C 21 26, 25 25, 31 27 L 75 43 C 79 45, 81 48, 79 51 C 78 53, 76 53, 73 51 L 24 33 C 21 32, 20 31, 20 31 Z"
+          fill="#FFFFFF"
+        />
+        {/* Main Faceplate Shield */}
+        <path
+          d="M 10 41 C 10 35, 16 33, 24 35 L 73 52 C 77 53, 80 55, 79 59 C 78 62, 75 63, 72 62 L 62 84 C 58 91, 47 93, 35 89 L 17 82 C 13 80, 11 76, 12 71 L 14 60 L 11 58 C 8 56, 8 46, 10 41 Z"
+          fill="#FFFFFF"
+        />
+        {/* Hinge Pivot Ring + Center Dot */}
+        <circle cx="75.5" cy="56.5" r="5.5" fill="#FFFFFF" stroke="#0B0C0F" strokeWidth="2.2" />
+        <circle cx="75.5" cy="56.5" r="1.8" fill="#0B0C0F" />
+        {/* Eye-Slit Cutout */}
+        <path
+          d="M 11 40 L 45 50 L 43 61 L 10 51 Z"
+          fill="#0B0C0F"
+        />
+        {/* Faceplate Twin Rivets */}
+        <circle cx="51.5" cy="55" r="2.1" fill="#0B0C0F" />
+        <circle cx="49.5" cy="63" r="2.1" fill="#0B0C0F" />
+        {/* Lower Chin Breathing Cutout */}
+        <path
+          d="M 15 69 Q 35 73 53 81"
+          fill="none"
+          stroke="#0B0C0F"
+          strokeWidth="4.2"
+          strokeLinecap="round"
+        />
+        {/* Lower Neck / Jaw Guard C-Strap */}
+        <path
+          d="M 11 57 C 5 59, 4 68, 9 74 C 14 80, 24 85, 36 88 L 33 93 C 19 89, 8 83, 4 75 C 0 67, 2 55, 11 53 Z"
+          fill="#FFFFFF"
+        />
+        {/* Bottom Left Collar Tip */}
+        <path
+          d="M 9 77 L 24 83 L 22 88 L 7 82 Z"
+          fill="#FFFFFF"
+        />
       </svg>
     );
   }
 
   if (game === 'ml') {
-    // Mobile Legends: Bang Bang — Royal Blue, Celestial Gold & Crimson Shield Emblem
+    // Mobile Legends — Geometric Black Stencil 'M' Emblem SVG
     return (
       <svg
-        viewBox="0 0 40 40"
+        viewBox="0 0 100 100"
         className={`${dim} shrink-0 ${className}`}
         aria-hidden="true"
       >
-        <defs>
-          <linearGradient id={mlBlueId} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#1E3A8A" />
-            <stop offset="100%" stopColor="#1D4ED8" />
-          </linearGradient>
-          <linearGradient id={mlGoldId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#FDE047" />
-            <stop offset="100%" stopColor="#D97706" />
-          </linearGradient>
-        </defs>
-        <rect width="40" height="40" rx="10" fill={`url(#${mlBlueId})`} />
-        <path
-          d="M20 5.5L31.5 10.5V19.2C31.5 25.8 26.8 30.8 20 33.2C13.2 30.8 8.5 25.8 8.5 19.2V10.5L20 5.5Z"
-          fill="#0F2557"
-          stroke={`url(#${mlGoldId})`}
-          strokeWidth="1.8"
+        <rect
+          width="100"
+          height="100"
+          rx="22"
+          fill="#F8FAFC"
+          stroke="#E2E8F0"
+          strokeWidth="2"
         />
+        {/* Top-Right Corner Triangle */}
+        <path d="M 69 14 L 86 14 L 86 31 Z" fill="#0B0D12" />
+        {/* Bottom-Left Corner Triangle */}
+        <path d="M 14 69 L 14 86 L 31 86 Z" fill="#0B0D12" />
+        {/* Upper Band forming Top V of M */}
         <path
-          d="M12.5 23.5V13.8L17.2 18.8L20 13.4L22.8 18.8L27.5 13.8V23.5"
-          fill="none"
-          stroke="#FDE047"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
+          d="M 21 14 L 58 14 Q 63 14 67 18 L 82 33 Q 86 37 86 42 L 86 76 L 74 64 L 74 44 Q 74 41 72 39 L 62 29 L 50 41 Z"
+          fill="#0B0D12"
         />
-        <path d="M20 22.2L22.6 26L20 29.8L17.4 26L20 22.2Z" fill="#38BDF8" />
+        {/* Lower M Body */}
+        <path
+          d="M 14 23 L 26 35 L 26 56 L 36 66 L 36 42 L 50 56 L 64 42 L 64 67 L 83 86 L 44 86 Q 38 86 34 82 L 18 66 Q 14 62 14 56 Z"
+          fill="#0B0D12"
+        />
       </svg>
     );
   }
 
-  // Free Fire — Blazing Flame Orange & Tactical Knife-Cut FF Emblem
+  // Free Fire — Golden-Amber Slanted Serrated 'F' Emblem SVG
   return (
     <svg
-      viewBox="0 0 40 40"
+      viewBox="0 0 100 100"
       className={`${dim} shrink-0 ${className}`}
       aria-hidden="true"
     >
       <defs>
-        <linearGradient id={ffFlameId} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#FF6B00" />
-          <stop offset="100%" stopColor="#DC2626" />
+        <linearGradient id={ffGoldId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#FFC700" />
+          <stop offset="100%" stopColor="#FFA200" />
         </linearGradient>
       </defs>
-      <rect width="40" height="40" rx="10" fill="#181210" />
-      <rect
-        x="1.2"
-        y="1.2"
-        width="37.6"
-        height="37.6"
-        rx="8.8"
-        fill="none"
-        stroke={`url(#${ffFlameId})`}
-        strokeWidth="1.4"
-      />
+      {/* Left Serrated Blade Accent */}
       <path
-        d="M21 6C24.8 10 28.5 13.6 28.5 19.4C28.5 25.2 24.4 30.2 19.4 31C14.1 30.2 11.5 26 11.5 21C11.5 17.2 13.6 14 15.8 12C16 14.6 17.2 15.8 18.3 16.5C18 12.6 19.1 9 21 6Z"
-        fill={`url(#${ffFlameId})`}
+        d="M 23 13 Q 24 9 28 9 L 87 9 L 82 17 L 36 17 Q 31 17 29 22 L 17 85 L 7 87 L 13 58 L 21 50 L 13 50 L 22 41 L 15 41 L 24 32 L 17 32 Z"
+        fill={`url(#${ffGoldId})`}
       />
+      {/* Main Slanted 'F' */}
       <path
-        d="M20 14.5C22.4 17 24 19.3 24 22.2C24 25.2 22 27.8 19.5 28.5C17.1 27.8 15.8 25.6 15.8 23C15.8 20.8 17 19.1 18.2 18C18.4 19.4 19.1 20.1 19.8 20.5C19.5 18.4 19.7 16.4 20 14.5Z"
-        fill="#FACC15"
+        d="M 36 22 Q 37 19 41 19 L 94 19 L 85 35 L 51 35 Q 47 35 46 39 Q 45 43 49 43 L 88 43 L 79 58 L 44 58 L 35 87 Q 34 91 29 91 L 19 92 L 34 26 Z"
+        fill={`url(#${ffGoldId})`}
       />
-      <path d="M19.8 8.5L21.6 31.2H18L19.8 8.5Z" fill="#FFFFFF" fillOpacity="0.28" />
     </svg>
   );
 }
@@ -306,3 +244,40 @@ export function WebBrandLogo({
     </span>
   );
 }
+
+export function getOfficialGameLogoDataUrl(game: GameSlug): string {
+  let svg = '';
+  if (game === 'pubgm') {
+    svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+      <rect width="100" height="100" rx="22" fill="#0B0C0F"/>
+      <path d="M 27 29 C 34 16, 48 11, 63 13 C 81 16, 93 30, 93 52 C 93 66, 91 74, 83 79 C 76 83, 68 80, 64 75 L 77 56 C 79 52, 77 48, 72 46 L 27 29 Z" fill="#FFFFFF"/>
+      <path d="M 88 57 L 93 57 L 93 68 L 88 67 Z" fill="none" stroke="#0B0C0F" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M 20 31 C 21 26, 25 25, 31 27 L 75 43 C 79 45, 81 48, 79 51 C 78 53, 76 53, 73 51 L 24 33 C 21 32, 20 31, 20 31 Z" fill="#FFFFFF"/>
+      <path d="M 10 41 C 10 35, 16 33, 24 35 L 73 52 C 77 53, 80 55, 79 59 C 78 62, 75 63, 72 62 L 62 84 C 58 91, 47 93, 35 89 L 17 82 C 13 80, 11 76, 12 71 L 14 60 L 11 58 C 8 56, 8 46, 10 41 Z" fill="#FFFFFF"/>
+      <circle cx="75.5" cy="56.5" r="5.5" fill="#FFFFFF" stroke="#0B0C0F" stroke-width="2.2"/>
+      <circle cx="75.5" cy="56.5" r="1.8" fill="#0B0C0F"/>
+      <path d="M 11 40 L 45 50 L 43 61 L 10 51 Z" fill="#0B0C0F"/>
+      <circle cx="51.5" cy="55" r="2.1" fill="#0B0C0F"/>
+      <circle cx="49.5" cy="63" r="2.1" fill="#0B0C0F"/>
+      <path d="M 15 69 Q 35 73 53 81" fill="none" stroke="#0B0C0F" stroke-width="4.2" stroke-linecap="round"/>
+      <path d="M 11 57 C 5 59, 4 68, 9 74 C 14 80, 24 85, 36 88 L 33 93 C 19 89, 8 83, 4 75 C 0 67, 2 55, 11 53 Z" fill="#FFFFFF"/>
+      <path d="M 9 77 L 24 83 L 22 88 L 7 82 Z" fill="#FFFFFF"/>
+    </svg>`;
+  } else if (game === 'ml') {
+    svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+      <rect width="100" height="100" rx="22" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="2"/>
+      <path d="M 69 14 L 86 14 L 86 31 Z" fill="#0B0D12"/>
+      <path d="M 14 69 L 14 86 L 31 86 Z" fill="#0B0D12"/>
+      <path d="M 21 14 L 58 14 Q 63 14 67 18 L 82 33 Q 86 37 86 42 L 86 76 L 74 64 L 74 44 Q 74 41 72 39 L 62 29 L 50 41 Z" fill="#0B0D12"/>
+      <path d="M 14 23 L 26 35 L 26 56 L 36 66 L 36 42 L 50 56 L 64 42 L 64 67 L 83 86 L 44 86 Q 38 86 34 82 L 18 66 Q 14 62 14 56 Z" fill="#0B0D12"/>
+    </svg>`;
+  } else {
+    svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+      <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FFC700"/><stop offset="100%" stop-color="#FFA200"/></linearGradient></defs>
+      <path d="M 23 13 Q 24 9 28 9 L 87 9 L 82 17 L 36 17 Q 31 17 29 22 L 17 85 L 7 87 L 13 58 L 21 50 L 13 50 L 22 41 L 15 41 L 24 32 L 17 32 Z" fill="url(#g)"/>
+      <path d="M 36 22 Q 37 19 41 19 L 94 19 L 85 35 L 51 35 Q 47 35 46 39 Q 45 43 49 43 L 88 43 L 79 58 L 44 58 L 35 87 Q 34 91 29 91 L 19 92 L 34 26 Z" fill="url(#g)"/>
+    </svg>`;
+  }
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
