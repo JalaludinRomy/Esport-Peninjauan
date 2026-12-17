@@ -226,7 +226,7 @@ export function MlBracketEditor({
   };
 
   return (
-    <div className="bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-5">
+    <div className="bg-white dark:bg-[#121826] rounded-3xl p-6 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h3 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
@@ -242,17 +242,17 @@ export function MlBracketEditor({
             type="button"
             disabled={saving}
             onClick={() => void handleGenerateTemplate()}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#F1F4F8] dark:bg-[#1A2430] hover:bg-[#E2E7EF] dark:hover:bg-[#243242] disabled:opacity-50 text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#F4F5FA] dark:bg-[#1B2336] hover:bg-[#E6EAF2] dark:hover:bg-[#1F273B] disabled:opacity-50 text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer"
           >
-            <GitBranch className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA]" />
+            <GitBranch className="w-3.5 h-3.5 text-[#8652F0] dark:text-[#20D8CF]" />
             Buat Template 4-Tim (SF + Final)
           </button>
           <button
             type="button"
             onClick={() => setCreating((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full ep-btn-gradient text-white text-xs font-bold cursor-pointer shadow-sm"
           >
-            <Plus className="w-3.5 h-3.5 text-[#FBBF24]" />
+            <Plus className="w-3.5 h-3.5 text-[#50F020]" />
             Tambah Match Sket
           </button>
         </div>
@@ -263,19 +263,19 @@ export function MlBracketEditor({
       {creating && (
         <form
           onSubmit={handleCreateMatch}
-          className="p-4 rounded-2xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] grid grid-cols-1 sm:grid-cols-4 gap-3"
+          className="p-4 rounded-2xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] grid grid-cols-1 sm:grid-cols-4 gap-3"
         >
           <input
             type="text"
             placeholder="Label (mis. Quarter Final 1)"
             value={matchLabel}
             onChange={(e) => setMatchLabel(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E6EBE8] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
+            className="px-3 py-2 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] focus:border-[#8652F0] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
           />
           <select
             value={stage}
             onChange={(e) => setStage(e.target.value as BracketStage)}
-            className="px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E6EBE8] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
+            className="px-3 py-2 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] focus:border-[#8652F0] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
           >
             <option value="GROUP">Fase Grup</option>
             <option value="QUARTERFINAL">Perempat Final</option>
@@ -290,12 +290,12 @@ export function MlBracketEditor({
             value={roundOrder}
             onChange={(e) => setRoundOrder(Number(e.target.value))}
             placeholder="Urutan Babak (1-6)"
-            className="px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E6EBE8] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular outline-none"
+            className="px-3 py-2 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] focus:border-[#8652F0] text-xs text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular outline-none"
           />
           <select
             value={bestOf}
             onChange={(e) => setBestOf(Number(e.target.value) as 1 | 3 | 5 | 7)}
-            className="px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E6EBE8] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
+            className="px-3 py-2 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] focus:border-[#8652F0] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
           >
             <option value={1}>Best of 1</option>
             <option value={3}>Best of 3</option>
@@ -305,7 +305,7 @@ export function MlBracketEditor({
           <select
             value={teamAId}
             onChange={(e) => setTeamAId(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E6EBE8] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
+            className="px-3 py-2 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] focus:border-[#8652F0] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
           >
             <option value="">-- Pilih Tim A (atau TBD) --</option>
             {teams.map((t) => (
@@ -317,7 +317,7 @@ export function MlBracketEditor({
           <select
             value={teamBId}
             onChange={(e) => setTeamBId(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E6EBE8] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
+            className="px-3 py-2 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] focus:border-[#8652F0] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
           >
             <option value="">-- Pilih Tim B (atau TBD) --</option>
             {teams.map((t) => (
@@ -331,13 +331,13 @@ export function MlBracketEditor({
             value={scheduleTime}
             onChange={(e) => setScheduleTime(e.target.value)}
             placeholder="Jadwal Match"
-            className="px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E6EBE8] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
+            className="px-3 py-2 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] focus:border-[#8652F0] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
           />
           <div className="flex gap-2">
             <select
               value={nextMatchId}
               onChange={(e) => setNextMatchId(e.target.value)}
-              className="flex-1 px-2.5 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E6EBE8] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
+              className="flex-1 px-2.5 py-2 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] focus:border-[#8652F0] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
             >
               <option value="">Lolos ke: (Tidak Ada)</option>
               {matches.map((m) => (
@@ -350,7 +350,7 @@ export function MlBracketEditor({
               <select
                 value={nextSlot}
                 onChange={(e) => setNextSlot(e.target.value as 'A' | 'B')}
-                className="w-16 px-2 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E6EBE8] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
+                className="w-16 px-2 py-2 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] focus:border-[#8652F0] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
               >
                 <option value="A">Slot A</option>
                 <option value="B">Slot B</option>
@@ -362,14 +362,14 @@ export function MlBracketEditor({
             <button
               type="button"
               onClick={() => setCreating(false)}
-              className="px-4 py-2 rounded-full bg-white dark:bg-[#131C26] border border-[#E6EBE8] dark:border-[#334155] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer"
+              className="px-4 py-2 rounded-full bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold cursor-pointer"
+              className="px-5 py-2 rounded-full ep-btn-gradient text-white text-xs font-bold cursor-pointer shadow-sm"
             >
               Simpan Node Sket
             </button>
@@ -383,7 +383,7 @@ export function MlBracketEditor({
               (label, idx) => (
                 <div
                   key={`empty-ml-editor-${idx}`}
-                  className="p-4 rounded-2xl border border-dashed border-[#CBD5E1] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#1A2430] space-y-3 opacity-75"
+                  className="p-4 rounded-2xl border border-dashed border-[#CBD5E1] dark:border-[#334155] bg-[#F4F5FA] dark:bg-[#1B2336] space-y-3 opacity-75"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
@@ -394,7 +394,7 @@ export function MlBracketEditor({
                         Menunggu jadwal · Babak {idx < 2 ? 1 : idx === 2 ? 2 : 3}
                       </p>
                     </div>
-                    <span className="px-2 py-0.5 rounded-full bg-[#E2E8F0] dark:bg-[#243242] text-[10px] font-bold text-[#64748B] dark:text-[#94A3B8]">
+                    <span className="px-2 py-0.5 rounded-full bg-[#E6EAF2] dark:bg-[#121826] text-[10px] font-bold text-[#64748B] dark:text-[#94A3B8]">
                       MENUNGGU
                     </span>
                   </div>
@@ -402,7 +402,7 @@ export function MlBracketEditor({
                     <p className="text-xs font-semibold text-[#64748B] dark:text-[#94A3B8] truncate">
                       Tim A (TBD) 0 – 0 Tim B (TBD)
                     </p>
-                    <span className="px-3 py-1.5 rounded-full bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#243242] text-[11px] font-semibold text-[#94A3B8]">
+                    <span className="px-3 py-1.5 rounded-full bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] text-[11px] font-semibold text-[#94A3B8]">
                       Belum Diisi
                     </span>
                   </div>
@@ -414,7 +414,7 @@ export function MlBracketEditor({
           return (
             <div
               key={m.id}
-              className="p-4 rounded-2xl border border-[#E2E7EF] dark:border-[#243242] bg-[#F8FAFC] dark:bg-[#1A2430] space-y-3"
+              className="p-4 rounded-2xl border border-[#E6EAF2] dark:border-[#1F273B] bg-[#F4F5FA] dark:bg-[#1B2336] space-y-3"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
@@ -444,7 +444,7 @@ export function MlBracketEditor({
                     <select
                       value={editTeamAId}
                       onChange={(e) => setEditTeamAId(e.target.value)}
-                      className="col-span-9 px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E6EBE8] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
+                      className="col-span-9 px-3 py-2 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] focus:border-[#8652F0] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
                     >
                       <option value="">{m.teamAName}</option>
                       {teams.map((t) => (
@@ -459,7 +459,7 @@ export function MlBracketEditor({
                       max={7}
                       value={editScoreA}
                       onChange={(e) => setEditScoreA(Number(e.target.value))}
-                      className="col-span-3 px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E6EBE8] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular font-bold text-center outline-none"
+                      className="col-span-3 px-3 py-2 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] focus:border-[#8652F0] text-xs text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular font-bold text-center outline-none"
                     />
                   </div>
 
@@ -467,7 +467,7 @@ export function MlBracketEditor({
                     <select
                       value={editTeamBId}
                       onChange={(e) => setEditTeamBId(e.target.value)}
-                      className="col-span-9 px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E6EBE8] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
+                      className="col-span-9 px-3 py-2 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] focus:border-[#8652F0] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
                     >
                       <option value="">{m.teamBName}</option>
                       {teams.map((t) => (
@@ -482,7 +482,7 @@ export function MlBracketEditor({
                       max={7}
                       value={editScoreB}
                       onChange={(e) => setEditScoreB(Number(e.target.value))}
-                      className="col-span-3 px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E6EBE8] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular font-bold text-center outline-none"
+                      className="col-span-3 px-3 py-2 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] focus:border-[#8652F0] text-xs text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular font-bold text-center outline-none"
                     />
                   </div>
 
@@ -490,7 +490,7 @@ export function MlBracketEditor({
                     <select
                       value={editStatus}
                       onChange={(e) => setEditStatus(e.target.value as MatchStatus)}
-                      className="px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E6EBE8] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
+                      className="px-3 py-2 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] focus:border-[#8652F0] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
                     >
                       <option value="WAITING">Menunggu</option>
                       <option value="LIVE">Berlangsung</option>
@@ -501,7 +501,7 @@ export function MlBracketEditor({
                       value={editMvp}
                       onChange={(e) => setEditMvp(e.target.value)}
                       placeholder="MVP Pertandingan"
-                      className="px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E6EBE8] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
+                      className="px-3 py-2 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] focus:border-[#8652F0] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
                     />
                   </div>
 
@@ -509,7 +509,7 @@ export function MlBracketEditor({
                     <button
                       type="button"
                       onClick={() => setEditingId(null)}
-                      className="px-3.5 py-1.5 rounded-full bg-white dark:bg-[#131C26] border border-[#E6EBE8] dark:border-[#334155] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer"
+                      className="px-3.5 py-1.5 rounded-full bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer"
                     >
                       Batal
                     </button>
@@ -517,7 +517,7 @@ export function MlBracketEditor({
                       type="button"
                       disabled={saving}
                       onClick={() => void saveEdit(m)}
-                      className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full ep-btn-gradient text-white text-xs font-bold cursor-pointer shadow-sm"
                     >
                       <Save className="w-3.5 h-3.5" />
                       Simpan &amp; Perbarui Sket
@@ -529,17 +529,17 @@ export function MlBracketEditor({
                   <div className="text-xs space-y-1 min-w-0">
                     <p className="font-semibold text-[#12161F] dark:text-[#F1F5F9] truncate">
                       {m.teamAName}{' '}
-                      <span className="font-mono-tabular font-extrabold text-[#1D4ED8] dark:text-[#60A5FA]">
+                      <span className="font-mono-tabular font-extrabold text-[#8652F0] dark:text-[#20D8CF]">
                         {m.scoreA}
                       </span>{' '}
                       –{' '}
-                      <span className="font-mono-tabular font-extrabold text-[#1D4ED8] dark:text-[#60A5FA]">
+                      <span className="font-mono-tabular font-extrabold text-[#8652F0] dark:text-[#20D8CF]">
                         {m.scoreB}
                       </span>{' '}
                       {m.teamBName}
                     </p>
                     {m.winnerName && (
-                      <p className="text-[11px] font-semibold text-[#B45309] dark:text-[#FBBF24] truncate">
+                      <p className="text-[11px] font-semibold text-[#008C5B] dark:text-[#4ADE80] truncate">
                         Lolos: {m.winnerName}
                       </p>
                     )}
@@ -547,7 +547,7 @@ export function MlBracketEditor({
                   <button
                     type="button"
                     onClick={() => startEdit(m)}
-                    className="px-3.5 py-1.5 rounded-full bg-white dark:bg-[#131C26] hover:bg-[#DBEAFE] dark:hover:bg-[#243242] border border-[#CBD5E1] dark:border-[#334155] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] shrink-0 cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-full bg-white dark:bg-[#121826] hover:bg-[#8652F0]/10 dark:hover:bg-[#1F273B] border border-[#E6EAF2] dark:border-[#1F273B] text-xs font-semibold text-[#8652F0] dark:text-[#C4B5FD] shrink-0 cursor-pointer"
                   >
                     Perbarui Skor
                   </button>

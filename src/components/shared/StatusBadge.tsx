@@ -9,9 +9,9 @@ const STATUS_STYLES: Record<
   { bg: string; text: string; dot: string; label: string }
 > = {
   DONE: {
-    bg: 'bg-[#EFF6FF] dark:bg-[#1D4ED8]/20',
-    text: 'text-[#1D4ED8] dark:text-[#93C5FD]',
-    dot: 'bg-[#2563EB]',
+    bg: 'bg-[#00B878]/12 dark:bg-[#00B878]/20',
+    text: 'text-[#008C5B] dark:text-[#4ADE80]',
+    dot: 'bg-[#00B878]',
     label: 'Selesai',
   },
   WAITING: {

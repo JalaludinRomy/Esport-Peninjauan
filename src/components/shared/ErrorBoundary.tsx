@@ -37,8 +37,8 @@ export class ErrorBoundary extends React.Component<Props, State> {
       }
 
       return (
-        <div className="min-h-screen bg-[#F3F5F8] dark:bg-[#0B1117] flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white dark:bg-[#131C26] rounded-3xl p-8 border border-[#E2E7EF] dark:border-[#243242] text-center space-y-4">
+        <div className="min-h-screen bg-[#F4F5FA] dark:bg-[#0B0F1A] flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-white dark:bg-[#121826] rounded-3xl p-8 border border-[#E6EAF2] dark:border-[#1F273B] text-center space-y-4 shadow-xl">
             <div className="w-12 h-12 rounded-2xl bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-400 flex items-center justify-center mx-auto">
               <AlertTriangle className="w-6 h-6" />
             </div>
@@ -51,7 +51,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-semibold transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full ep-btn-gradient text-white text-sm font-bold transition-all cursor-pointer shadow-sm"
             >
               <RotateCcw className="w-4 h-4" />
               Muat Ulang Aplikasi

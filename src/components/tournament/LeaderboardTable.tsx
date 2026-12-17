@@ -46,7 +46,7 @@ export function LeaderboardTable({
   return (
     <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 items-stretch">
       {/* Main Team Standings Table (Locked Dimensions for Bento Grid Stability) */}
-      <div className="xl:col-span-2 bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] flex flex-col gap-4 min-w-0">
+      <div className="xl:col-span-2 bg-white dark:bg-[#121826] rounded-3xl p-6 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] flex flex-col gap-4 min-w-0">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <GameLogo game={game} size="lg" />
@@ -67,15 +67,15 @@ export function LeaderboardTable({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Cari nama tim..."
-              className="w-full pl-9 pr-3.5 py-2 rounded-full bg-[#F1F4F8] dark:bg-[#1A2430] border border-transparent focus:border-[#1D4ED8] focus:bg-white dark:focus:bg-[#131C26] text-xs text-[#12161F] dark:text-[#F1F5F9] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] outline-none transition-colors"
+              className="w-full pl-9 pr-3.5 py-2 rounded-full bg-[#F4F5FA] dark:bg-[#1B2336] border border-transparent focus:border-[#8652F0] focus:bg-white dark:focus:bg-[#121826] text-xs text-[#12161F] dark:text-[#F1F5F9] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] outline-none transition-colors"
             />
           </div>
         </div>
 
         {/* Fixed-height, table-fixed container with sticky header */}
-        <div className="h-[420px] min-h-[420px] max-h-[420px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#E2E7EF] dark:border-[#243242] relative">
+        <div className="h-[420px] min-h-[420px] max-h-[420px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#E6EAF2] dark:border-[#1F273B] relative">
           <table className="w-full min-w-[660px] table-fixed text-left border-collapse">
-            <thead className="sticky top-0 z-10 bg-[#F8FAFC] dark:bg-[#1A2430] border-b border-[#E2E7EF] dark:border-[#243242]">
+            <thead className="sticky top-0 z-10 bg-[#F4F5FA] dark:bg-[#1B2336] border-b border-[#E6EAF2] dark:border-[#1F273B]">
               <tr className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
                 <th className="w-20 py-3 pl-4 pr-2">Peringkat</th>
                 <th className="w-[220px] py-3 px-3">Tim</th>
@@ -86,7 +86,7 @@ export function LeaderboardTable({
                 <th className="w-24 py-3 pl-2 pr-4 text-right">Total Poin</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#1E293B] text-xs">
+            <tbody className="divide-y divide-[#EEF2F6] dark:divide-[#1F273B] text-xs">
               {filteredStandings.length === 0 ? (
                 Array.from({ length: 8 }).map((_, idx) => (
                   <tr
@@ -94,13 +94,13 @@ export function LeaderboardTable({
                     className="text-[#94A3B8] dark:text-[#64748B]"
                   >
                     <td className="py-3 pl-4 pr-2 font-mono-tabular font-bold">
-                      <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg text-[11px] bg-[#F1F4F8] dark:bg-[#1A2430] text-[#94A3B8] dark:text-[#64748B]">
+                      <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg text-[11px] bg-[#F4F5FA] dark:bg-[#1B2336] text-[#94A3B8] dark:text-[#64748B]">
                         {idx + 1}
                       </span>
                     </td>
                     <td className="py-3 px-3">
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-8 h-8 rounded-xl bg-[#F1F4F8] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] shrink-0" />
+                        <div className="w-8 h-8 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] shrink-0" />
                         <div className="min-w-0 flex-1">
                           <p className="font-semibold truncate">
                             {idx === 0
@@ -130,7 +130,7 @@ export function LeaderboardTable({
                   return (
                     <tr
                       key={row.teamId}
-                      className="hover:bg-[#F8FAFC] dark:hover:bg-[#1A2430]/70 transition-colors"
+                      className="hover:bg-[#F4F5FA] dark:hover:bg-[#1B2336]/70 transition-colors"
                     >
                       <td className="py-3 pl-4 pr-2 font-mono-tabular font-bold">
                         <span
@@ -139,7 +139,7 @@ export function LeaderboardTable({
                               ? rank1Badge
                               : isTop3
                                 ? top3Badge
-                                : 'bg-[#F1F4F8] dark:bg-[#1A2430] text-[#64748B] dark:text-[#94A3B8]'
+                                : 'bg-[#F4F5FA] dark:bg-[#1B2336] text-[#64748B] dark:text-[#94A3B8]'
                           }`}
                         >
                           {row.rank}
@@ -180,7 +180,7 @@ export function LeaderboardTable({
                       <td className="py-3 px-2 text-right font-mono-tabular text-[#12161F] dark:text-[#E2E8F0]">
                         {row.placementPoints}
                       </td>
-                      <td className="py-3 px-2 text-right font-mono-tabular text-[#1D4ED8] dark:text-[#60A5FA] font-semibold">
+                      <td className="py-3 px-2 text-right font-mono-tabular text-[#8652F0] dark:text-[#C4B5FD] font-semibold">
                         {row.killPoints}
                       </td>
                       <td className="py-3 pl-2 pr-4 text-right font-mono-tabular font-extrabold text-sm text-[#12161F] dark:text-[#F1F5F9]">
@@ -196,7 +196,7 @@ export function LeaderboardTable({
       </div>
 
       {/* Top MVP / Kill Individu Card (Locked Height) */}
-      <div className="bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] flex flex-col gap-4 min-w-0">
+      <div className="bg-white dark:bg-[#121826] rounded-3xl p-6 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] flex flex-col gap-4 min-w-0">
         <div className="flex items-center justify-between gap-2 shrink-0">
           <div className="min-w-0">
             <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
@@ -213,7 +213,7 @@ export function LeaderboardTable({
           </div>
         </div>
 
-        <div className="h-[420px] min-h-[420px] max-h-[420px] overflow-y-auto divide-y divide-[#F1F5F9] dark:divide-[#1E293B] pr-1">
+        <div className="h-[420px] min-h-[420px] max-h-[420px] overflow-y-auto divide-y divide-[#EEF2F6] dark:divide-[#1F273B] pr-1">
           {topMvps.length === 0 ? (
             Array.from({ length: 8 }).map((_, idx) => (
               <div
@@ -221,10 +221,10 @@ export function LeaderboardTable({
                 className="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3 text-[#94A3B8] dark:text-[#64748B]"
               >
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                  <span className="w-6 h-6 rounded-lg font-mono-tabular text-[11px] font-bold flex items-center justify-center shrink-0 bg-[#F1F4F8] dark:bg-[#1A2430]">
+                  <span className="w-6 h-6 rounded-lg font-mono-tabular text-[11px] font-bold flex items-center justify-center shrink-0 bg-[#F4F5FA] dark:bg-[#1B2336]">
                     {idx + 1}
                   </span>
-                  <div className="w-9 h-9 rounded-xl bg-[#F1F4F8] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] shrink-0" />
+                  <div className="w-9 h-9 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] shrink-0" />
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-semibold truncate">
                       {idx === 0 ? 'Menunggu data pemain' : '—'}
@@ -249,7 +249,7 @@ export function LeaderboardTable({
                     className={`w-6 h-6 rounded-lg font-mono-tabular text-[11px] font-bold flex items-center justify-center shrink-0 ${
                       player.mvpRank === 1
                         ? rank1Badge
-                        : 'bg-[#F1F4F8] dark:bg-[#1A2430] text-[#64748B] dark:text-[#94A3B8]'
+                        : 'bg-[#F4F5FA] dark:bg-[#1B2336] text-[#64748B] dark:text-[#94A3B8]'
                     }`}
                   >
                     {player.mvpRank}

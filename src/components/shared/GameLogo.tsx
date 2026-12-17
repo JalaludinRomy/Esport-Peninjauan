@@ -291,7 +291,7 @@ export function WebBrandLogo({
             prev === 0 && fileId && isGoogleDriveFileId(fileId) ? 1 : 2,
           )
         }
-        className={`${dim} rounded-2xl object-cover border border-[#E2E7EF] bg-white shrink-0 ${className}`}
+        className={`${dim} rounded-2xl object-cover border border-[#E6EAF2] dark:border-[#1F273B] bg-white shrink-0 ${className}`}
       />
     );
   }
@@ -300,7 +300,7 @@ export function WebBrandLogo({
 
   return (
     <span
-      className={`${dim} rounded-2xl bg-gradient-to-br from-[#1E3A8A] via-[#12161F] to-[#EA580C] text-white flex items-center justify-center font-display font-extrabold text-sm border border-[#F2A900]/50 shrink-0 ${className}`}
+      className={`${dim} rounded-2xl ep-brand-badge text-white flex items-center justify-center font-display font-extrabold text-sm border border-white/25 shadow-sm shrink-0 ${className}`}
     >
       {initials}
     </span>

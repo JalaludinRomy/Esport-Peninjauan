@@ -8,6 +8,7 @@ import {
   LogIn,
   LogOut,
   Megaphone,
+  Menu,
   Moon,
   Settings,
   Sun,
@@ -38,6 +39,7 @@ interface NavbarPillProps {
   onNavigate: (view: AppView) => void;
   onOpenProfileModal: () => void;
   onLogout: () => void;
+  onToggleMobileSidebar?: () => void;
 }
 
 const GAME_TABS: { id: GameSlug; label: string }[] = [
@@ -103,6 +105,7 @@ export function NavbarPill({
   onNavigate,
   onOpenProfileModal,
   onLogout,
+  onToggleMobileSidebar,
 }: NavbarPillProps) {
   const { isDark, toggleTheme } = useTheme();
   const [notifOpen, setNotifOpen] = useState(false);
@@ -182,303 +185,326 @@ export function NavbarPill({
   };
 
   return (
-    <header className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 pt-5 pb-3 flex items-center justify-between gap-3 sm:gap-5">
-      {/* Zone 1: Brand logo & single-line wordmark */}
-      <button
-        type="button"
-        onClick={handleBrandClick}
-        className="flex items-center gap-2.5 text-left cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-xl"
-      >
-        <WebBrandLogo size="lg" />
-        <span className="text-base sm:text-lg font-display font-extrabold tracking-tight text-[#12161F] dark:text-[#F1F5F9] whitespace-nowrap">
-          {siteName}
-        </span>
-      </button>
+    <header className="w-full ep-header-gradient text-white shadow-[0_6px_24px_rgba(134,82,240,0.18)]">
+      <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+        {/* Zone 1: Mobile Hamburger + Brand logo & single-line wordmark */}
+        <div className="flex items-center gap-2.5 min-w-0">
+          {onToggleMobileSidebar && (
+            <button
+              type="button"
+              onClick={onToggleMobileSidebar}
+              aria-label="Buka menu navigasi"
+              className="lg:hidden w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+          )}
 
-      {/* Zone 2: Floating Pill Navigation Tabs */}
-      <nav
-        aria-label="Navigasi Menu Utama"
-        className="hidden md:flex items-center gap-1.5 p-1.5 bg-white dark:bg-[#131C26] rounded-full border border-[#E2E7EF] dark:border-[#243242]"
-      >
-        {isAuthorized && (
           <button
             type="button"
-            onClick={() => {
-              onSelectDashboardSection('overview');
-              onNavigate('dashboard');
-            }}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
-              currentView === 'dashboard' && dashboardSection === 'overview'
-                ? 'bg-[#1D4ED8] text-white shadow-sm'
-                : 'bg-[#F3F5F8] dark:bg-[#1A2430] text-[#64748B] dark:text-[#94A3B8] hover:text-[#12161F] dark:hover:text-[#F1F5F9] hover:bg-[#E7ECF3] dark:hover:bg-[#243242] border border-transparent'
-            }`}
+            onClick={handleBrandClick}
+            className="flex items-center gap-2.5 text-left cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white rounded-xl"
           >
-            <LayoutDashboard className="w-3.5 h-3.5" />
-            <span>Dasbor</span>
+            <WebBrandLogo
+              size="lg"
+              className="ring-2 ring-white/30 bg-white/15"
+            />
+            <span className="text-base sm:text-lg font-display font-extrabold tracking-tight text-white whitespace-nowrap drop-shadow-xs">
+              {siteName}
+            </span>
           </button>
-        )}
+        </div>
 
-        {visibleGameTabs.map((tab) => {
-          const isActive = isAuthorized
-            ? currentView === 'dashboard' && dashboardSection === tab.id
-            : currentView === 'public' && activeGame === tab.id;
-          return (
+        {/* Zone 2: Center Frosted Game Selector Pill */}
+        <nav
+          aria-label="Navigasi Divisi Game"
+          className="hidden md:flex items-center gap-1 p-1 bg-white/18 backdrop-blur-md rounded-full border border-white/25 shadow-inner"
+        >
+          {isAuthorized && (
             <button
-              key={tab.id}
               type="button"
               onClick={() => {
-                onSelectGame(tab.id);
-                if (isAuthorized) {
-                  onSelectDashboardSection(tab.id);
-                  onNavigate('dashboard');
-                } else {
-                  onNavigate('public');
-                }
+                onSelectDashboardSection('overview');
+                onNavigate('dashboard');
               }}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
-                isActive
-                  ? GAME_THEME[tab.id].activePill
-                  : 'bg-[#F3F5F8] dark:bg-[#1A2430] text-[#64748B] dark:text-[#94A3B8] hover:text-[#12161F] dark:hover:text-[#F1F5F9] hover:bg-[#E7ECF3] dark:hover:bg-[#243242] border border-transparent'
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+                currentView === 'dashboard' && dashboardSection === 'overview'
+                  ? 'bg-white text-[#6B35D9] shadow-sm'
+                  : 'text-white/90 hover:text-white hover:bg-white/15'
               }`}
             >
-              <GameLogo game={tab.id} size="xs" className="rounded-md" />
-              <span>{tab.label}</span>
+              <LayoutDashboard className="w-3.5 h-3.5" />
+              <span>Dasbor</span>
             </button>
-          );
-        })}
-      </nav>
-
-      {/* Zone 3: Theme Toggle + Notification Bell + User Profile Menu */}
-      <div
-        ref={rightClusterRef}
-        className="relative flex items-center gap-2 shrink-0"
-      >
-        {/* Light / Dark Mode Toggle */}
-        <button
-          type="button"
-          onClick={toggleTheme}
-          aria-label={isDark ? 'Aktifkan Light Mode' : 'Aktifkan Dark Mode'}
-          title={isDark ? 'Beralih ke Light Mode' : 'Beralih ke Dark Mode'}
-          className="w-10 h-10 rounded-full bg-white dark:bg-[#131C26] hover:bg-[#F8FAFC] dark:hover:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] text-[#12161F] dark:text-[#FBBF24] flex items-center justify-center transition-colors cursor-pointer shrink-0"
-        >
-          {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4 text-[#475569]" />}
-        </button>
-
-        {/* Notification Bell */}
-        <button
-          type="button"
-          onClick={handleToggleNotif}
-          aria-label="Notifikasi turnamen"
-          aria-expanded={notifOpen}
-          className="relative w-10 h-10 rounded-full bg-white dark:bg-[#131C26] hover:bg-[#F8FAFC] dark:hover:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] text-[#12161F] dark:text-[#F1F5F9] flex items-center justify-center transition-colors cursor-pointer shrink-0"
-        >
-          <Bell className="w-4 h-4" />
-          {unreadCount > 0 && (
-            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#EA580C] text-white text-[10px] font-bold font-mono-tabular flex items-center justify-center ring-2 ring-[#F3F5F8] dark:ring-[#0B1117]">
-              {unreadCount > 9 ? '9+' : unreadCount}
-            </span>
           )}
-        </button>
 
-        {/* Notifications Dropdown */}
-        {notifOpen && (
-          <div className="absolute right-0 top-12 w-80 sm:w-96 bg-white dark:bg-[#131C26] rounded-3xl border border-[#E2E7EF] dark:border-[#243242] shadow-xl z-40 overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-[#EEF2F6] dark:border-[#243242] flex items-center justify-between gap-2">
-              <div>
-                <p className="text-xs font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
-                  Notifikasi Turnamen
-                </p>
-                <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-                  Pengumuman &amp; pembaruan skor resmi
-                </p>
-              </div>
-              {notifications.length > 0 && (
-                <button
-                  type="button"
-                  onClick={markNotificationsRead}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4ED8] dark:text-[#60A5FA] hover:underline cursor-pointer"
-                >
-                  <CheckCheck className="w-3.5 h-3.5" />
-                  Tandai Dibaca
-                </button>
-              )}
-            </div>
+          {visibleGameTabs.map((tab) => {
+            const isActive = isAuthorized
+              ? currentView === 'dashboard' && dashboardSection === tab.id
+              : currentView === 'public' && activeGame === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  onSelectGame(tab.id);
+                  if (isAuthorized) {
+                    onSelectDashboardSection(tab.id);
+                    onNavigate('dashboard');
+                  } else {
+                    onNavigate('public');
+                  }
+                }}
+                className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+                  isActive
+                    ? GAME_THEME[tab.id].activePill
+                    : 'text-white/90 hover:text-white hover:bg-white/15 border border-transparent'
+                }`}
+              >
+                <GameLogo game={tab.id} size="xs" className="rounded-md" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </nav>
 
-            <div className="max-h-80 overflow-y-auto divide-y divide-[#F1F5F9] dark:divide-[#1E293B]">
-              {notifications.length === 0 ? (
-                <div className="py-8 px-4 text-center text-xs text-[#64748B] dark:text-[#94A3B8]">
-                  Belum ada pengumuman atau hasil pertandingan.
-                </div>
-              ) : (
-                notifications.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      if (isAuthorized) {
-                        if (item.game !== 'all' && allowedGames.includes(item.game)) {
-                          onSelectGame(item.game);
-                          onSelectDashboardSection(item.game);
-                        } else {
-                          onSelectDashboardSection('overview');
-                        }
-                        onNavigate('dashboard');
-                      } else {
-                        if (item.game !== 'all') {
-                          onSelectGame(item.game);
-                        }
-                        onNavigate('public');
-                      }
-                      setNotifOpen(false);
-                    }}
-                    className="w-full text-left px-4 py-3 hover:bg-[#F8FAFC] dark:hover:bg-[#1A2430] transition-colors flex items-start gap-3 cursor-pointer"
-                  >
-                    <div
-                      className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
-                        item.kind === 'post'
-                          ? 'bg-[#FFEDD5] dark:bg-[#EA580C]/20 text-[#EA580C] dark:text-[#FB923C]'
-                          : 'bg-[#DBEAFE] dark:bg-[#1D4ED8]/20 text-[#1D4ED8] dark:text-[#60A5FA]'
-                      }`}
-                    >
-                      {item.kind === 'post' ? (
-                        <Megaphone className="w-3.5 h-3.5" />
-                      ) : (
-                        <Trophy className="w-3.5 h-3.5" />
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-bold text-[#1D4ED8] dark:text-[#60A5FA] uppercase tracking-wide">
-                          {item.game === 'all'
-                            ? 'Semua Divisi'
-                            : GAME_META[item.game].shortName}
-                        </span>
-                        <span className="text-[10px] font-mono-tabular text-[#94A3B8]">
-                          {formatRelativeTime(item.createdAt)}
-                        </span>
-                      </div>
-                      <p className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] line-clamp-1">
-                        {item.title}
-                      </p>
-                      {item.subtitle && (
-                        <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] line-clamp-1">
-                          {item.subtitle}
-                        </p>
-                      )}
-                    </div>
-                  </button>
-                ))
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Authenticated Profile Menu (Top-Right Only) OR Login CTA */}
-        {isAuthorized && user ? (
-          <>
-            <button
-              type="button"
-              onClick={() => {
-                setNotifOpen(false);
-                setProfileOpen((prev) => !prev);
-              }}
-              aria-expanded={profileOpen}
-              aria-label="Menu akun pengguna"
-              className="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-white dark:bg-[#131C26] hover:bg-[#F8FAFC] dark:hover:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] transition-colors cursor-pointer shrink-0"
-            >
-              <UserAvatar
-                name={user.displayName}
-                avatarUrl={user.avatarUrl}
-                avatarFileId={user.avatarFileId}
-                size="sm"
-              />
-              <span className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] max-w-[96px] sm:max-w-[140px] truncate">
-                {user.displayName}
-              </span>
-              <ChevronDown className="w-3.5 h-3.5 text-[#64748B] dark:text-[#94A3B8] shrink-0" />
-            </button>
-
-            {profileOpen && (
-              <div className="absolute right-0 top-12 w-76 bg-white dark:bg-[#131C26] rounded-3xl border border-[#E2E7EF] dark:border-[#243242] shadow-xl z-40 overflow-hidden">
-                <div className="p-4 bg-[#F8FAFC] dark:bg-[#1A2430] border-b border-[#EEF2F6] dark:border-[#243242] flex items-center gap-3">
-                  <UserAvatar
-                    name={user.displayName}
-                    avatarUrl={user.avatarUrl}
-                    avatarFileId={user.avatarFileId}
-                    size="md"
-                  />
-                  <div className="min-w-0">
-                    <p className="text-xs font-display font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
-                      {user.displayName}
-                    </p>
-                    <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] font-mono-tabular truncate">
-                      @{user.username}
-                    </p>
-                    <p className="text-[10px] font-semibold text-[#1D4ED8] dark:text-[#60A5FA] truncate">
-                      {ROLE_LABELS[user.role]}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="px-4 py-2 border-b border-[#F1F5F9] dark:border-[#243242] text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate">
-                  Email: <span className="text-[#12161F] dark:text-[#F1F5F9] font-medium">{user.email}</span>
-                </div>
-
-                <div className="p-2 space-y-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProfileOpen(false);
-                      onOpenProfileModal();
-                    }}
-                    className="w-full px-3 py-2 rounded-xl hover:bg-[#EFF6FF] dark:hover:bg-[#1A2430] text-left text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] flex items-center gap-2.5 cursor-pointer"
-                  >
-                    <KeyRound className="w-4 h-4 text-[#EA580C]" />
-                    <span>Profil &amp; Akun</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSelectDashboardSection('settings');
-                      onNavigate('dashboard');
-                      setProfileOpen(false);
-                    }}
-                    className={`w-full px-3 py-2 rounded-xl text-left text-xs font-semibold flex items-center gap-2.5 cursor-pointer ${
-                      currentView === 'dashboard' && dashboardSection === 'settings'
-                        ? 'bg-[#EFF6FF] dark:bg-[#1D4ED8]/25 text-[#1D4ED8] dark:text-[#93C5FD]'
-                        : 'hover:bg-[#EFF6FF] dark:hover:bg-[#1A2430] text-[#12161F] dark:text-[#F1F5F9]'
-                    }`}
-                  >
-                    <Settings className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA]" />
-                    <span>Pengaturan</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProfileOpen(false);
-                      onLogout();
-                    }}
-                    className="w-full px-3 py-2 rounded-xl hover:bg-red-50 dark:hover:bg-red-500/15 text-left text-xs font-semibold text-red-600 dark:text-red-400 flex items-center gap-2.5 cursor-pointer"
-                  >
-                    <LogOut className="w-4 h-4" />
-                    <span>Keluar</span>
-                  </button>
-                </div>
-              </div>
-            )}
-          </>
-        ) : (
+        {/* Zone 3: Theme Toggle + Notification Bell + User Profile Menu */}
+        <div
+          ref={rightClusterRef}
+          className="relative flex items-center gap-2 shrink-0"
+        >
+          {/* Notification Bell */}
           <button
             type="button"
-            onClick={() => onNavigate('login')}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#12161F] dark:bg-[#1A2430] hover:bg-[#1E293B] text-white text-xs font-semibold border border-[#F2A900]/40 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            onClick={handleToggleNotif}
+            aria-label="Notifikasi turnamen"
+            aria-expanded={notifOpen}
+            className="relative w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
           >
-            <LogIn className="w-3.5 h-3.5 text-[#F2A900]" />
-            <span>Masuk Panitia</span>
+            <Bell className="w-4 h-4" />
+            {unreadCount > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#EF4444] text-white text-[10px] font-bold font-mono-tabular flex items-center justify-center ring-2 ring-[#20D8CF]">
+                {unreadCount > 9 ? '9+' : unreadCount}
+              </span>
+            )}
           </button>
-        )}
+
+          {/* Light / Dark Mode Toggle */}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={isDark ? 'Aktifkan Light Mode' : 'Aktifkan Dark Mode'}
+            title={isDark ? 'Beralih ke Light Mode' : 'Beralih ke Dark Mode'}
+            className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+          >
+            {isDark ? <Sun className="w-4 h-4 text-[#FDE047]" /> : <Moon className="w-4 h-4" />}
+          </button>
+
+          {/* Notifications Dropdown */}
+          {notifOpen && (
+            <div className="absolute right-0 top-12 w-80 sm:w-96 bg-white dark:bg-[#121826] rounded-3xl border border-[#E6EAF2] dark:border-[#243242] shadow-xl z-40 overflow-hidden text-[#12161F] dark:text-[#F1F5F9]">
+              <div className="px-5 py-3.5 border-b border-[#EEF2F6] dark:border-[#243242] flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
+                    Notifikasi Turnamen
+                  </p>
+                  <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+                    Pengumuman &amp; pembaruan skor resmi
+                  </p>
+                </div>
+                {notifications.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={markNotificationsRead}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#8652F0] dark:text-[#A78BFA] hover:underline cursor-pointer"
+                  >
+                    <CheckCheck className="w-3.5 h-3.5" />
+                    Tandai Dibaca
+                  </button>
+                )}
+              </div>
+
+              <div className="max-h-80 overflow-y-auto divide-y divide-[#F1F5F9] dark:divide-[#1E293B]">
+                {notifications.length === 0 ? (
+                  <div className="py-8 px-4 text-center text-xs text-[#64748B] dark:text-[#94A3B8]">
+                    Belum ada pengumuman atau hasil pertandingan.
+                  </div>
+                ) : (
+                  notifications.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        if (isAuthorized) {
+                          if (item.game !== 'all' && allowedGames.includes(item.game)) {
+                            onSelectGame(item.game);
+                            onSelectDashboardSection(item.game);
+                          } else {
+                            onSelectDashboardSection('overview');
+                          }
+                          onNavigate('dashboard');
+                        } else {
+                          if (item.game !== 'all') {
+                            onSelectGame(item.game);
+                          }
+                          onNavigate('public');
+                        }
+                        setNotifOpen(false);
+                      }}
+                      className="w-full text-left px-4 py-3 hover:bg-[#F4F5FA] dark:hover:bg-[#1B2336] transition-colors flex items-start gap-3 cursor-pointer"
+                    >
+                      <div
+                        className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
+                          item.kind === 'post'
+                            ? 'bg-[#20D8CF]/15 text-[#0F9F97] dark:text-[#20D8CF]'
+                            : 'bg-[#8652F0]/15 text-[#8652F0] dark:text-[#C4B5FD]'
+                        }`}
+                      >
+                        {item.kind === 'post' ? (
+                          <Megaphone className="w-3.5 h-3.5" />
+                        ) : (
+                          <Trophy className="w-3.5 h-3.5" />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-bold text-[#8652F0] dark:text-[#A78BFA] uppercase tracking-wide">
+                            {item.game === 'all'
+                              ? 'Semua Divisi'
+                              : GAME_META[item.game].shortName}
+                          </span>
+                          <span className="text-[10px] font-mono-tabular text-[#94A3B8]">
+                            {formatRelativeTime(item.createdAt)}
+                          </span>
+                        </div>
+                        <p className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] line-clamp-1">
+                          {item.title}
+                        </p>
+                        {item.subtitle && (
+                          <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] line-clamp-1">
+                            {item.subtitle}
+                          </p>
+                        )}
+                      </div>
+                    </button>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Authenticated Profile Menu OR Login CTA */}
+          {isAuthorized && user ? (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setNotifOpen(false);
+                  setProfileOpen((prev) => !prev);
+                }}
+                aria-expanded={profileOpen}
+                aria-label="Menu akun pengguna"
+                className="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-white/18 hover:bg-white/28 border border-white/30 text-white transition-colors cursor-pointer shrink-0 backdrop-blur-xs"
+              >
+                <UserAvatar
+                  name={user.displayName}
+                  avatarUrl={user.avatarUrl}
+                  avatarFileId={user.avatarFileId}
+                  size="sm"
+                />
+                <div className="hidden sm:block text-left max-w-[130px] leading-tight">
+                  <p className="text-xs font-bold text-white truncate">
+                    {user.displayName}
+                  </p>
+                  <p className="text-[10px] text-white/80 truncate">
+                    {ROLE_LABELS[user.role]}
+                  </p>
+                </div>
+                <ChevronDown className="w-3.5 h-3.5 text-white/85 shrink-0" />
+              </button>
+
+              {profileOpen && (
+                <div className="absolute right-0 top-12 w-72 bg-white dark:bg-[#121826] rounded-3xl border border-[#E6EAF2] dark:border-[#243242] shadow-xl z-40 overflow-hidden text-[#12161F] dark:text-[#F1F5F9]">
+                  <div className="p-4 bg-[#F4F5FA] dark:bg-[#1B2336] border-b border-[#E6EAF2] dark:border-[#243242] flex items-center gap-3">
+                    <UserAvatar
+                      name={user.displayName}
+                      avatarUrl={user.avatarUrl}
+                      avatarFileId={user.avatarFileId}
+                      size="md"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-xs font-display font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
+                        {user.displayName}
+                      </p>
+                      <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] font-mono-tabular truncate">
+                        @{user.username}
+                      </p>
+                      <p className="text-[10px] font-semibold text-[#8652F0] dark:text-[#A78BFA] truncate">
+                        {ROLE_LABELS[user.role]}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="px-4 py-2 border-b border-[#F1F5F9] dark:border-[#243242] text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate">
+                    Email: <span className="text-[#12161F] dark:text-[#F1F5F9] font-medium">{user.email}</span>
+                  </div>
+
+                  <div className="p-2 space-y-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileOpen(false);
+                        onOpenProfileModal();
+                      }}
+                      className="w-full px-3 py-2 rounded-xl hover:bg-[#F4F5FA] dark:hover:bg-[#1B2336] text-left text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] flex items-center gap-2.5 cursor-pointer"
+                    >
+                      <KeyRound className="w-4 h-4 text-[#8652F0]" />
+                      <span>Profil &amp; Akun</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectDashboardSection('settings');
+                        onNavigate('dashboard');
+                        setProfileOpen(false);
+                      }}
+                      className={`w-full px-3 py-2 rounded-xl text-left text-xs font-semibold flex items-center gap-2.5 cursor-pointer ${
+                        currentView === 'dashboard' && dashboardSection === 'settings'
+                          ? 'bg-[#8652F0]/12 dark:bg-[#8652F0]/25 text-[#8652F0] dark:text-[#DDD6FE]'
+                          : 'hover:bg-[#F4F5FA] dark:hover:bg-[#1B2336] text-[#12161F] dark:text-[#F1F5F9]'
+                      }`}
+                    >
+                      <Settings className="w-4 h-4 text-[#00B878]" />
+                      <span>Pengaturan</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileOpen(false);
+                        onLogout();
+                      }}
+                      className="w-full px-3 py-2 rounded-xl hover:bg-red-50 dark:hover:bg-red-500/15 text-left text-xs font-semibold text-red-600 dark:text-red-400 flex items-center gap-2.5 cursor-pointer"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      <span>Keluar</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onNavigate('login')}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white text-[#12161F] hover:bg-[#F4F5FA] text-xs font-bold shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <LogIn className="w-3.5 h-3.5 text-[#8652F0]" />
+              <span>Masuk Panitia</span>
+            </button>
+          )}
+        </div>
       </div>
     </header>
   );

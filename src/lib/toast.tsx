@@ -80,19 +80,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               role="status"
               className={`pointer-events-auto flex items-start gap-3 rounded-2xl border px-4 py-3 shadow-[0_14px_34px_rgba(15,23,42,0.16)] backdrop-blur-md transition-all animate-[ep-toast-in_220ms_ease-out] ${
                 isSuccess
-                  ? 'bg-white/95 dark:bg-[#131C26]/95 border-[#10B981]/50 text-[#12161F] dark:text-[#F1F5F9]'
+                  ? 'bg-white/95 dark:bg-[#121826]/95 border-[#00B878]/50 text-[#12161F] dark:text-[#F1F5F9]'
                   : isError
-                    ? 'bg-white/95 dark:bg-[#131C26]/95 border-red-300 dark:border-red-800/70 text-[#12161F] dark:text-[#F1F5F9]'
-                    : 'bg-white/95 dark:bg-[#131C26]/95 border-[#2563EB]/40 text-[#12161F] dark:text-[#F1F5F9]'
+                    ? 'bg-white/95 dark:bg-[#121826]/95 border-red-300 dark:border-red-800/70 text-[#12161F] dark:text-[#F1F5F9]'
+                    : 'bg-white/95 dark:bg-[#121826]/95 border-[#8652F0]/45 text-[#12161F] dark:text-[#F1F5F9]'
               }`}
             >
               <div
                 className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
                   isSuccess
-                    ? 'bg-[#DCFCE7] text-[#15803D] dark:bg-emerald-950/60 dark:text-emerald-300'
+                    ? 'bg-[#00B878]/15 text-[#009A63] dark:bg-[#00B878]/20 dark:text-[#20D8CF]'
                     : isError
                       ? 'bg-red-50 text-red-600 dark:bg-red-950/60 dark:text-red-300'
-                      : 'bg-blue-50 text-[#2563EB] dark:bg-blue-950/60 dark:text-blue-300'
+                      : 'bg-[#8652F0]/12 text-[#8652F0] dark:bg-[#8652F0]/25 dark:text-[#C4B5FD]'
                 }`}
               >
                 {isSuccess ? (

@@ -847,15 +847,15 @@ export function Dashboard({
     ringCircumference - (docStats.percentage / 100) * ringCircumference;
 
   return (
-    <main className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 pb-16 pt-4 space-y-6">
-      {/* Mobile Navigation Strip (mirrors desktop Dashboard | PUBGM | ML | FF) */}
-      <div className="flex md:hidden items-center gap-1.5 p-1.5 bg-white dark:bg-[#131C26] rounded-2xl border border-[#E2E7EF] dark:border-[#243242] overflow-x-auto">
+    <main className="w-full max-w-[1380px] mx-auto px-4 sm:px-6 pb-12 pt-5 space-y-6">
+      {/* Mobile Navigation Strip */}
+      <div className="flex md:hidden items-center gap-1.5 p-1.5 bg-white dark:bg-[#121826] rounded-2xl border border-[#E6EAF2] dark:border-[#1F273B] overflow-x-auto">
         <button
           type="button"
           onClick={() => onChangeSection('overview')}
           className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
             activeSection === 'overview'
-              ? 'bg-[#1D4ED8] text-white'
+              ? 'bg-[#8652F0] text-white'
               : 'text-[#64748B] dark:text-[#94A3B8]'
           }`}
         >
@@ -886,7 +886,7 @@ export function Dashboard({
         <section className="space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-[#12161F] text-[#F2A900] flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-2xl ep-brand-badge text-white flex items-center justify-center shrink-0 shadow-xs">
                 <Settings className="w-5 h-5" />
               </div>
               <div>
@@ -902,9 +902,9 @@ export function Dashboard({
             <button
               type="button"
               onClick={() => onChangeSection('overview')}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#243242] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] hover:bg-[#F8FAFC] dark:hover:bg-[#1A2430] cursor-pointer w-fit"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] hover:bg-[#F4F5FA] dark:hover:bg-[#1B2336] cursor-pointer w-fit"
             >
-              <LayoutDashboard className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA]" />
+              <LayoutDashboard className="w-3.5 h-3.5 text-[#8652F0] dark:text-[#C4B5FD]" />
               Kembali
             </button>
           </div>
@@ -912,20 +912,20 @@ export function Dashboard({
           {isAdmin ? (
             <AdminSettingsPanel seasonId={seasonId ?? 'global'} />
           ) : (
-            <div className="bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-4">
+            <div className="bg-white dark:bg-[#121826] rounded-3xl p-6 border border-[#E6EAF2] dark:border-[#1F273B] space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5">
                   <div
                     className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
                       driveAuth.connected
-                        ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                        : 'bg-[#EFF6FF] dark:bg-[#1D4ED8]/20 text-[#1D4ED8] dark:text-[#60A5FA]'
+                        ? 'bg-[#00B878]/15 dark:bg-[#00B878]/20 text-[#00B878] dark:text-[#34D399]'
+                        : 'bg-[#8652F0]/12 dark:bg-[#8652F0]/22 text-[#8652F0] dark:text-[#C4B5FD]'
                     }`}
                   >
                     <Cloud className="w-5 h-5" />
                   </div>
                   <div>
-                    <p className="text-[11px] font-semibold text-[#1D4ED8] dark:text-[#60A5FA]">
+                    <p className="text-[11px] font-semibold text-[#8652F0] dark:text-[#C4B5FD]">
                       Penyimpanan Berkas Google Drive (PDF / JPEG / PNG)
                     </p>
                     <h2 className="text-base font-display font-extrabold text-[#12161F] dark:text-[#F1F5F9]">
@@ -967,7 +967,7 @@ export function Dashboard({
                           toast.error(msg);
                         })
                     }
-                    className="px-4 py-2.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold cursor-pointer disabled:opacity-60 w-fit"
+                    className="px-4 py-2.5 rounded-full ep-btn-gradient text-white text-xs font-bold cursor-pointer disabled:opacity-60 w-fit"
                   >
                     {driveAuth.loading
                       ? 'Menghubungkan...'
@@ -1010,17 +1010,17 @@ export function Dashboard({
                   <button
                     type="button"
                     onClick={() => setOverviewTab('committee')}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white dark:bg-[#131C26] hover:bg-[#F8FAFC] dark:hover:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white dark:bg-[#121826] hover:bg-[#F4F5FA] dark:hover:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer shadow-xs"
                   >
-                    <Plus className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA]" />
+                    <Plus className="w-3.5 h-3.5 text-[#8652F0] dark:text-[#C4B5FD]" />
                     Tambah SK Panitia
                   </button>
                   <button
                     type="button"
                     onClick={() => setOverviewTab('seasons')}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white dark:bg-[#131C26] hover:bg-[#F8FAFC] dark:hover:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white dark:bg-[#121826] hover:bg-[#F4F5FA] dark:hover:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer shadow-xs"
                   >
-                    <Upload className="w-3.5 h-3.5 text-[#EA580C]" />
+                    <Upload className="w-3.5 h-3.5 text-[#20D8CF]" />
                     Unggah Dokumen
                   </button>
                 </>
@@ -1033,9 +1033,9 @@ export function Dashboard({
                     setGameSubTab('input');
                     onChangeSection(allowedGames[0]);
                   }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#10B981] hover:bg-[#059669] text-white text-xs font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full ep-btn-gradient text-white text-xs font-bold cursor-pointer shadow-sm"
                 >
-                  <Plus className="w-3.5 h-3.5" />
+                  <Plus className="w-3.5 h-3.5 text-[#50F020]" />
                   Input Skor
                 </button>
               )}
@@ -1050,8 +1050,8 @@ export function Dashboard({
                 onClick={() => setOverviewTab('bento')}
                 className={`px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
                   overviewTab === 'bento'
-                    ? 'bg-[#1D4ED8] text-white'
-                    : 'bg-white dark:bg-[#131C26] text-[#64748B] dark:text-[#94A3B8] border border-[#E2E7EF] dark:border-[#243242] hover:text-[#12161F] dark:hover:text-[#F1F5F9]'
+                    ? 'bg-gradient-to-r from-[#8652F0] to-[#6B42E8] text-white shadow-xs'
+                    : 'bg-white dark:bg-[#121826] text-[#64748B] dark:text-[#94A3B8] border border-[#E6EAF2] dark:border-[#1F273B] hover:text-[#12161F] dark:hover:text-[#F1F5F9]'
                 }`}
               >
                 Ringkasan
@@ -1061,8 +1061,8 @@ export function Dashboard({
                 onClick={() => setOverviewTab('posts')}
                 className={`px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
                   overviewTab === 'posts'
-                    ? 'bg-[#1D4ED8] text-white'
-                    : 'bg-white dark:bg-[#131C26] text-[#64748B] dark:text-[#94A3B8] border border-[#E2E7EF] dark:border-[#243242] hover:text-[#12161F] dark:hover:text-[#F1F5F9]'
+                    ? 'bg-gradient-to-r from-[#8652F0] to-[#6B42E8] text-white shadow-xs'
+                    : 'bg-white dark:bg-[#121826] text-[#64748B] dark:text-[#94A3B8] border border-[#E6EAF2] dark:border-[#1F273B] hover:text-[#12161F] dark:hover:text-[#F1F5F9]'
                 }`}
               >
                 Pengumuman ({posts.length})
@@ -1072,8 +1072,8 @@ export function Dashboard({
                 onClick={() => setOverviewTab('seasons')}
                 className={`px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
                   overviewTab === 'seasons'
-                    ? 'bg-[#1D4ED8] text-white'
-                    : 'bg-white dark:bg-[#131C26] text-[#64748B] dark:text-[#94A3B8] border border-[#E2E7EF] dark:border-[#243242] hover:text-[#12161F] dark:hover:text-[#F1F5F9]'
+                    ? 'bg-gradient-to-r from-[#8652F0] to-[#6B42E8] text-white shadow-xs'
+                    : 'bg-white dark:bg-[#121826] text-[#64748B] dark:text-[#94A3B8] border border-[#E6EAF2] dark:border-[#1F273B] hover:text-[#12161F] dark:hover:text-[#F1F5F9]'
                 }`}
               >
                 Season &amp; SK
@@ -1083,8 +1083,8 @@ export function Dashboard({
                 onClick={() => setOverviewTab('committee')}
                 className={`px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
                   overviewTab === 'committee'
-                    ? 'bg-[#1D4ED8] text-white'
-                    : 'bg-white dark:bg-[#131C26] text-[#64748B] dark:text-[#94A3B8] border border-[#E2E7EF] dark:border-[#243242] hover:text-[#12161F] dark:hover:text-[#F1F5F9]'
+                    ? 'bg-gradient-to-r from-[#8652F0] to-[#6B42E8] text-white shadow-xs'
+                    : 'bg-white dark:bg-[#121826] text-[#64748B] dark:text-[#94A3B8] border border-[#E6EAF2] dark:border-[#1F273B] hover:text-[#12161F] dark:hover:text-[#F1F5F9]'
                 }`}
               >
                 Akses Panitia ({committeeUsers.length})
@@ -1097,9 +1097,9 @@ export function Dashboard({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
               {/* LEFT COLUMN (Portrait Profile Card + File Verification Donut Ring) */}
               <div className="lg:col-span-3 flex flex-col gap-5">
-                {/* Portrait Rectangle Profile Card matching design mockup */}
-                <div className="bg-white dark:bg-[#131C26] rounded-3xl p-4 border border-[#E2E7EF] dark:border-[#243242] flex flex-col justify-between gap-3.5">
-                  <div className="relative w-full h-56 sm:h-64 rounded-2xl overflow-hidden bg-gradient-to-br from-[#D8E5F0] via-[#E8EFF7] to-[#CBD8E6] dark:from-[#0F1E2E] dark:via-[#162738] dark:to-[#0D1924] border border-[#E2E7EF] dark:border-[#243242]">
+                {/* Portrait Rectangle Profile Card */}
+                <div className="bg-white dark:bg-[#121826] rounded-3xl p-4 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] flex flex-col justify-between gap-3.5">
+                  <div className="relative w-full h-56 sm:h-64 rounded-2xl overflow-hidden bg-gradient-to-br from-[#8652F0]/18 via-[#20D8CF]/12 to-[#00B878]/18 dark:from-[#1D163A] dark:via-[#142538] dark:to-[#0C2629] border border-[#E6EAF2] dark:border-[#1F273B]">
                     <UserAvatar
                       name={displayName}
                       avatarUrl={authSession.user?.avatarUrl}
@@ -1108,11 +1108,11 @@ export function Dashboard({
                     />
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/45 via-black/15 to-transparent"
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/50 via-black/15 to-transparent"
                     />
                     <div className="absolute inset-x-0 bottom-3 flex justify-center px-3">
-                      <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#12161F]/90 backdrop-blur-xs text-[#F2A900] text-[11px] font-bold shadow-md border border-white/10">
-                        <Star className="w-3 h-3 fill-[#F2A900]" />
+                      <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#16142C]/90 backdrop-blur-xs text-[#20D8CF] text-[11px] font-bold shadow-md border border-[#8652F0]/40">
+                        <Star className="w-3 h-3 fill-[#50F020] text-[#50F020]" />
                         {targetSeason
                           ? `${GAME_META[(targetSeason.game ?? 'pubgm') as GameSlug].shortName} · Season ${targetSeason.seasonNumber}`
                           : 'Portal Terverifikasi'}
@@ -1137,21 +1137,21 @@ export function Dashboard({
                         type="button"
                         onClick={onOpenProfileModal}
                         title="Profil & Kata Sandi"
-                        className="w-9 h-9 rounded-full bg-[#F3F5F8] dark:bg-[#1A2430] hover:bg-[#DBEAFE] dark:hover:bg-[#1D4ED8]/30 text-[#12161F] dark:text-[#F1F5F9] flex items-center justify-center shrink-0 cursor-pointer"
+                        className="w-9 h-9 rounded-full bg-[#F4F5FA] dark:bg-[#1B2336] hover:bg-[#8652F0]/15 dark:hover:bg-[#8652F0]/25 text-[#12161F] dark:text-[#F1F5F9] flex items-center justify-center shrink-0 cursor-pointer"
                       >
-                        <KeyRound className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA]" />
+                        <KeyRound className="w-4 h-4 text-[#8652F0] dark:text-[#C4B5FD]" />
                       </button>
                     )}
                   </div>
                 </div>
 
                 {/* Statistik Verifikasi Berkas (PDF / JPEG / PNG) */}
-                <div className="bg-white dark:bg-[#131C26] rounded-3xl p-5 border border-[#E2E7EF] dark:border-[#243242] space-y-4 flex-1 flex flex-col justify-between">
+                <div className="bg-white dark:bg-[#121826] rounded-3xl p-5 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-4 flex-1 flex flex-col justify-between">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-xs font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
                       Statistik Verifikasi Berkas (PDF/JPEG/PNG)
                     </h2>
-                    <FileCheck2 className="w-4 h-4 text-[#10B981] shrink-0" />
+                    <FileCheck2 className="w-4 h-4 text-[#00B878] shrink-0" />
                   </div>
 
                   <div className="flex items-center gap-4">
@@ -1164,14 +1164,14 @@ export function Dashboard({
                           fill="none"
                           stroke="currentColor"
                           strokeWidth="8"
-                          className="text-[#E2E8F0] dark:text-[#243242]"
+                          className="text-[#E6EAF2] dark:text-[#1F273B]"
                         />
                         <circle
                           cx="42"
                           cy="42"
                           r={ringRadius}
                           fill="none"
-                          stroke="#10B981"
+                          stroke="#00B878"
                           strokeWidth="8"
                           strokeLinecap="round"
                           strokeDasharray={ringCircumference}
@@ -1190,25 +1190,25 @@ export function Dashboard({
 
                     <div className="space-y-1.5 text-xs min-w-0">
                       <p className="flex items-center gap-1.5 font-semibold text-[#12161F] dark:text-[#F1F5F9]">
-                        <span className="w-2 h-2 rounded-full bg-[#10B981] shrink-0" />
+                        <span className="w-2 h-2 rounded-full bg-[#00B878] shrink-0" />
                         <span className="truncate">{docStats.verified} Terverifikasi</span>
                       </p>
                       <p className="flex items-center gap-1.5 text-[#64748B] dark:text-[#94A3B8]">
                         <span className="w-2 h-2 rounded-full bg-[#F59E0B] shrink-0" />
                         <span className="truncate">{docStats.pending} Menunggu</span>
                       </p>
-                      <p className="flex items-center gap-1.5 text-[#1D4ED8] dark:text-[#60A5FA]">
-                        <span className="w-2 h-2 rounded-full bg-[#1D4ED8] shrink-0" />
+                      <p className="flex items-center gap-1.5 text-[#8652F0] dark:text-[#C4B5FD]">
+                        <span className="w-2 h-2 rounded-full bg-[#8652F0] shrink-0" />
                         <span className="truncate">{docStats.driveSyncedCount} Google Drive</span>
                       </p>
                       <div className="flex items-center gap-1 pt-1">
                         <span className="px-1.5 py-0.5 rounded bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300 text-[9px] font-bold">
                           PDF
                         </span>
-                        <span className="px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 text-[9px] font-bold">
+                        <span className="px-1.5 py-0.5 rounded bg-[#8652F0]/12 dark:bg-[#8652F0]/25 text-[#8652F0] dark:text-[#C4B5FD] text-[9px] font-bold">
                           JPG
                         </span>
-                        <span className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[9px] font-bold">
+                        <span className="px-1.5 py-0.5 rounded bg-[#00B878]/15 dark:bg-[#00B878]/20 text-[#008758] dark:text-[#34D399] text-[9px] font-bold">
                           PNG
                         </span>
                       </div>
@@ -1220,7 +1220,7 @@ export function Dashboard({
               {/* CENTER COLUMN (Season Overview & Chart + Klasemen Teratas + Top 3 MVP) */}
               <div className="lg:col-span-6 flex flex-col gap-5">
                 {/* Season Overview Card */}
-                <div className="bg-white dark:bg-[#131C26] rounded-3xl p-5 border border-[#E2E7EF] dark:border-[#243242] space-y-4">
+                <div className="bg-white dark:bg-[#121826] rounded-3xl p-5 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
                     <div className="sm:col-span-5 space-y-2.5">
                       <div>
@@ -1241,7 +1241,7 @@ export function Dashboard({
 
                       <div className="grid grid-cols-3 gap-2 pt-1">
                         <div>
-                          <p className="text-lg font-display font-extrabold font-mono-tabular text-[#12161F] dark:text-[#F1F5F9]">
+                          <p className="text-lg font-display font-extrabold font-mono-tabular text-[#8652F0] dark:text-[#C4B5FD]">
                             3
                           </p>
                           <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8]">
@@ -1249,7 +1249,7 @@ export function Dashboard({
                           </p>
                         </div>
                         <div>
-                          <p className="text-lg font-display font-extrabold font-mono-tabular text-[#12161F] dark:text-[#F1F5F9]">
+                          <p className="text-lg font-display font-extrabold font-mono-tabular text-[#00B878] dark:text-[#34D399]">
                             {allTeams.length}
                           </p>
                           <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8]">
@@ -1257,7 +1257,7 @@ export function Dashboard({
                           </p>
                         </div>
                         <div>
-                          <p className="text-lg font-display font-extrabold font-mono-tabular text-[#12161F] dark:text-[#F1F5F9]">
+                          <p className="text-lg font-display font-extrabold font-mono-tabular text-[#20D8CF]">
                             {allPlayers.length}
                           </p>
                           <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8]">
@@ -1276,19 +1276,19 @@ export function Dashboard({
                               : allowedGames[0],
                           );
                         }}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#F3F5F8] dark:bg-[#1A2430] hover:bg-[#E2E7EF] dark:hover:bg-[#243242] text-[11px] font-bold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#F4F5FA] dark:bg-[#1B2336] hover:bg-[#8652F0]/12 dark:hover:bg-[#8652F0]/22 text-[11px] font-bold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer"
                       >
-                        <ArrowUpRight className="w-3.5 h-3.5 text-[#10B981]" />
+                        <ArrowUpRight className="w-3.5 h-3.5 text-[#00B878]" />
                         Kelola Divisi
                       </button>
                     </div>
 
-                    <div className="sm:col-span-4 space-y-2.5 border-t sm:border-t-0 sm:border-l border-[#EEF2F6] dark:border-[#243242] pt-3 sm:pt-0 sm:pl-4">
+                    <div className="sm:col-span-4 space-y-2.5 border-t sm:border-t-0 sm:border-l border-[#E6EAF2] dark:border-[#1F273B] pt-3 sm:pt-0 sm:pl-4">
                       <div className="flex items-center justify-between">
                         <span className="text-lg font-display font-extrabold font-mono-tabular text-[#12161F] dark:text-[#F1F5F9]">
                           {allTeams.length} Tim
                         </span>
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
+                        <span className="px-2 py-0.5 rounded-full bg-[#00B878]/15 dark:bg-[#00B878]/20 text-[#008A5B] dark:text-[#34D399] text-[10px] font-bold">
                           {totalMatchesLogged} Match
                         </span>
                       </div>
@@ -1363,210 +1363,212 @@ export function Dashboard({
                   </div>
                 </div>
 
-                {/* Klasemen Teratas (Locked-Height Preview Table) */}
-                <div className="bg-white dark:bg-[#131C26] rounded-3xl p-5 border border-[#E2E7EF] dark:border-[#243242] space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div>
-                      <h2 className="text-sm font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
-                        Klasemen Teratas — {bentoSeason ? `${GAME_META[bentoGame].shortName} S${bentoSeason.seasonNumber}` : 'Live'}
-                      </h2>
-                      <div className="flex items-center gap-1.5 mt-1">
-                        {(['pubgm', 'ml', 'ff'] as GameSlug[]).map((slug) => (
-                          <button
-                            key={slug}
-                            type="button"
-                            onClick={() => setBentoGame(slug)}
-                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer ${
-                              bentoGame === slug
-                                ? GAME_THEME[slug].activePill
-                                : 'bg-[#F3F5F8] dark:bg-[#1A2430] text-[#64748B] dark:text-[#94A3B8]'
-                            }`}
-                          >
-                            {GAME_META[slug].shortName}
-                          </button>
-                        ))}
+                  <div className="flex-1 flex flex-col gap-5">
+                    {/* Klasemen Teratas (Locked-Height Preview Table) */}
+                    <div className="bg-white dark:bg-[#121826] rounded-3xl p-5 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-3">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                          <h2 className="text-sm font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
+                            Klasemen Teratas — {bentoSeason ? `${GAME_META[bentoGame].shortName} S${bentoSeason.seasonNumber}` : 'Live'}
+                          </h2>
+                          <div className="flex items-center gap-1.5 mt-1">
+                            {(['pubgm', 'ml', 'ff'] as GameSlug[]).map((slug) => (
+                              <button
+                                key={slug}
+                                type="button"
+                                onClick={() => setBentoGame(slug)}
+                                className={`px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer ${
+                                  bentoGame === slug
+                                    ? GAME_THEME[slug].activePill
+                                    : 'bg-[#F4F5FA] dark:bg-[#1B2336] text-[#64748B] dark:text-[#94A3B8]'
+                                }`}
+                              >
+                                {GAME_META[slug].shortName}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#00B878]">
+                          <span className="w-2 h-2 rounded-full bg-[#50F020]" />
+                          Data Langsung Supabase
+                        </span>
+                      </div>
+
+                      <div className="h-[205px] min-h-[205px] max-h-[205px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#E6EAF2] dark:border-[#1F273B]">
+                        {bentoGame === 'ml' ? (
+                          <table className="w-full min-w-[420px] table-fixed text-left border-collapse text-xs">
+                            <thead className="sticky top-0 z-10 bg-[#F4F5FA] dark:bg-[#1B2336] border-b border-[#E6EAF2] dark:border-[#1F273B]">
+                              <tr className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                                <th className="w-24 py-2.5 pl-3 pr-2">Babak</th>
+                                <th className="py-2.5 px-2">Pertandingan Bracket</th>
+                                <th className="w-20 py-2.5 pl-2 pr-3 text-right">Skor</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#1E293B]">
+                              {mlMatches.length === 0 ? (
+                                ['Match 1', 'Match 2', 'Semi Final', 'Grand Final'].map(
+                                  (stageLabel, idx) => (
+                                    <tr key={`empty-ml-${idx}`} className="opacity-70">
+                                      <td className="py-2.5 pl-3 pr-2 font-mono-tabular text-[11px] font-bold text-[#94A3B8] truncate">
+                                        {stageLabel}
+                                      </td>
+                                      <td className="py-2.5 px-2 text-[#64748B] dark:text-[#94A3B8] truncate">
+                                        {idx === 0
+                                          ? 'Belum ada pertandingan Bracket Mobile Legends'
+                                          : 'Slot Pertandingan TBD vs TBD'}
+                                      </td>
+                                      <td className="py-2.5 pl-2 pr-3 text-right font-mono-tabular font-bold text-[#94A3B8]">
+                                        0 - 0
+                                      </td>
+                                    </tr>
+                                  ),
+                                )
+                              ) : (
+                                mlMatches.map((m) => (
+                                  <tr key={m.id}>
+                                    <td className="py-2.5 pl-3 pr-2 font-mono-tabular text-[11px] font-bold text-[#8652F0] dark:text-[#C4B5FD] truncate">
+                                      {m.stage}
+                                    </td>
+                                    <td
+                                      title={`${m.teamAName} vs ${m.teamBName}`}
+                                      className="py-2.5 px-2 font-semibold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                                    >
+                                      {m.teamAName} vs {m.teamBName}
+                                    </td>
+                                    <td className="py-2.5 pl-2 pr-3 text-right font-mono-tabular font-bold text-[#12161F] dark:text-[#F1F5F9]">
+                                      {m.scoreA} - {m.scoreB}
+                                    </td>
+                                  </tr>
+                                ))
+                              )}
+                            </tbody>
+                          </table>
+                        ) : (
+                          <table className="w-full min-w-[420px] table-fixed text-left border-collapse text-xs">
+                            <thead className="sticky top-0 z-10 bg-[#F4F5FA] dark:bg-[#1B2336] border-b border-[#E6EAF2] dark:border-[#1F273B]">
+                              <tr className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                                <th className="w-16 py-2.5 pl-3 pr-2">Peringkat</th>
+                                <th className="py-2.5 px-2">Tim</th>
+                                <th className="w-24 py-2.5 pl-2 pr-3 text-right">Poin</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#1E293B]">
+                              {bentoStandings.length === 0 ? (
+                                [1, 2, 3, 4].map((rankNo) => (
+                                  <tr key={`empty-br-${rankNo}`} className="opacity-70">
+                                    <td className="py-2.5 pl-3 pr-2 font-mono-tabular font-bold text-[#94A3B8]">
+                                      {rankNo}
+                                    </td>
+                                    <td className="py-2.5 px-2 text-[#64748B] dark:text-[#94A3B8] truncate">
+                                      {rankNo === 1
+                                        ? `Belum ada data klasemen ${GAME_META[bentoGame].shortName}`
+                                        : `Slot Tim #${rankNo}`}
+                                    </td>
+                                    <td className="py-2.5 pl-2 pr-3 text-right font-mono-tabular font-bold text-[#94A3B8]">
+                                      0 Poin
+                                    </td>
+                                  </tr>
+                                ))
+                              ) : (
+                                bentoStandings.map((row) => (
+                                  <tr key={row.teamId}>
+                                    <td className="py-2.5 pl-3 pr-2 font-mono-tabular font-bold text-[#64748B] dark:text-[#94A3B8]">
+                                      {row.rank}
+                                    </td>
+                                    <td className="py-2.5 px-2">
+                                      <div className="flex items-center gap-2 min-w-0">
+                                        <TeamAvatar
+                                          name={row.teamName}
+                                          shortTag={row.shortTag}
+                                          crestUrl={row.crestUrl}
+                                          size="sm"
+                                        />
+                                        <span
+                                          title={row.teamName}
+                                          className="font-semibold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                                        >
+                                          {row.teamName}
+                                        </span>
+                                      </div>
+                                    </td>
+                                    <td className="py-2.5 pl-2 pr-3 text-right font-mono-tabular font-bold text-[#12161F] dark:text-[#F1F5F9]">
+                                      {row.totalPoints} Poin
+                                    </td>
+                                  </tr>
+                                ))
+                              )}
+                            </tbody>
+                          </table>
+                        )}
                       </div>
                     </div>
 
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                      Data Langsung Supabase
-                    </span>
-                  </div>
+                    {/* Statistik MVP Pemain (Top 3) */}
+                    <div className="bg-white dark:bg-[#121826] rounded-3xl p-5 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-3">
+                      <div className="flex items-center justify-between">
+                        <h2 className="text-sm font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
+                          Statistik MVP Pemain (Top 3)
+                        </h2>
+                        <Award className="w-4 h-4 text-[#8652F0]" />
+                      </div>
 
-                  <div className="h-[205px] min-h-[205px] max-h-[205px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#E2E7EF] dark:border-[#243242]">
-                    {bentoGame === 'ml' ? (
-                      <table className="w-full min-w-[420px] table-fixed text-left border-collapse text-xs">
-                        <thead className="sticky top-0 z-10 bg-[#F8FAFC] dark:bg-[#1A2430] border-b border-[#E2E7EF] dark:border-[#243242]">
-                          <tr className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
-                            <th className="w-24 py-2.5 pl-3 pr-2">Babak</th>
-                            <th className="py-2.5 px-2">Pertandingan Bracket</th>
-                            <th className="w-20 py-2.5 pl-2 pr-3 text-right">Skor</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#1E293B]">
-                          {mlMatches.length === 0 ? (
-                            ['Match 1', 'Match 2', 'Semi Final', 'Grand Final'].map(
-                              (stageLabel, idx) => (
-                                <tr key={`empty-ml-${idx}`} className="opacity-70">
-                                  <td className="py-2.5 pl-3 pr-2 font-mono-tabular text-[11px] font-bold text-[#94A3B8] truncate">
-                                    {stageLabel}
-                                  </td>
-                                  <td className="py-2.5 px-2 text-[#64748B] dark:text-[#94A3B8] truncate">
-                                    {idx === 0
-                                      ? 'Belum ada pertandingan Bracket Mobile Legends'
-                                      : 'Slot Pertandingan TBD vs TBD'}
-                                  </td>
-                                  <td className="py-2.5 pl-2 pr-3 text-right font-mono-tabular font-bold text-[#94A3B8]">
-                                    0 - 0
-                                  </td>
-                                </tr>
-                              ),
-                            )
-                          ) : (
-                            mlMatches.map((m) => (
-                              <tr key={m.id}>
-                                <td className="py-2.5 pl-3 pr-2 font-mono-tabular text-[11px] font-bold text-[#1D4ED8] dark:text-[#60A5FA] truncate">
-                                  {m.stage}
-                                </td>
-                                <td
-                                  title={`${m.teamAName} vs ${m.teamBName}`}
-                                  className="py-2.5 px-2 font-semibold text-[#12161F] dark:text-[#F1F5F9] truncate"
-                                >
-                                  {m.teamAName} vs {m.teamBName}
-                                </td>
-                                <td className="py-2.5 pl-2 pr-3 text-right font-mono-tabular font-bold text-[#12161F] dark:text-[#F1F5F9]">
-                                  {m.scoreA} - {m.scoreB}
-                                </td>
-                              </tr>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 min-h-[60px]">
+                        {bentoTopMvps.length === 0
+                          ? [1, 2, 3].map((slotNo) => (
+                              <div
+                                key={`empty-mvp-${slotNo}`}
+                                className="p-2.5 rounded-2xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-dashed border-[#CBD5E1] dark:border-[#2C354A] flex items-center gap-2.5 min-w-0 opacity-75"
+                              >
+                                <div className="w-8 h-8 rounded-xl bg-[#E6EAF2] dark:bg-[#243242] text-[10px] font-mono-tabular font-bold text-[#64748B] dark:text-[#94A3B8] flex items-center justify-center shrink-0">
+                                  #{slotNo}
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="text-xs font-bold text-[#64748B] dark:text-[#94A3B8] truncate">
+                                    Slot MVP #{slotNo}
+                                  </p>
+                                  <p className="text-[10px] text-[#94A3B8] truncate font-mono-tabular">
+                                    Belum ada eliminasi · 0 Kills
+                                  </p>
+                                </div>
+                              </div>
                             ))
-                          )}
-                        </tbody>
-                      </table>
-                    ) : (
-                      <table className="w-full min-w-[420px] table-fixed text-left border-collapse text-xs">
-                        <thead className="sticky top-0 z-10 bg-[#F8FAFC] dark:bg-[#1A2430] border-b border-[#E2E7EF] dark:border-[#243242]">
-                          <tr className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
-                            <th className="w-16 py-2.5 pl-3 pr-2">Peringkat</th>
-                            <th className="py-2.5 px-2">Tim</th>
-                            <th className="w-24 py-2.5 pl-2 pr-3 text-right">Poin</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#1E293B]">
-                          {bentoStandings.length === 0 ? (
-                            [1, 2, 3, 4].map((rankNo) => (
-                              <tr key={`empty-br-${rankNo}`} className="opacity-70">
-                                <td className="py-2.5 pl-3 pr-2 font-mono-tabular font-bold text-[#94A3B8]">
-                                  {rankNo}
-                                </td>
-                                <td className="py-2.5 px-2 text-[#64748B] dark:text-[#94A3B8] truncate">
-                                  {rankNo === 1
-                                    ? `Belum ada data klasemen ${GAME_META[bentoGame].shortName}`
-                                    : `Slot Tim #${rankNo}`}
-                                </td>
-                                <td className="py-2.5 pl-2 pr-3 text-right font-mono-tabular font-bold text-[#94A3B8]">
-                                  0 Poin
-                                </td>
-                              </tr>
-                            ))
-                          ) : (
-                            bentoStandings.map((row) => (
-                              <tr key={row.teamId}>
-                                <td className="py-2.5 pl-3 pr-2 font-mono-tabular font-bold text-[#64748B] dark:text-[#94A3B8]">
-                                  {row.rank}
-                                </td>
-                                <td className="py-2.5 px-2">
-                                  <div className="flex items-center gap-2 min-w-0">
-                                    <TeamAvatar
-                                      name={row.teamName}
-                                      shortTag={row.shortTag}
-                                      crestUrl={row.crestUrl}
-                                      size="sm"
-                                    />
-                                    <span
-                                      title={row.teamName}
-                                      className="font-semibold text-[#12161F] dark:text-[#F1F5F9] truncate"
-                                    >
-                                      {row.teamName}
-                                    </span>
-                                  </div>
-                                </td>
-                                <td className="py-2.5 pl-2 pr-3 text-right font-mono-tabular font-bold text-[#12161F] dark:text-[#F1F5F9]">
-                                  {row.totalPoints} Poin
-                                </td>
-                              </tr>
-                            ))
-                          )}
-                        </tbody>
-                      </table>
-                    )}
+                          : bentoTopMvps.map((pl) => (
+                              <div
+                                key={pl.id}
+                                className="p-2.5 rounded-2xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] flex items-center gap-2.5 min-w-0"
+                              >
+                                <PlayerAvatar
+                                  nickname={pl.nickname}
+                                  photoUrl={pl.photoUrl}
+                                  photoFileId={pl.photoFileId}
+                                  size="sm"
+                                />
+                                <div className="min-w-0">
+                                  <p
+                                    title={pl.nickname}
+                                    className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                                  >
+                                    {pl.nickname}
+                                  </p>
+                                  <p
+                                    title={`${pl.teamName} · ${pl.totalKills} Kills`}
+                                    className="text-[10px] text-[#64748B] dark:text-[#94A3B8] truncate font-mono-tabular"
+                                  >
+                                    {pl.teamName} · {pl.totalKills} Kills
+                                  </p>
+                                </div>
+                              </div>
+                            ))}
+                      </div>
+                    </div>
                   </div>
                 </div>
-
-                {/* Statistik MVP Pemain (Top 3) */}
-                <div className="bg-white dark:bg-[#131C26] rounded-3xl p-5 border border-[#E2E7EF] dark:border-[#243242] space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-sm font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
-                      Statistik MVP Pemain (Top 3)
-                    </h2>
-                    <Award className="w-4 h-4 text-[#F2A900]" />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 min-h-[60px]">
-                    {bentoTopMvps.length === 0
-                      ? [1, 2, 3].map((slotNo) => (
-                          <div
-                            key={`empty-mvp-${slotNo}`}
-                            className="p-2.5 rounded-2xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-dashed border-[#CBD5E1] dark:border-[#334155] flex items-center gap-2.5 min-w-0 opacity-75"
-                          >
-                            <div className="w-8 h-8 rounded-xl bg-[#E2E7EF] dark:bg-[#243242] text-[10px] font-mono-tabular font-bold text-[#64748B] dark:text-[#94A3B8] flex items-center justify-center shrink-0">
-                              #{slotNo}
-                            </div>
-                            <div className="min-w-0">
-                              <p className="text-xs font-bold text-[#64748B] dark:text-[#94A3B8] truncate">
-                                Slot MVP #{slotNo}
-                              </p>
-                              <p className="text-[10px] text-[#94A3B8] truncate font-mono-tabular">
-                                Belum ada eliminasi · 0 Kills
-                              </p>
-                            </div>
-                          </div>
-                        ))
-                      : bentoTopMvps.map((pl) => (
-                          <div
-                            key={pl.id}
-                            className="p-2.5 rounded-2xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] flex items-center gap-2.5 min-w-0"
-                          >
-                            <PlayerAvatar
-                              nickname={pl.nickname}
-                              photoUrl={pl.photoUrl}
-                              photoFileId={pl.photoFileId}
-                              size="sm"
-                            />
-                            <div className="min-w-0">
-                              <p
-                                title={pl.nickname}
-                                className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
-                              >
-                                {pl.nickname}
-                              </p>
-                              <p
-                                title={`${pl.teamName} · ${pl.totalKills} Kills`}
-                                className="text-[10px] text-[#64748B] dark:text-[#94A3B8] truncate font-mono-tabular"
-                              >
-                                {pl.teamName} · {pl.totalKills} Kills
-                              </p>
-                            </div>
-                          </div>
-                        ))}
-                  </div>
-                </div>
-              </div>
 
               {/* RIGHT COLUMN (Panitia Bertugas + Fixed Aktivitas Input Skor Terbaru + Supabase Realtime Badge) */}
               <div className="lg:col-span-3 flex flex-col gap-5">
                 {/* Panitia Bertugas */}
-                <div className="bg-white dark:bg-[#131C26] rounded-3xl p-5 border border-[#E2E7EF] dark:border-[#243242] space-y-3">
+                <div className="bg-white dark:bg-[#121826] rounded-3xl p-5 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-3">
                   <div>
                     <h2 className="text-sm font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
                       Panitia Bertugas
@@ -1581,7 +1583,7 @@ export function Dashboard({
                       committeeUsers.map((cu) => (
                         <div
                           key={cu.id}
-                          className="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-[#F8FAFC] dark:bg-[#1A2430]"
+                          className="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-[#F4F5FA] dark:bg-[#1B2336]"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             <UserAvatar
@@ -1605,13 +1607,13 @@ export function Dashboard({
                           <span
                             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
                               cu.active
-                                ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                ? 'bg-[#00B878]/15 dark:bg-[#00B878]/20 text-[#008A5B] dark:text-[#34D399]'
                                 : 'bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300'
                             }`}
                           >
                             <span
                               className={`w-1.5 h-1.5 rounded-full ${
-                                cu.active ? 'bg-emerald-500' : 'bg-red-500'
+                                cu.active ? 'bg-[#50F020]' : 'bg-red-500'
                               }`}
                             />
                             {cu.active ? 'Aktif' : 'Nonaktif'}
@@ -1619,7 +1621,7 @@ export function Dashboard({
                         </div>
                       ))
                     ) : (
-                      <div className="p-3 rounded-2xl bg-[#F8FAFC] dark:bg-[#1A2430] flex items-center justify-between gap-2">
+                      <div className="p-3 rounded-2xl bg-[#F4F5FA] dark:bg-[#1B2336] flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2.5 min-w-0">
                           <UserAvatar
                             name={displayName}
@@ -1636,7 +1638,7 @@ export function Dashboard({
                             </p>
                           </div>
                         </div>
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold shrink-0">
+                        <span className="px-2 py-0.5 rounded-full bg-[#00B878]/15 dark:bg-[#00B878]/20 text-[#008A5B] dark:text-[#34D399] text-[10px] font-bold shrink-0">
                           Aktif
                         </span>
                       </div>
@@ -1644,48 +1646,36 @@ export function Dashboard({
                   </div>
                 </div>
 
-                {/* Aktivitas Input Skor Terbaru (Fixed no-clip layout) + Database Status */}
-                <div className="bg-white dark:bg-[#131C26] rounded-3xl p-5 border border-[#E2E7EF] dark:border-[#243242] flex-1 flex flex-col gap-3.5 min-h-0">
+                {/* Aktivitas Input Skor Terbaru + Database Status */}
+                <div className="bg-white dark:bg-[#121826] rounded-3xl p-5 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] flex-1 flex flex-col gap-3.5 min-h-0">
                   <div className="flex items-center justify-between gap-2 shrink-0">
                     <h2 className="text-sm font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
                       Aktivitas Input Skor Terbaru
                     </h2>
-                    <Activity className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA] shrink-0" />
+                    <Activity className="w-4 h-4 text-[#8652F0] dark:text-[#C4B5FD] shrink-0" />
                   </div>
 
                   <div className="h-[240px] min-h-[240px] max-h-[240px] overflow-y-auto pr-1 space-y-2.5">
                     {feedItems.length === 0 ? (
-                      [1, 2, 3].map((slotNo) => (
-                        <div
-                          key={`empty-feed-${slotNo}`}
-                          className="p-3 rounded-2xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-dashed border-[#CBD5E1] dark:border-[#334155] space-y-1 opacity-70"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-[10px] font-bold text-[#94A3B8] uppercase tracking-wide">
-                              TURNAMEN
-                            </span>
-                            <span className="text-[10px] font-mono-tabular text-[#94A3B8]">
-                              —
-                            </span>
-                          </div>
-                          <p className="text-xs font-bold text-[#64748B] dark:text-[#94A3B8] truncate">
-                            {slotNo === 1
-                              ? 'Belum ada aktivitas input skor terbaru'
-                              : `Slot Aktivitas #${slotNo}`}
-                          </p>
-                          <p className="text-[11px] text-[#94A3B8] truncate">
-                            Menunggu pembaruan skor atau pendaftaran
-                          </p>
+                      <div className="h-full flex flex-col items-center justify-center text-center px-4 py-5 rounded-2xl bg-[#F4F5FA]/80 dark:bg-[#1B2336]/60 border border-dashed border-[#CBD5E1] dark:border-[#2C354A]">
+                        <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#8652F0]/15 to-[#20D8CF]/20 text-[#8652F0] dark:text-[#20D8CF] flex items-center justify-center mb-2.5">
+                          <Activity className="w-4 h-4" />
                         </div>
-                      ))
+                        <p className="text-xs font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
+                          Belum Ada Aktivitas Skor
+                        </p>
+                        <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] mt-1 leading-relaxed">
+                          Riwayat input skor dan pendaftaran tim akan tercatat di sini secara real-time.
+                        </p>
+                      </div>
                     ) : (
                       feedItems.slice(0, 10).map((item) => (
                         <div
                           key={item.id}
-                          className="p-3 rounded-2xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] space-y-1"
+                          className="p-3 rounded-2xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] space-y-1"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-[10px] font-bold text-[#1D4ED8] dark:text-[#60A5FA] uppercase tracking-wide shrink-0">
+                            <span className="text-[10px] font-bold text-[#8652F0] dark:text-[#C4B5FD] uppercase tracking-wide shrink-0">
                               {item.game === 'all'
                                 ? 'Turnamen'
                                 : GAME_META[item.game].shortName}
@@ -1708,7 +1698,7 @@ export function Dashboard({
                     )}
                   </div>
 
-                  <div className="rounded-2xl p-3.5 bg-gradient-to-r from-[#2563EB] via-[#0D9488] to-[#10B981] text-white space-y-0.5 shadow-sm shrink-0">
+                  <div className="rounded-2xl p-3.5 ep-btn-gradient text-white space-y-0.5 shadow-sm shrink-0">
                     <p className="text-xs font-bold flex items-center gap-1.5">
                       <Database className="w-3.5 h-3.5 shrink-0" />
                       {supabaseRtActive
@@ -1729,7 +1719,7 @@ export function Dashboard({
             <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
               <form
                 onSubmit={handleCreatePost}
-                className="lg:col-span-2 bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-4 h-fit"
+                className="lg:col-span-2 bg-white dark:bg-[#121826] rounded-3xl p-6 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-4 h-fit"
               >
                 <div>
                   <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
@@ -1753,7 +1743,7 @@ export function Dashboard({
                       <select
                         value={targetSeason.id}
                         onChange={(e) => setManageSeasonId(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] outline-none"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] outline-none"
                       >
                         {seasons.map((s) => (
                           <option key={s.id} value={s.id}>
@@ -1773,7 +1763,7 @@ export function Dashboard({
                           onChange={(e) =>
                             setPostGame(e.target.value as GameSlug | 'all')
                           }
-                          className="w-full px-3 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
+                          className="w-full px-3 py-2.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
                         >
                           <option value="all">Semua Divisi</option>
                           <option value="pubgm">PUBG Mobile</option>
@@ -1791,7 +1781,7 @@ export function Dashboard({
                           onChange={(e) =>
                             setPostCategory(e.target.value as PostCategory)
                           }
-                          className="w-full px-3 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
+                          className="w-full px-3 py-2.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
                         >
                           <option value="PENGUMUMAN">Pengumuman</option>
                           <option value="JADWAL">Jadwal Match</option>
@@ -1812,7 +1802,7 @@ export function Dashboard({
                         value={postTitle}
                         onChange={(e) => setPostTitle(e.target.value)}
                         placeholder="Contoh: Jadwal Technical Meeting & Check-in"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none focus:ring-2 focus:ring-[#8652F0]/40"
                       />
                     </div>
 
@@ -1827,7 +1817,7 @@ export function Dashboard({
                         value={postContent}
                         onChange={(e) => setPostContent(e.target.value)}
                         placeholder="Tulis informasi jadwal, aturan room, atau pengumuman resmi turnamen..."
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-xs text-[#12161F] dark:text-[#F1F5F9] leading-relaxed outline-none resize-y"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] text-xs text-[#12161F] dark:text-[#F1F5F9] leading-relaxed outline-none resize-y focus:ring-2 focus:ring-[#8652F0]/40"
                       />
                     </div>
 
@@ -1851,7 +1841,7 @@ export function Dashboard({
                         type="checkbox"
                         checked={postPinned}
                         onChange={(e) => setPostPinned(e.target.checked)}
-                        className="w-4 h-4 accent-[#1D4ED8] rounded"
+                        className="w-4 h-4 accent-[#8652F0] rounded"
                       />
                       <span>Sematkan di atas Halaman Utama</span>
                     </label>
@@ -1859,7 +1849,7 @@ export function Dashboard({
                     <button
                       type="submit"
                       disabled={savingPost}
-                      className="w-full py-3 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+                      className="w-full py-3 rounded-full ep-btn-gradient text-white text-xs font-bold inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer shadow-sm"
                     >
                       <Megaphone className="w-4 h-4" />
                       {savingPost ? 'Mempublikasikan...' : 'Publikasikan ke Halaman Utama'}
@@ -1868,7 +1858,7 @@ export function Dashboard({
                 )}
               </form>
 
-              <div className="lg:col-span-3 bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-4">
+              <div className="lg:col-span-3 bg-white dark:bg-[#121826] rounded-3xl p-6 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
                     <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
@@ -1878,27 +1868,27 @@ export function Dashboard({
                       Daftar informasi resmi untuk {targetSeason?.name ?? 'Season ini'}
                     </p>
                   </div>
-                  <Megaphone className="w-5 h-5 text-[#1D4ED8] dark:text-[#60A5FA]" />
+                  <Megaphone className="w-5 h-5 text-[#8652F0] dark:text-[#C4B5FD]" />
                 </div>
 
                 <div className="space-y-3 h-[520px] min-h-[520px] max-h-[520px] overflow-y-auto pr-1">
                   {posts.length === 0 ? (
-                    <div className="h-full min-h-[460px] flex items-center justify-center px-4 text-center text-xs text-[#64748B] dark:text-[#94A3B8] bg-[#F8FAFC] dark:bg-[#1A2430] rounded-2xl border border-dashed border-[#CBD5E1] dark:border-[#334155]">
+                    <div className="h-full min-h-[460px] flex items-center justify-center px-4 text-center text-xs text-[#64748B] dark:text-[#94A3B8] bg-[#F4F5FA] dark:bg-[#1B2336]/60 rounded-2xl border border-dashed border-[#CBD5E1] dark:border-[#2C354A]">
                       Belum ada postingan pada Season ini. Buat pengumuman baru di formulir sebelah kiri.
                     </div>
                   ) : (
                     posts.map((post) => (
                       <div
                         key={post.id}
-                        className="p-4 rounded-2xl border border-[#E2E7EF] dark:border-[#243242] bg-[#F8FAFC] dark:bg-[#1A2430] space-y-2"
+                        className="p-4 rounded-2xl border border-[#E6EAF2] dark:border-[#1F273B] bg-[#F4F5FA]/70 dark:bg-[#1B2336]/75 space-y-2"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="space-y-1 min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="px-2.5 py-0.5 rounded-full bg-[#DBEAFE] dark:bg-[#1D4ED8]/25 text-[#1E40AF] dark:text-[#93C5FD] text-[10px] font-bold">
+                              <span className="px-2.5 py-0.5 rounded-full bg-[#8652F0]/12 dark:bg-[#8652F0]/25 text-[#6B35D9] dark:text-[#DDD6FE] text-[10px] font-bold">
                                 {POST_CATEGORY_LABELS[post.category]}
                               </span>
-                              <span className="text-[11px] font-semibold text-[#1D4ED8] dark:text-[#60A5FA]">
+                              <span className="text-[11px] font-semibold text-[#8652F0] dark:text-[#C4B5FD]">
                                 {post.game === 'all'
                                   ? 'Semua Divisi'
                                   : GAME_META[post.game].shortName}
@@ -1955,7 +1945,7 @@ export function Dashboard({
             <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
               <form
                 onSubmit={handleCreateSeason}
-                className="lg:col-span-2 bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-4 h-fit"
+                className="lg:col-span-2 bg-white dark:bg-[#121826] rounded-3xl p-6 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-4 h-fit"
               >
                 <div>
                   <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
@@ -1973,7 +1963,7 @@ export function Dashboard({
                   <select
                     value={seasonGame}
                     onChange={(e) => setSeasonGame(e.target.value as GameSlug)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-sm font-semibold text-[#12161F] dark:text-[#F1F5F9] outline-none cursor-pointer"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] text-sm font-semibold text-[#12161F] dark:text-[#F1F5F9] outline-none cursor-pointer"
                   >
                     <option value="pubgm">PUBG Mobile (PUBGM)</option>
                     <option value="ml">Mobile Legends (MLBB)</option>
@@ -1990,7 +1980,7 @@ export function Dashboard({
                     required
                     value={seasonName}
                     onChange={(e) => setSeasonName(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none focus:ring-2 focus:ring-[#8652F0]/40"
                   />
                 </div>
 
@@ -2004,7 +1994,7 @@ export function Dashboard({
                       min={1}
                       value={seasonNumber}
                       onChange={(e) => setSeasonNumber(Number(e.target.value))}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-sm text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular outline-none"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] text-sm text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular outline-none"
                     />
                   </div>
                   <div className="space-y-1">
@@ -2017,7 +2007,7 @@ export function Dashboard({
                       max={64}
                       value={maxTeams}
                       onChange={(e) => setMaxTeams(Number(e.target.value))}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-sm text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular outline-none"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] text-sm text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular outline-none"
                     />
                   </div>
                 </div>
@@ -2031,7 +2021,7 @@ export function Dashboard({
                     required
                     value={prizePool}
                     onChange={(e) => setPrizePool(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none"
                   />
                 </div>
 
@@ -2045,7 +2035,7 @@ export function Dashboard({
                       required
                       value={startDate}
                       onChange={(e) => setStartDate(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-xs text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular outline-none"
+                      className="w-full px-3 py-2 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] text-xs text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular outline-none"
                     />
                   </div>
                   <div className="space-y-1">
@@ -2057,7 +2047,7 @@ export function Dashboard({
                       required
                       value={endDate}
                       onChange={(e) => setEndDate(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-xs text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular outline-none"
+                      className="w-full px-3 py-2 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] text-xs text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular outline-none"
                     />
                   </div>
                 </div>
@@ -2078,13 +2068,13 @@ export function Dashboard({
                 <button
                   type="submit"
                   disabled={savingSeason}
-                  className="w-full py-3 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 text-white text-xs font-bold cursor-pointer"
+                  className="w-full py-3 rounded-full ep-btn-gradient disabled:opacity-60 text-white text-xs font-bold cursor-pointer shadow-sm"
                 >
                   {savingSeason ? 'Menyimpan Season...' : 'Simpan & Aktifkan Season'}
                 </button>
               </form>
 
-              <div className="lg:col-span-3 bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-4">
+              <div className="lg:col-span-3 bg-white dark:bg-[#121826] rounded-3xl p-6 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-4">
                 <div>
                   <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
                     Daftar Season per Gim ({seasons.length})
@@ -2096,7 +2086,7 @@ export function Dashboard({
 
                 <div className="space-y-3 h-[520px] min-h-[520px] max-h-[520px] overflow-y-auto pr-1">
                   {seasons.length === 0 ? (
-                    <div className="h-full min-h-[460px] flex items-center justify-center px-4 text-center text-xs text-[#64748B] dark:text-[#94A3B8] bg-[#F8FAFC] dark:bg-[#1A2430] rounded-2xl border border-dashed border-[#CBD5E1] dark:border-[#334155]">
+                    <div className="h-full min-h-[460px] flex items-center justify-center px-4 text-center text-xs text-[#64748B] dark:text-[#94A3B8] bg-[#F4F5FA] dark:bg-[#1B2336]/60 rounded-2xl border border-dashed border-[#CBD5E1] dark:border-[#2C354A]">
                       Belum ada Season tersimpan. Buat Season baru pada formulir di samping.
                     </div>
                   ) : (
@@ -2106,7 +2096,7 @@ export function Dashboard({
                       return (
                       <div
                         key={s.id}
-                        className="p-4 rounded-2xl border border-[#E2E7EF] dark:border-[#243242] bg-[#F8FAFC] dark:bg-[#1A2430] space-y-3"
+                        className="p-4 rounded-2xl border border-[#E6EAF2] dark:border-[#1F273B] bg-[#F4F5FA]/75 dark:bg-[#1B2336]/75 space-y-3"
                       >
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                           <div className="min-w-0">
@@ -2123,7 +2113,7 @@ export function Dashboard({
                               <span
                                 className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                                   s.status === 'ACTIVE'
-                                    ? 'bg-[#DBEAFE] dark:bg-[#1D4ED8]/25 text-[#1E40AF] dark:text-[#93C5FD]'
+                                    ? 'bg-[#00B878]/15 dark:bg-[#00B878]/20 text-[#008A5B] dark:text-[#34D399]'
                                     : 'bg-[#E2E8F0] dark:bg-[#243242] text-[#475569] dark:text-[#CBD5E1]'
                                 }`}
                               >
@@ -2141,16 +2131,16 @@ export function Dashboard({
                               onClick={() =>
                                 isEditingThis ? setEditingSeasonId(null) : startEditSeason(s)
                               }
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white dark:bg-[#131C26] border border-[#CBD5E1] dark:border-[#334155] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] hover:border-[#2563EB] cursor-pointer"
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white dark:bg-[#121826] border border-[#CBD5E1] dark:border-[#2C354A] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] hover:border-[#8652F0] cursor-pointer"
                             >
-                              <Edit3 className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA]" />
+                              <Edit3 className="w-3.5 h-3.5 text-[#8652F0] dark:text-[#C4B5FD]" />
                               {isEditingThis ? 'Tutup' : 'Sunting'}
                             </button>
                             {s.status !== 'ACTIVE' && (
                               <button
                                 type="button"
                                 onClick={() => void handleActivateSeason(s)}
-                                className="px-3.5 py-1.5 rounded-full bg-[#12161F] text-[#F2A900] text-xs font-semibold cursor-pointer"
+                                className="px-3.5 py-1.5 rounded-full bg-[#00B878] hover:bg-[#00A56B] text-white text-xs font-semibold cursor-pointer"
                               >
                                 Aktifkan
                               </button>
@@ -2159,9 +2149,9 @@ export function Dashboard({
                               <button
                                 type="button"
                                 onClick={() => setPreviewFileId(s.skFileId!)}
-                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white dark:bg-[#131C26] border border-[#CBD5E1] dark:border-[#334155] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer"
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white dark:bg-[#121826] border border-[#CBD5E1] dark:border-[#2C354A] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer"
                               >
-                                <FileText className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA]" />
+                                <FileText className="w-3.5 h-3.5 text-[#20D8CF]" />
                                 Lihat SK
                               </button>
                             )}
@@ -2306,7 +2296,7 @@ export function Dashboard({
       {isGameSection && (
         <section className="space-y-6">
           {/* Game Workspace Header + 4-Part Navigation */}
-          <div className="bg-white dark:bg-[#131C26] rounded-3xl p-5 border border-[#E2E7EF] dark:border-[#243242] space-y-4">
+          <div className="bg-white dark:bg-[#121826] rounded-3xl p-5 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-4">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="flex items-center gap-3.5 min-w-0">
                 <GameLogo game={selectedGame} size="xl" />
@@ -2316,7 +2306,7 @@ export function Dashboard({
                       {GAME_META[selectedGame].name}
                     </h1>
                     {targetSeason && (
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#EFF6FF] dark:bg-[#1D4ED8]/20 text-[#1D4ED8] dark:text-[#93C5FD] text-[11px] font-bold">
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#8652F0]/12 dark:bg-[#8652F0]/22 text-[#6B35D9] dark:text-[#DDD6FE] text-[11px] font-bold">
                         Season {targetSeason.seasonNumber}
                       </span>
                     )}
@@ -2336,7 +2326,7 @@ export function Dashboard({
                     aria-label="Pilih Season"
                     value={targetSeason?.id ?? ''}
                     onChange={(e) => setManageSeasonId(e.target.value)}
-                    className="px-3.5 py-2.5 rounded-full bg-[#F1F4F8] dark:bg-[#1A2430] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] outline-none cursor-pointer"
+                    className="px-3.5 py-2.5 rounded-full bg-[#F4F5FA] dark:bg-[#1B2336] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] outline-none cursor-pointer"
                   >
                     {selectedGameSeasons.map((s) => (
                       <option key={s.id} value={s.id}>
@@ -2350,9 +2340,9 @@ export function Dashboard({
                   <button
                     type="button"
                     onClick={() => setPosterModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#F1F4F8] dark:bg-[#1A2430] hover:bg-[#E2E7EF] dark:hover:bg-[#243242] text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#F4F5FA] dark:bg-[#1B2336] hover:bg-[#E6EAF2] dark:hover:bg-[#243242] text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    <ImageIcon className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA]" />
+                    <ImageIcon className="w-3.5 h-3.5 text-[#8652F0] dark:text-[#C4B5FD]" />
                     Buat Poster
                   </button>
                 )}
@@ -2360,23 +2350,23 @@ export function Dashboard({
                 <button
                   type="button"
                   onClick={() => setRegModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full ep-btn-gradient text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
                 >
-                  <Plus className="w-3.5 h-3.5" />
+                  <Plus className="w-3.5 h-3.5 text-[#50F020]" />
                   Daftarkan Tim {GAME_META[selectedGame].shortName}
                 </button>
               </div>
             </div>
 
             {/* 4 Clean Sub-Tabs: Daftar | Input Nilai | Klasemen | MVP */}
-            <div className="pt-3 border-t border-[#EEF2F6] dark:border-[#243242] flex items-center gap-2 flex-wrap">
+            <div className="pt-3 border-t border-[#E6EAF2] dark:border-[#1F273B] flex items-center gap-2 flex-wrap">
               <button
                 type="button"
                 onClick={() => setGameSubTab('daftar')}
                 className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
                   gameSubTab === 'daftar'
                     ? GAME_THEME[selectedGame].activePill
-                    : 'bg-[#F3F5F8] dark:bg-[#1A2430] text-[#64748B] dark:text-[#94A3B8] hover:text-[#12161F] dark:hover:text-[#F1F5F9]'
+                    : 'bg-[#F4F5FA] dark:bg-[#1B2336] text-[#64748B] dark:text-[#94A3B8] hover:text-[#12161F] dark:hover:text-[#F1F5F9]'
                 }`}
               >
                 <ClipboardList className="w-3.5 h-3.5" />
@@ -2389,7 +2379,7 @@ export function Dashboard({
                 className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
                   gameSubTab === 'input'
                     ? GAME_THEME[selectedGame].activePill
-                    : 'bg-[#F3F5F8] dark:bg-[#1A2430] text-[#64748B] dark:text-[#94A3B8] hover:text-[#12161F] dark:hover:text-[#F1F5F9]'
+                    : 'bg-[#F4F5FA] dark:bg-[#1B2336] text-[#64748B] dark:text-[#94A3B8] hover:text-[#12161F] dark:hover:text-[#F1F5F9]'
                 }`}
               >
                 <Edit3 className="w-3.5 h-3.5" />
@@ -2402,7 +2392,7 @@ export function Dashboard({
                 className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
                   gameSubTab === 'klasemen'
                     ? GAME_THEME[selectedGame].activePill
-                    : 'bg-[#F3F5F8] dark:bg-[#1A2430] text-[#64748B] dark:text-[#94A3B8] hover:text-[#12161F] dark:hover:text-[#F1F5F9]'
+                    : 'bg-[#F4F5FA] dark:bg-[#1B2336] text-[#64748B] dark:text-[#94A3B8] hover:text-[#12161F] dark:hover:text-[#F1F5F9]'
                 }`}
               >
                 <Trophy className="w-3.5 h-3.5" />
@@ -2417,7 +2407,7 @@ export function Dashboard({
                 className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
                   gameSubTab === 'mvp'
                     ? GAME_THEME[selectedGame].activePill
-                    : 'bg-[#F3F5F8] dark:bg-[#1A2430] text-[#64748B] dark:text-[#94A3B8] hover:text-[#12161F] dark:hover:text-[#F1F5F9]'
+                    : 'bg-[#F4F5FA] dark:bg-[#1B2336] text-[#64748B] dark:text-[#94A3B8] hover:text-[#12161F] dark:hover:text-[#F1F5F9]'
                 }`}
               >
                 <Award className="w-3.5 h-3.5" />
@@ -2443,7 +2433,7 @@ export function Dashboard({
                     setOverviewTab('seasons');
                     onChangeSection('overview');
                   }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#8652F0] hover:bg-[#7340DF] text-white text-xs font-bold shrink-0 cursor-pointer"
                 >
                   Atur Season Manual
                 </button>
@@ -2453,7 +2443,7 @@ export function Dashboard({
 
           {/* SUB-TAB 1: DAFTAR TIM & BERKAS */}
           {gameSubTab === 'daftar' && (
-            <div className="bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-4">
+            <div className="bg-white dark:bg-[#121826] rounded-3xl p-6 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
@@ -2467,19 +2457,19 @@ export function Dashboard({
                   <button
                     type="button"
                     onClick={() => setRegModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full ep-btn-gradient text-white text-xs font-bold cursor-pointer shadow-xs"
                   >
-                    <Plus className="w-3.5 h-3.5" />
+                    <Plus className="w-3.5 h-3.5 text-[#50F020]" />
                     Tambah Tim
                   </button>
-                  <Users className="w-5 h-5 text-[#1D4ED8] dark:text-[#60A5FA]" />
+                  <Users className="w-5 h-5 text-[#8652F0] dark:text-[#C4B5FD]" />
                 </div>
               </div>
 
               {teams.length === 0 ? (
-                <div className="h-[440px] min-h-[440px] max-h-[440px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#E2E7EF] dark:border-[#243242]">
+                <div className="h-[440px] min-h-[440px] max-h-[440px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#E6EAF2] dark:border-[#1F273B]">
                   <table className="w-full min-w-[680px] table-fixed text-left border-collapse text-xs">
-                    <thead className="sticky top-0 z-10 bg-[#F8FAFC] dark:bg-[#1A2430] border-b border-[#E2E7EF] dark:border-[#243242]">
+                    <thead className="sticky top-0 z-10 bg-[#F4F5FA] dark:bg-[#1B2336] border-b border-[#E6EAF2] dark:border-[#1F273B]">
                       <tr className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
                         <th className="w-14 py-3 pl-4 pr-2">No</th>
                         <th className="w-56 py-3 px-2">Nama Tim</th>
@@ -2530,7 +2520,7 @@ export function Dashboard({
                     return (
                       <div
                         key={t.id}
-                        className="p-4 rounded-2xl border border-[#E2E7EF] dark:border-[#243242] bg-[#F8FAFC] dark:bg-[#1A2430] flex flex-col justify-between gap-3"
+                        className="p-4 rounded-2xl border border-[#E6EAF2] dark:border-[#1F273B] bg-[#F4F5FA] dark:bg-[#1B2336] flex flex-col justify-between gap-3"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex items-center gap-3 min-w-0">
@@ -2569,7 +2559,7 @@ export function Dashboard({
                             teamPlayers.map((pl) => (
                               <div
                                 key={pl.id}
-                                className="flex items-center justify-between gap-2 bg-white dark:bg-[#131C26] px-2.5 py-1.5 rounded-xl border border-[#E2E7EF] dark:border-[#243242]"
+                                className="flex items-center justify-between gap-2 bg-white dark:bg-[#121826] px-2.5 py-1.5 rounded-xl border border-[#E6EAF2] dark:border-[#1F273B]"
                               >
                                 <div className="flex items-center gap-2 min-w-0">
                                   <PlayerAvatar
@@ -2593,7 +2583,7 @@ export function Dashboard({
 
                                 <label
                                   title="Ganti Foto Player (.jpg / .jpeg / .png)"
-                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[#F1F4F8] dark:bg-[#1A2430] hover:bg-[#DBEAFE] dark:hover:bg-[#1D4ED8]/25 text-[10px] font-semibold text-[#1D4ED8] dark:text-[#60A5FA] shrink-0 cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[#F4F5FA] dark:bg-[#1B2336] hover:bg-[#8652F0]/15 dark:hover:bg-[#8652F0]/25 text-[10px] font-semibold text-[#8652F0] dark:text-[#C4B5FD] shrink-0 cursor-pointer"
                                 >
                                   <Camera className="w-3 h-3" />
                                   <span>
@@ -2625,12 +2615,12 @@ export function Dashboard({
                           )}
                         </div>
 
-                        <div className="flex items-center justify-between pt-1.5 border-t border-[#E2E7EF] dark:border-[#243242]">
+                        <div className="flex items-center justify-between pt-1.5 border-t border-[#E6EAF2] dark:border-[#1F273B]">
                           {t.docFileId ? (
                             <button
                               type="button"
                               onClick={() => setPreviewFileId(t.docFileId!)}
-                              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D4ED8] dark:text-[#60A5FA] hover:underline cursor-pointer"
+                              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#8652F0] dark:text-[#C4B5FD] hover:underline cursor-pointer"
                             >
                               <Eye className="w-3.5 h-3.5" />
                               Pratinjau Berkas ({docFormatLabel})
@@ -2641,7 +2631,7 @@ export function Dashboard({
                             </span>
                           )}
                           {isGoogleDriveFileId(t.docFileId) && (
-                            <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                            <span className="text-[10px] font-bold text-[#00B878] dark:text-[#50F020]">
                               Drive
                             </span>
                           )}
@@ -2698,7 +2688,7 @@ export function Dashboard({
 
           {/* SUB-TAB 4: MVP & PEMAIN (Urutan Kebawah + Page Size Selector) */}
           {gameSubTab === 'mvp' && (
-            <div className="bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-5">
+            <div className="bg-white dark:bg-[#121826] rounded-3xl p-6 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <GameLogo game={selectedGame} size="lg" />
@@ -2728,7 +2718,7 @@ export function Dashboard({
                             : (Number(val) as 10 | 20 | 50),
                         );
                       }}
-                      className="px-3 py-1.5 rounded-xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#2563EB] cursor-pointer"
+                      className="px-3 py-1.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#8652F0] cursor-pointer"
                     >
                       <option value="10">10 baris</option>
                       <option value="20">20 baris</option>
@@ -2736,13 +2726,13 @@ export function Dashboard({
                       <option value="all">Semua</option>
                     </select>
                   </label>
-                  <Award className="w-5 h-5 text-[#F2A900] shrink-0" />
+                  <Award className="w-5 h-5 text-[#8652F0] shrink-0" />
                 </div>
               </div>
 
               {sortedGamePlayers.length === 0 ? (
                 <>
-                  <div className="h-[640px] min-h-[640px] max-h-[640px] overflow-y-auto rounded-2xl border border-[#E2E7EF] dark:border-[#243242] divide-y divide-[#EEF2F6] dark:divide-[#243242]">
+                  <div className="h-[640px] min-h-[640px] max-h-[640px] overflow-y-auto rounded-2xl border border-[#E6EAF2] dark:border-[#1F273B] divide-y divide-[#EEF2F6] dark:divide-[#1F273B]">
                     {Array.from({ length: 10 }, (_, idx) => {
                       const rankNo = idx + 1;
                       return (
@@ -2750,8 +2740,8 @@ export function Dashboard({
                           key={`empty-mvp-row-${rankNo}`}
                           className={`px-4 py-3 h-[64px] flex items-center justify-between gap-3 opacity-70 ${
                             rankNo <= 3
-                              ? 'bg-[#F8FAFC] dark:bg-[#1A2430]/90'
-                              : 'bg-white dark:bg-[#131C26]'
+                              ? 'bg-[#F4F5FA] dark:bg-[#1B2336]/90'
+                              : 'bg-white dark:bg-[#121826]'
                           }`}
                         >
                           <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -2760,8 +2750,8 @@ export function Dashboard({
                                 rankNo === 1
                                   ? GAME_THEME[selectedGame].activePill
                                   : rankNo <= 3
-                                    ? 'bg-[#DBEAFE] dark:bg-[#1D4ED8]/25 text-[#1D4ED8] dark:text-[#93C5FD]'
-                                    : 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#475569] dark:text-[#CBD5E1]'
+                                    ? 'bg-[#8652F0]/15 dark:bg-[#8652F0]/25 text-[#8652F0] dark:text-[#C4B5FD]'
+                                    : 'bg-[#F4F5FA] dark:bg-[#1B2336] text-[#475569] dark:text-[#CBD5E1]'
                               }`}
                             >
                               #{rankNo}
@@ -2814,7 +2804,7 @@ export function Dashboard({
                 </>
               ) : (
                 <>
-                  <div className="h-[640px] min-h-[640px] max-h-[640px] overflow-y-auto rounded-2xl border border-[#E2E7EF] dark:border-[#243242] divide-y divide-[#EEF2F6] dark:divide-[#243242]">
+                  <div className="h-[640px] min-h-[640px] max-h-[640px] overflow-y-auto rounded-2xl border border-[#E6EAF2] dark:border-[#1F273B] divide-y divide-[#EEF2F6] dark:divide-[#1F273B]">
                     {pagedGamePlayers.map((player) => {
                       const isMlMatchMvp =
                         selectedGame === 'ml' &&
@@ -2830,8 +2820,8 @@ export function Dashboard({
                           key={player.id}
                           className={`px-4 py-3 min-h-[64px] flex items-center justify-between gap-3 transition-colors ${
                             isHighlight
-                              ? 'bg-[#F8FAFC] dark:bg-[#1A2430]/90'
-                              : 'bg-white dark:bg-[#131C26] hover:bg-[#F8FAFC] dark:hover:bg-[#1A2430]/50'
+                              ? 'bg-[#F4F5FA] dark:bg-[#1B2336]/90'
+                              : 'bg-white dark:bg-[#121826] hover:bg-[#F4F5FA] dark:hover:bg-[#1B2336]/50'
                           }`}
                         >
                           <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -2840,8 +2830,8 @@ export function Dashboard({
                                 player.mvpRank === 1 || isMlMatchMvp
                                   ? GAME_THEME[selectedGame].activePill
                                   : isHighlight
-                                    ? 'bg-[#DBEAFE] dark:bg-[#1D4ED8]/25 text-[#1D4ED8] dark:text-[#93C5FD]'
-                                    : 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#475569] dark:text-[#CBD5E1]'
+                                    ? 'bg-[#8652F0]/15 dark:bg-[#8652F0]/25 text-[#8652F0] dark:text-[#C4B5FD]'
+                                    : 'bg-[#F4F5FA] dark:bg-[#1B2336] text-[#475569] dark:text-[#CBD5E1]'
                               }`}
                             >
                               {isMlMatchMvp ? 'MVP' : `#${player.mvpRank}`}
@@ -2892,10 +2882,10 @@ export function Dashboard({
                         return (
                           <div
                             key={`pad-mvp-slot-${slotNo}`}
-                            className="px-4 py-3 h-[64px] flex items-center justify-between gap-3 bg-white dark:bg-[#131C26] opacity-55"
+                            className="px-4 py-3 h-[64px] flex items-center justify-between gap-3 bg-white dark:bg-[#121826] opacity-55"
                           >
                             <div className="flex items-center gap-3 min-w-0 flex-1">
-                              <span className="w-8 h-8 rounded-xl font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0 bg-[#F1F5F9] dark:bg-[#1E293B] text-[#94A3B8]">
+                              <span className="w-8 h-8 rounded-xl font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0 bg-[#F4F5FA] dark:bg-[#1B2336] text-[#94A3B8]">
                                 #{slotNo}
                               </span>
                               <div className="w-10 h-10 rounded-2xl bg-[#EEF2F6] dark:bg-[#1E293B] flex items-center justify-center text-[10px] font-bold text-[#94A3B8] shrink-0">
@@ -2940,7 +2930,7 @@ export function Dashboard({
                           onClick={() =>
                             setMvpPage((p) => Math.max(1, p - 1))
                           }
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] font-semibold text-[#12161F] dark:text-[#F1F5F9] disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] font-semibold text-[#12161F] dark:text-[#F1F5F9] disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
                         >
                           <ChevronLeft className="w-3.5 h-3.5" />
                           Sebelumnya
@@ -2956,7 +2946,7 @@ export function Dashboard({
                               Math.min(totalMvpPages, p + 1),
                             )
                           }
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] font-semibold text-[#12161F] dark:text-[#F1F5F9] disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] font-semibold text-[#12161F] dark:text-[#F1F5F9] disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
                         >
                           Berikutnya
                           <ChevronRight className="w-3.5 h-3.5" />

@@ -155,9 +155,9 @@ export function FileUploader({
 
       {currentFileId && currentFileName ? (
         <div className="space-y-2">
-          <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[#F3F5F8] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242]">
+          <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B]">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#243242] flex items-center justify-center text-[#1D4ED8] dark:text-[#60A5FA] shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] flex items-center justify-center text-[#8652F0] dark:text-[#C4B5FD] shrink-0">
                 {currentMimeType === 'application/pdf' ? (
                   <FileText className="w-4 h-4" />
                 ) : (
@@ -181,7 +181,7 @@ export function FileUploader({
                   <span
                     className={
                       isDriveStored
-                        ? 'font-bold text-emerald-700 dark:text-emerald-400'
+                        ? 'font-bold text-[#008C5B] dark:text-[#4ADE80]'
                         : 'font-semibold text-amber-700 dark:text-amber-300'
                     }
                   >
@@ -198,7 +198,7 @@ export function FileUploader({
                   target="_blank"
                   rel="noopener noreferrer"
                   title="Buka di Google Drive"
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-white dark:bg-[#131C26] hover:bg-emerald-50 dark:hover:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-[#E2E7EF] dark:border-[#243242] text-[11px] font-semibold transition-colors"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-white dark:bg-[#121826] hover:bg-[#00B878]/10 dark:hover:bg-[#00B878]/15 text-[#008C5B] dark:text-[#4ADE80] border border-[#E6EAF2] dark:border-[#1F273B] text-[11px] font-semibold transition-colors"
                 >
                   <ExternalLink className="w-3 h-3" />
                   Drive
@@ -208,7 +208,7 @@ export function FileUploader({
                 <button
                   type="button"
                   onClick={() => onPreview(currentFileId)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-[#131C26] hover:bg-[#EFF6FF] dark:hover:bg-[#243242] text-[#1D4ED8] dark:text-[#60A5FA] border border-[#DBEAFE] dark:border-[#334155] text-xs font-semibold transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-[#121826] hover:bg-[#8652F0]/10 dark:hover:bg-[#1F273B] text-[#8652F0] dark:text-[#C4B5FD] border border-[#8652F0]/25 dark:border-[#1F273B] text-xs font-semibold transition-colors cursor-pointer"
                 >
                   <Eye className="w-3.5 h-3.5" />
                   Pratinjau
@@ -242,7 +242,7 @@ export function FileUploader({
                 <button
                   type="button"
                   onClick={() => void handleConfirmClear(false)}
-                  className="px-2.5 py-1 rounded-full bg-white dark:bg-[#131C26] border border-[#CBD5E1] dark:border-[#334155] text-[11px] font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer"
+                  className="px-2.5 py-1 rounded-full bg-white dark:bg-[#121826] border border-[#CBD5E1] dark:border-[#334155] text-[11px] font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer"
                 >
                   Lepas Saja
                 </button>
@@ -269,12 +269,12 @@ export function FileUploader({
           onClick={() => !uploading && inputRef.current?.click()}
           className={`flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl border border-dashed transition-colors ${
             uploading
-              ? 'border-[#2563EB] bg-[#EFF6FF] dark:bg-[#1D4ED8]/15 cursor-wait'
-              : 'border-[#CBD5E1] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#1A2430] hover:border-[#2563EB] hover:bg-[#EFF6FF]/60 dark:hover:bg-[#243242] cursor-pointer'
+              ? 'border-[#8652F0] bg-[#8652F0]/10 dark:bg-[#8652F0]/15 cursor-wait'
+              : 'border-[#CBD5E1] dark:border-[#334155] bg-[#F4F5FA] dark:bg-[#1B2336] hover:border-[#8652F0] hover:bg-[#8652F0]/5 dark:hover:bg-[#1F273B] cursor-pointer'
           }`}
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#243242] flex items-center justify-center text-[#1D4ED8] dark:text-[#60A5FA] shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] flex items-center justify-center text-[#8652F0] dark:text-[#C4B5FD] shrink-0">
               {uploading ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
@@ -297,7 +297,7 @@ export function FileUploader({
             </div>
           </div>
 
-          <span className="px-3 py-1.5 rounded-full bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] whitespace-nowrap shrink-0">
+          <span className="px-3 py-1.5 rounded-full bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] whitespace-nowrap shrink-0">
             Pilih Berkas
           </span>
         </div>
@@ -319,7 +319,7 @@ export function FileUploader({
         <p
           className={`text-[11px] leading-relaxed px-3 py-2 rounded-xl border ${
             driveAuth.connected
-              ? 'bg-emerald-50/70 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300 font-medium'
+              ? 'bg-[#00B878]/10 dark:bg-[#00B878]/12 border-[#00B878]/30 text-[#008C5B] dark:text-[#4ADE80] font-medium'
               : 'bg-amber-50/80 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30 text-amber-900 dark:text-amber-200 font-medium'
           }`}
         >

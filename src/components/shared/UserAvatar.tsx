@@ -91,8 +91,8 @@ export function UserAvatar({
         onError={handleImageError}
         className={
           isPortrait
-            ? `w-full h-full object-cover object-top bg-white dark:bg-[#1A2430] ${className}`
-            : `${SIZE_MAP[size]} rounded-full object-cover bg-white dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#334155] shrink-0 ${className}`
+            ? `w-full h-full object-cover object-top bg-white dark:bg-[#1B2336] ${className}`
+            : `${SIZE_MAP[size]} rounded-full object-cover bg-white dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] shrink-0 ${className}`
         }
       />
     );
@@ -102,8 +102,8 @@ export function UserAvatar({
     <span
       className={
         isPortrait
-          ? `w-full h-full bg-gradient-to-br from-[#1D4ED8] via-[#1E3A8A] to-[#12161F] text-[#FBBF24] font-display font-extrabold text-5xl tracking-wider flex items-center justify-center select-none ${className}`
-          : `${SIZE_MAP[size]} rounded-full bg-gradient-to-br from-[#1D4ED8] to-[#12161F] text-[#FBBF24] border border-[#F2A900]/40 font-display font-bold flex items-center justify-center shrink-0 select-none ${className}`
+          ? `w-full h-full bg-gradient-to-br from-[#8652F0] via-[#3A2875] to-[#121826] text-white font-display font-extrabold text-5xl tracking-wider flex items-center justify-center select-none ${className}`
+          : `${SIZE_MAP[size]} rounded-full bg-gradient-to-br from-[#8652F0] to-[#00B878] text-white border border-[#20D8CF]/40 font-display font-bold flex items-center justify-center shrink-0 select-none ${className}`
       }
       title={name}
     >

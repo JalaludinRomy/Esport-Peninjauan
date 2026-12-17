@@ -242,7 +242,7 @@ export function BattleRoyaleScoreForm({
       {/* Input Form (Locked player kill scroll area) */}
       <form
         onSubmit={handleSubmit}
-        className="lg:col-span-2 bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-4 min-w-0"
+        className="lg:col-span-2 bg-white dark:bg-[#121826] rounded-3xl p-6 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-4 min-w-0"
       >
         <div>
           <h3 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
@@ -278,7 +278,7 @@ export function BattleRoyaleScoreForm({
                   }
                 }
               }}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F1F4F8] dark:bg-[#1A2430] text-sm text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular outline-none border border-transparent focus:border-[#2563EB]"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] text-sm text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular outline-none border border-transparent focus:border-[#8652F0]"
             />
           </div>
 
@@ -289,7 +289,7 @@ export function BattleRoyaleScoreForm({
             <select
               value={mapName}
               onChange={(e) => setMapName(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F1F4F8] dark:bg-[#1A2430] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none border border-transparent focus:border-[#2563EB]"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none border border-transparent focus:border-[#8652F0]"
             >
               {meta.maps.map((m) => (
                 <option key={m} value={m}>
@@ -311,7 +311,7 @@ export function BattleRoyaleScoreForm({
                 setSelectedTeamId(e.target.value);
                 setKillInputs({});
               }}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F1F4F8] dark:bg-[#1A2430] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none truncate border border-transparent focus:border-[#2563EB]"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none truncate border border-transparent focus:border-[#8652F0]"
             >
               {teams.length === 0 ? (
                 <option value="">Belum ada tim terdaftar</option>
@@ -339,7 +339,7 @@ export function BattleRoyaleScoreForm({
               max={20}
               value={placement}
               onChange={(e) => setPlacement(Number(e.target.value))}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F1F4F8] dark:bg-[#1A2430] text-sm text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular font-bold outline-none border border-transparent focus:border-[#2563EB]"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] text-sm text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular font-bold outline-none border border-transparent focus:border-[#8652F0]"
             />
           </div>
         </div>
@@ -405,7 +405,7 @@ export function BattleRoyaleScoreForm({
               [1, 2, 3, 4].map((slotNo) => (
                 <div
                   key={`empty-kill-slot-${slotNo}`}
-                  className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-dashed border-[#CBD5E1] dark:border-[#334155] opacity-70"
+                  className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-dashed border-[#CBD5E1] dark:border-[#334155] opacity-70"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-bold text-[#64748B] dark:text-[#94A3B8] truncate">
@@ -413,7 +413,7 @@ export function BattleRoyaleScoreForm({
                     </p>
                     <p className="text-[11px] text-[#94A3B8] truncate">Roster</p>
                   </div>
-                  <span className="w-20 shrink-0 px-3 py-1.5 rounded-lg bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#243242] text-right font-mono-tabular text-xs font-bold text-[#94A3B8]">
+                  <span className="w-20 shrink-0 px-3 py-1.5 rounded-lg bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] text-right font-mono-tabular text-xs font-bold text-[#94A3B8]">
                     0
                   </span>
                 </div>
@@ -422,7 +422,7 @@ export function BattleRoyaleScoreForm({
               teamPlayers.map((p) => (
                 <div
                   key={p.id}
-                  className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242]"
+                  className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B]"
                 >
                   <div className="min-w-0 flex-1">
                     <p
@@ -446,7 +446,7 @@ export function BattleRoyaleScoreForm({
                         [p.id]: Math.max(0, Number(e.target.value)),
                       }))
                     }
-                    className="w-20 shrink-0 px-3 py-1.5 rounded-lg bg-white dark:bg-[#131C26] border border-[#CBD5E1] dark:border-[#334155] text-right font-mono-tabular text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#1D4ED8]"
+                    className="w-20 shrink-0 px-3 py-1.5 rounded-lg bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#334155] text-right font-mono-tabular text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#8652F0]"
                   />
                 </div>
               ))
@@ -454,19 +454,19 @@ export function BattleRoyaleScoreForm({
           </div>
         </div>
 
-        <div className="rounded-2xl bg-gradient-to-r from-[#12161F] to-[#1E3A8A] text-white p-4 flex items-center justify-between">
+        <div className="rounded-2xl ep-hero-gradient text-white p-4 flex items-center justify-between shadow-sm">
           <div className="space-y-0.5 min-w-0">
-            <p className="text-[11px] text-white/75">Perhitungan Poin Otomatis</p>
+            <p className="text-[11px] text-white/80">Perhitungan Poin Otomatis</p>
             <p className="text-xs font-mono-tabular truncate">
               Posisi {previewScore.placementPoints} + Kill {previewScore.killPoints}
               {previewScore.isWinner ? ` · ${meta.winLabel}!` : ''}
             </p>
           </div>
           <div className="text-right shrink-0">
-            <p className="text-2xl font-display font-extrabold font-mono-tabular text-[#F2A900]">
+            <p className="text-2xl font-display font-extrabold font-mono-tabular text-[#50F020]">
               {previewScore.totalPoints}
             </p>
-            <p className="text-[10px] text-white/70">Total Poin</p>
+            <p className="text-[10px] text-white/75">Total Poin</p>
           </div>
         </div>
 
@@ -492,7 +492,7 @@ export function BattleRoyaleScoreForm({
       </form>
 
       {/* Match Results Audit List (Locked Table Dimensions) */}
-      <div className="lg:col-span-3 bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-4 min-w-0">
+      <div className="lg:col-span-3 bg-white dark:bg-[#121826] rounded-3xl p-6 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-4 min-w-0">
         <div>
           <h3 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
             Riwayat Skor {meta.unitLabel} ({sortedResults.length})
@@ -502,9 +502,9 @@ export function BattleRoyaleScoreForm({
           </p>
         </div>
 
-        <div className="h-[420px] min-h-[420px] max-h-[420px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#E2E7EF] dark:border-[#243242]">
+        <div className="h-[420px] min-h-[420px] max-h-[420px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#E6EAF2] dark:border-[#1F273B]">
           <table className="w-full min-w-[640px] table-fixed text-left border-collapse text-xs">
-            <thead className="sticky top-0 z-10 bg-[#F8FAFC] dark:bg-[#1A2430] border-b border-[#E2E7EF] dark:border-[#243242]">
+            <thead className="sticky top-0 z-10 bg-[#F4F5FA] dark:bg-[#1B2336] border-b border-[#E6EAF2] dark:border-[#1F273B]">
               <tr className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
                 <th className="w-32 py-3 pl-4 pr-2">{meta.unitLabel}</th>
                 <th className="w-[180px] py-3 px-2">Tim</th>
@@ -515,7 +515,7 @@ export function BattleRoyaleScoreForm({
                 <th className="w-16 py-3 pl-2 pr-4 text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#1E293B]">
+            <tbody className="divide-y divide-[#EEF2F6] dark:divide-[#1F273B]">
               {sortedResults.length === 0 ? (
                 Array.from({ length: 8 }).map((_, idx) => (
                   <tr
@@ -543,7 +543,7 @@ export function BattleRoyaleScoreForm({
                 sortedResults.map((r) => (
                   <tr
                     key={r.id}
-                    className="hover:bg-[#F8FAFC] dark:hover:bg-[#1A2430]/70 transition-colors"
+                    className="hover:bg-[#F4F5FA] dark:hover:bg-[#1B2336]/70 transition-colors"
                   >
                     <td
                       title={`#${r.matchNumber} · ${r.mapName}`}
@@ -566,7 +566,7 @@ export function BattleRoyaleScoreForm({
                     <td className="py-2.5 px-2 text-right font-mono-tabular text-[#EA580C] dark:text-[#FB923C] font-semibold">
                       {r.teamKills}
                     </td>
-                    <td className="py-2.5 px-2 text-right font-mono-tabular font-extrabold text-[#1D4ED8] dark:text-[#60A5FA]">
+                    <td className="py-2.5 px-2 text-right font-mono-tabular font-extrabold text-[#8652F0] dark:text-[#20D8CF]">
                       {r.totalPoints}
                     </td>
                     <td className="py-2.5 pl-2 pr-4 text-right">

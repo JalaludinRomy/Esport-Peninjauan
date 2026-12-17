@@ -18,8 +18,10 @@ import {
   type AppView,
   type DashboardSection,
 } from './components/layout/NavbarPill.tsx';
+import { SidebarNav } from './components/layout/SidebarNav.tsx';
 import { AccountProfileModal } from './components/shared/AccountProfileModal.tsx';
 import { ErrorBoundary } from './components/shared/ErrorBoundary.tsx';
+import { WebBrandLogo } from './components/shared/GameLogo.tsx';
 import { Dashboard } from './pages/Dashboard.tsx';
 import { Login } from './pages/Login.tsx';
 import { PublicHome } from './pages/PublicHome.tsx';
@@ -95,6 +97,7 @@ function EsportPeninjauanShell() {
     initialNav.dashboardSection,
   );
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const toast = useToast();
 
   const authSession = useAuthSession();
@@ -172,9 +175,24 @@ function EsportPeninjauanShell() {
     siteSettings?.webLogoFileId,
   ]);
 
+  const handleNavigate = (nextView: AppView) => {
+    if (nextView === 'dashboard' && !authSession.isAuthorized) {
+      setCurrentView('login');
+      return;
+    }
+    setCurrentView(nextView);
+  };
+
+  const handleLogout = () => {
+    void logoutAuthSession();
+    void queryClient.invalidateQueries({ queryKey: ['auth_status'] });
+    setDashboardSection('overview');
+    setCurrentView('public');
+    toast.info('Berhasil keluar', 'Sesi akun Anda telah ditutup dengan aman.');
+  };
+
   return (
-    <div className="min-h-screen bg-[#F3F5F8] dark:bg-[#0B1117] text-[#12161F] dark:text-[#F1F5F9] flex flex-col transition-colors">
-      <div className="h-1 w-full tri-game-bar" />
+    <div className="min-h-screen bg-[#F4F5FA] dark:bg-[#0B0F1A] text-[#12161F] dark:text-[#F1F5F9] flex flex-col transition-colors">
       <NavbarPill
         currentView={currentView}
         activeGame={activeGame}
@@ -185,90 +203,112 @@ function EsportPeninjauanShell() {
         siteName={siteName}
         onSelectGame={setActiveGame}
         onSelectDashboardSection={setDashboardSection}
-        onNavigate={(nextView) => {
-          if (nextView === 'dashboard' && !authSession.isAuthorized) {
-            setCurrentView('login');
-            return;
-          }
-          setCurrentView(nextView);
-        }}
+        onNavigate={handleNavigate}
         onOpenProfileModal={() => setProfileModalOpen(true)}
-        onLogout={() => {
-          void logoutAuthSession();
-          void queryClient.invalidateQueries({ queryKey: ['auth_status'] });
-          setDashboardSection('overview');
-          setCurrentView('public');
-          toast.info('Berhasil keluar', 'Sesi akun Anda telah ditutup dengan aman.');
-        }}
+        onLogout={handleLogout}
+        onToggleMobileSidebar={() => setMobileSidebarOpen((v) => !v)}
       />
 
-      <div className="flex-1">
-        {currentView === 'public' && (
-          <PublicHome
-            seasons={seasons}
-            seasonsLoadError={
-              seasonsError instanceof Error ? seasonsError.message : null
-            }
+      <div className="flex-1 flex min-w-0">
+        {currentView !== 'login' && (
+          <SidebarNav
+            currentView={currentView}
             activeGame={activeGame}
+            dashboardSection={dashboardSection}
             isAuthorized={authSession.isAuthorized}
+            user={authSession.user}
+            siteName={siteName}
+            mobileOpen={mobileSidebarOpen}
+            onCloseMobile={() => setMobileSidebarOpen(false)}
             onSelectGame={setActiveGame}
-            onOpenInputAction={handleOpenInputAction}
+            onSelectDashboardSection={setDashboardSection}
+            onNavigate={handleNavigate}
+            onLogout={handleLogout}
           />
         )}
 
-        {currentView === 'login' && (
-          <Login
-            authSession={authSession}
-            onGoHome={() => setCurrentView('public')}
-            onGoDashboard={() => {
-              setDashboardSection('overview');
-              setCurrentView('dashboard');
-            }}
-          />
-        )}
-
-        {currentView === 'dashboard' &&
-          (authSession.isAuthorized ? (
-            <Dashboard
-              authSession={authSession}
-              seasons={seasons}
-              activeSection={dashboardSection}
-              onChangeSection={(sec) => {
-                setDashboardSection(sec);
-                if (sec === 'pubgm' || sec === 'ml' || sec === 'ff') {
-                  setActiveGame(sec);
+        <div className="flex-1 min-w-0 flex flex-col">
+          <div className="flex-1 min-w-0">
+            {currentView === 'public' && (
+              <PublicHome
+                seasons={seasons}
+                seasonsLoadError={
+                  seasonsError instanceof Error ? seasonsError.message : null
                 }
-              }}
-              onOpenProfileModal={() => setProfileModalOpen(true)}
-            />
-          ) : authSession.authStatusLoading ? (
-            <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3 text-xs text-[#64748B] dark:text-[#94A3B8]">
-              <Loader2 className="w-6 h-6 animate-spin text-[#1D4ED8]" />
-              <span>Memulihkan sesi login Anda...</span>
-            </div>
-          ) : (
-            <Login
-              authSession={authSession}
-              onGoHome={() => setCurrentView('public')}
-              onGoDashboard={() => {
-                setDashboardSection('overview');
-                setCurrentView('dashboard');
-              }}
-            />
-          ))}
-      </div>
+                activeGame={activeGame}
+                isAuthorized={authSession.isAuthorized}
+                onSelectGame={setActiveGame}
+                onOpenInputAction={handleOpenInputAction}
+              />
+            )}
 
-      <footer className="border-t border-[#E2E7EF] dark:border-[#243242] bg-white/75 dark:bg-[#131C26]/80 transition-colors">
-        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#64748B] dark:text-[#94A3B8]">
-          <p className="font-semibold text-[#12161F] dark:text-[#F1F5F9]">
-            {siteName}{' '}
-            <span className="font-normal text-[#64748B] dark:text-[#94A3B8]">
-              · Portal Resmi Klasemen & Bracket Turnamen
-            </span>
-          </p>
-          <p>PUBG Mobile · Mobile Legends · Free Fire</p>
+            {currentView === 'login' && (
+              <Login
+                authSession={authSession}
+                onGoHome={() => setCurrentView('public')}
+                onGoDashboard={() => {
+                  setDashboardSection('overview');
+                  setCurrentView('dashboard');
+                }}
+              />
+            )}
+
+            {currentView === 'dashboard' &&
+              (authSession.isAuthorized ? (
+                <Dashboard
+                  authSession={authSession}
+                  seasons={seasons}
+                  activeSection={dashboardSection}
+                  onChangeSection={(sec) => {
+                    setDashboardSection(sec);
+                    if (sec === 'pubgm' || sec === 'ml' || sec === 'ff') {
+                      setActiveGame(sec);
+                    }
+                  }}
+                  onOpenProfileModal={() => setProfileModalOpen(true)}
+                />
+              ) : authSession.authStatusLoading ? (
+                <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3 text-xs text-[#64748B] dark:text-[#94A3B8]">
+                  <Loader2 className="w-6 h-6 animate-spin text-[#8652F0]" />
+                  <span>Memulihkan sesi login Anda...</span>
+                </div>
+              ) : (
+                <Login
+                  authSession={authSession}
+                  onGoHome={() => setCurrentView('public')}
+                  onGoDashboard={() => {
+                    setDashboardSection('overview');
+                    setCurrentView('dashboard');
+                  }}
+                />
+              ))}
+          </div>
+
+          <footer className="px-4 sm:px-6 pb-6 pt-2">
+            <div className="w-full max-w-[1380px] mx-auto rounded-2xl ep-header-gradient text-white px-5 py-3.5 shadow-[0_10px_28px_rgba(134,82,240,0.2)] flex flex-col md:flex-row items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-3 min-w-0">
+                <WebBrandLogo size="sm" className="bg-white/20 ring-1 ring-white/30 shrink-0" />
+                <div className="min-w-0">
+                  <p className="font-display font-extrabold text-white truncate">
+                    {siteName}
+                  </p>
+                  <p className="text-[11px] text-white/85 truncate">
+                    Portal Resmi Klasemen, Bracket &amp; Manajemen Turnamen
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-4 text-[11px] font-semibold text-white/95">
+                <span>PUBG Mobile</span>
+                <span aria-hidden="true" className="text-white/50">·</span>
+                <span>Mobile Legends</span>
+                <span aria-hidden="true" className="text-white/50">·</span>
+                <span>Free Fire</span>
+              </div>
+            </div>
+          </footer>
         </div>
-      </footer>
+      </div>
 
       <AccountProfileModal
         open={profileModalOpen}

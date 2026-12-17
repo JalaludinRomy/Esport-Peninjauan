@@ -72,10 +72,10 @@ export function FilePreviewModal({ fileId, onClose }: FilePreviewModalProps) {
       aria-modal="true"
       aria-label="Pratinjau Dokumen"
     >
-      <div className="bg-white dark:bg-[#131C26] rounded-3xl w-full max-w-4xl max-h-[88vh] flex flex-col overflow-hidden border border-[#E2E7EF] dark:border-[#243242] shadow-2xl">
-        <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-[#EEF2F6] dark:border-[#243242]">
+      <div className="bg-white dark:bg-[#121826] rounded-3xl w-full max-w-4xl max-h-[88vh] flex flex-col overflow-hidden border border-[#E6EAF2] dark:border-[#1F273B] shadow-2xl">
+        <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-[#E6EAF2] dark:border-[#1F273B]">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#EFF6FF] dark:bg-[#1D4ED8]/20 text-[#1D4ED8] dark:text-[#60A5FA] flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[#8652F0]/12 dark:bg-[#8652F0]/20 text-[#8652F0] dark:text-[#C4B5FD] flex items-center justify-center shrink-0">
               {isDrive ? <Cloud className="w-4 h-4" /> : <FileText className="w-4 h-4" />}
             </div>
             <div className="min-w-0">
@@ -102,7 +102,7 @@ export function FilePreviewModal({ fileId, onClose }: FilePreviewModalProps) {
                 href={webViewLink}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#00B878] hover:bg-[#009E66] text-white text-xs font-semibold transition-colors whitespace-nowrap"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 Buka di Drive
@@ -112,7 +112,7 @@ export function FilePreviewModal({ fileId, onClose }: FilePreviewModalProps) {
               <a
                 href={objectUrl}
                 download={meta.fileName}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full ep-btn-gradient text-white text-xs font-semibold transition-all whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5" />
                 Unduh
@@ -122,23 +122,23 @@ export function FilePreviewModal({ fileId, onClose }: FilePreviewModalProps) {
               type="button"
               onClick={onClose}
               aria-label="Tutup pratinjau"
-              className="p-2 rounded-full bg-[#F3F5F8] dark:bg-[#1A2430] hover:bg-[#E2E7EF] dark:hover:bg-[#243242] text-[#12161F] dark:text-[#F1F5F9] transition-colors cursor-pointer"
+              className="p-2 rounded-full bg-[#F4F5FA] dark:bg-[#1B2336] hover:bg-[#E6EAF2] dark:hover:bg-[#1F273B] text-[#12161F] dark:text-[#F1F5F9] transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        <div className="flex-1 bg-[#F3F5F8] dark:bg-[#0B1117] p-4 overflow-auto flex items-center justify-center min-h-[420px]">
+        <div className="flex-1 bg-[#F4F5FA] dark:bg-[#0B0F1A] p-4 overflow-auto flex items-center justify-center min-h-[420px]">
           {loading && (
             <div className="flex flex-col items-center gap-3 text-[#64748B] dark:text-[#94A3B8]">
-              <Loader2 className="w-7 h-7 animate-spin text-[#1D4ED8]" />
+              <Loader2 className="w-7 h-7 animate-spin text-[#8652F0]" />
               <p className="text-sm font-medium">Menyiapkan dokumen...</p>
             </div>
           )}
 
           {!loading && error && (
-            <div className="bg-white dark:bg-[#131C26] rounded-2xl p-6 border border-red-200 dark:border-red-500/30 text-center max-w-md space-y-2">
+            <div className="bg-white dark:bg-[#121826] rounded-2xl p-6 border border-red-200 dark:border-red-500/30 text-center max-w-md space-y-2">
               <p className="text-sm font-bold text-red-600 dark:text-red-400">
                 Tidak Dapat Membuka Dokumen
               </p>
@@ -151,14 +151,14 @@ export function FilePreviewModal({ fileId, onClose }: FilePreviewModalProps) {
               <iframe
                 src={objectUrl}
                 title={meta.fileName}
-                className="w-full h-[68vh] rounded-2xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#243242]"
+                className="w-full h-[68vh] rounded-2xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B]"
               />
             ) : (
               <img
                 src={objectUrl}
                 alt={meta.fileName}
                 referrerPolicy="no-referrer"
-                className="max-w-full max-h-[68vh] rounded-2xl object-contain bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#243242]"
+                className="max-w-full max-h-[68vh] rounded-2xl object-contain bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B]"
               />
             )
           )}

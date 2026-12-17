@@ -32,7 +32,7 @@ export function TournamentScoringGuide({ game }: TournamentScoringGuideProps) {
       : [];
 
   return (
-    <div className="bg-white dark:bg-[#131C26] rounded-3xl border border-[#E2E7EF] dark:border-[#243242] overflow-hidden">
+    <div className="bg-white dark:bg-[#121826] rounded-3xl border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] overflow-hidden">
       <div className="px-6 py-4 flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-3 min-w-0">
           <div
@@ -53,7 +53,7 @@ export function TournamentScoringGuide({ game }: TournamentScoringGuideProps) {
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#F1F4F8] dark:bg-[#1A2430] hover:bg-[#E2E7EF] dark:hover:bg-[#243242] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#F4F5FA] dark:bg-[#1B2336] hover:bg-[#E6EAF2] dark:hover:bg-[#1F273B] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] shrink-0 cursor-pointer"
         >
           <span>{open ? 'Tutup Panduan' : 'Lihat Panduan'}</span>
           {open ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -61,11 +61,11 @@ export function TournamentScoringGuide({ game }: TournamentScoringGuideProps) {
       </div>
 
       {open && (
-        <div className="px-6 pb-5 pt-2 border-t border-[#EEF2F6] dark:border-[#243242] grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+        <div className="px-6 pb-5 pt-3 border-t border-[#E6EAF2] dark:border-[#1F273B] grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
           {/* Panduan Langkah Input */}
-          <div className="p-4 rounded-2xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] space-y-2.5">
+          <div className="p-4 rounded-2xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] space-y-2.5">
             <div className="flex items-center gap-2 font-bold text-[#12161F] dark:text-[#F1F5F9]">
-              <Trophy className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA] shrink-0" />
+              <Trophy className="w-4 h-4 text-[#8652F0] dark:text-[#C4B5FD] shrink-0" />
               <span>Tata Cara Penginputan Nilai</span>
             </div>
 
@@ -106,25 +106,25 @@ export function TournamentScoringGuide({ game }: TournamentScoringGuideProps) {
           </div>
 
           {/* Peraturan Pengambilan Nilai */}
-          <div className="p-4 rounded-2xl bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] space-y-3">
+          <div className="p-4 rounded-2xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] space-y-3">
             <div className="flex items-center gap-2 font-bold text-[#12161F] dark:text-[#F1F5F9]">
-              <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <ShieldCheck className="w-4 h-4 text-[#00B878] dark:text-[#50F020] shrink-0" />
               <span>Peraturan Pengambilan Nilai &amp; Anti-Bentrok</span>
             </div>
 
             {isMl ? (
               <div className="space-y-2 text-[#475569] dark:text-[#CBD5E1] leading-relaxed">
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 font-mono-tabular text-[11px]">
-                  <div className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#243242]">
+                  <div className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B]">
                     <span className="font-bold text-[#12161F] dark:text-[#F1F5F9]">BO1</span>: 1 Menang
                   </div>
-                  <div className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#243242]">
+                  <div className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B]">
                     <span className="font-bold text-[#12161F] dark:text-[#F1F5F9]">BO3</span>: 2 Menang
                   </div>
-                  <div className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#243242]">
+                  <div className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B]">
                     <span className="font-bold text-[#12161F] dark:text-[#F1F5F9]">BO5</span>: 3 Menang
                   </div>
-                  <div className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#243242]">
+                  <div className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B]">
                     <span className="font-bold text-[#12161F] dark:text-[#F1F5F9]">BO7</span>: 4 Menang
                   </div>
                 </div>
@@ -143,14 +143,14 @@ export function TournamentScoringGuide({ game }: TournamentScoringGuideProps) {
                   {placementEntries.map(([rank, pts]) => (
                     <span
                       key={rank}
-                      className="px-2 py-1 rounded-lg bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#243242] font-semibold text-[#12161F] dark:text-[#F1F5F9]"
+                      className="px-2 py-1 rounded-lg bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] font-semibold text-[#12161F] dark:text-[#F1F5F9]"
                     >
                       #{rank}
                       {rank === '1' ? (isPubgm ? ' WWCD' : ' Booyah') : ''}:{' '}
-                      <strong className="text-[#1D4ED8] dark:text-[#60A5FA]">{pts}</strong>
+                      <strong className="text-[#8652F0] dark:text-[#20D8CF]">{pts}</strong>
                     </span>
                   ))}
-                  <span className="px-2 py-1 rounded-lg bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#243242] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                  <span className="px-2 py-1 rounded-lg bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] font-semibold text-[#64748B] dark:text-[#94A3B8]">
                     #{placementEntries.length + 1}+: 0
                   </span>
                   <span className="px-2 py-1 rounded-lg bg-[#EA580C]/10 border border-[#EA580C]/30 font-bold text-[#EA580C] dark:text-[#FB923C]">

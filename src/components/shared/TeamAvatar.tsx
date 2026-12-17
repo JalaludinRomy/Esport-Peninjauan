@@ -88,19 +88,19 @@ export function TeamAvatar({
         alt={`Logo tim ${name}`}
         referrerPolicy="no-referrer"
         onError={handleImageError}
-        className={`${SIZE_CLASSES[size]} object-cover bg-[#F3F5F8] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#334155] shrink-0`}
+        className={`${SIZE_CLASSES[size]} object-cover bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] shrink-0`}
       />
     );
   }
 
   const badgeTone =
     crestUrl === 'svg:slate'
-      ? 'bg-[#12161F] text-[#F2A900] border border-[#F2A900]/40'
+      ? 'bg-[#121826] text-[#20D8CF] border border-[#8652F0]/50'
       : crestUrl === 'svg:gold'
         ? 'bg-[#FEF3C7] dark:bg-[#F2A900]/20 text-[#92400E] dark:text-[#FCD34D] border border-[#F59E0B]/40'
         : crestUrl === 'svg:orange'
           ? 'bg-[#FFEDD5] dark:bg-[#EA580C]/20 text-[#9A3412] dark:text-[#FDBA74] border border-[#EA580C]/40'
-          : 'bg-[#EFF6FF] dark:bg-[#1D4ED8]/20 text-[#1D4ED8] dark:text-[#93C5FD] border border-[#BFDBFE] dark:border-[#3B82F6]/30';
+          : 'bg-[#8652F0]/12 dark:bg-[#8652F0]/20 text-[#8652F0] dark:text-[#C4B5FD] border border-[#8652F0]/30';
 
   return (
     <div

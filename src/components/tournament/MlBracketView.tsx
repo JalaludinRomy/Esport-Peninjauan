@@ -40,7 +40,7 @@ export function MlBracketView({ matches, teams }: MlBracketViewProps) {
   );
 
   return (
-    <div className="bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-5">
+    <div className="bg-white dark:bg-[#121826] rounded-3xl p-6 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <GameLogo game="ml" size="lg" />
@@ -55,12 +55,12 @@ export function MlBracketView({ matches, teams }: MlBracketViewProps) {
         </div>
 
         {finalWinner ? (
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#1D4ED8] text-white border border-[#FBBF24]/50 text-xs font-bold whitespace-nowrap">
-            <Trophy className="w-4 h-4 text-[#FBBF24]" />
+          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full ep-btn-gradient text-white border border-white/25 text-xs font-bold whitespace-nowrap shadow-sm">
+            <Trophy className="w-4 h-4 text-[#50F020]" />
             <span>Juara Season: {finalWinner.winnerName}</span>
           </div>
         ) : rounds.length === 0 ? (
-          <span className="px-3.5 py-1.5 rounded-full bg-[#F8FAFC] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] whitespace-nowrap">
+          <span className="px-3.5 py-1.5 rounded-full bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] whitespace-nowrap">
             Belum ada match terisi · Struktur bracket tetap
           </span>
         ) : null}
@@ -88,7 +88,7 @@ export function MlBracketView({ matches, teams }: MlBracketViewProps) {
                 className="w-72 flex flex-col gap-4 shrink-0"
               >
                 <div className="flex items-center justify-between px-1">
-                  <span className="text-xs font-display font-bold text-[#1D4ED8] dark:text-[#60A5FA]">
+                  <span className="text-xs font-display font-bold text-[#8652F0] dark:text-[#20D8CF]">
                     {col.title}
                   </span>
                   <span className="text-[11px] font-mono-tabular text-[#64748B] dark:text-[#94A3B8]">
@@ -100,13 +100,13 @@ export function MlBracketView({ matches, teams }: MlBracketViewProps) {
                   {col.slots.map((slotLabel) => (
                     <div
                       key={slotLabel}
-                      className="rounded-2xl border border-[#E2E7EF] dark:border-[#243242] bg-[#F8FAFC] dark:bg-[#1A2430] p-3.5 space-y-2.5 opacity-80"
+                      className="rounded-2xl border border-[#E6EAF2] dark:border-[#1F273B] bg-[#F4F5FA] dark:bg-[#1B2336] p-3.5 space-y-2.5 opacity-80"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[11px] font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
                           {slotLabel} · BO3
                         </span>
-                        <span className="px-2 py-0.5 rounded-full bg-[#E2E8F0] dark:bg-[#243242] text-[10px] font-bold text-[#64748B] dark:text-[#94A3B8]">
+                        <span className="px-2 py-0.5 rounded-full bg-[#E6EAF2] dark:bg-[#121826] text-[10px] font-bold text-[#64748B] dark:text-[#94A3B8]">
                           MENUNGGU
                         </span>
                       </div>
@@ -115,10 +115,10 @@ export function MlBracketView({ matches, teams }: MlBracketViewProps) {
                         {['Tim A (TBD)', 'Tim B (TBD)'].map((placeholderTeam) => (
                           <div
                             key={placeholderTeam}
-                            className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border bg-white dark:bg-[#131C26] border-[#E2E7EF] dark:border-[#243242]"
+                            className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border bg-white dark:bg-[#121826] border-[#E6EAF2] dark:border-[#1F273B]"
                           >
                             <div className="flex items-center gap-2 min-w-0">
-                              <div className="w-7 h-7 rounded-lg bg-[#F1F4F8] dark:bg-[#1A2430] border border-[#E2E7EF] dark:border-[#243242] shrink-0" />
+                              <div className="w-7 h-7 rounded-lg bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] shrink-0" />
                               <span className="text-xs font-medium text-[#94A3B8] dark:text-[#64748B] truncate">
                                 {placeholderTeam}
                               </span>
@@ -152,7 +152,7 @@ export function MlBracketView({ matches, teams }: MlBracketViewProps) {
                 className="w-72 flex flex-col gap-4 shrink-0"
               >
                 <div className="flex items-center justify-between px-1">
-                  <span className="text-xs font-display font-bold text-[#1D4ED8] dark:text-[#60A5FA]">
+                  <span className="text-xs font-display font-bold text-[#8652F0] dark:text-[#20D8CF]">
                     {round.stageTitle}
                   </span>
                   <span className="text-[11px] font-mono-tabular text-[#64748B] dark:text-[#94A3B8]">
@@ -176,7 +176,7 @@ export function MlBracketView({ matches, teams }: MlBracketViewProps) {
                     return (
                       <div
                         key={match.id}
-                        className="rounded-2xl border border-[#E2E7EF] dark:border-[#243242] bg-[#F8FAFC] dark:bg-[#1A2430] p-3.5 space-y-2.5"
+                        className="rounded-2xl border border-[#E6EAF2] dark:border-[#1F273B] bg-[#F4F5FA] dark:bg-[#1B2336] p-3.5 space-y-2.5"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[11px] font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
@@ -189,8 +189,8 @@ export function MlBracketView({ matches, teams }: MlBracketViewProps) {
                           <div
                             className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${
                               aWon
-                                ? 'bg-[#DBEAFE] dark:bg-[#1D4ED8]/25 border-[#93C5FD] dark:border-[#3B82F6]/50'
-                                : 'bg-white dark:bg-[#131C26] border-[#E2E7EF] dark:border-[#243242]'
+                                ? 'bg-[#00B878]/12 dark:bg-[#00B878]/20 border-[#00B878]/45 dark:border-[#00B878]/50'
+                                : 'bg-white dark:bg-[#121826] border-[#E6EAF2] dark:border-[#1F273B]'
                             }`}
                           >
                             <div className="flex items-center gap-2 min-w-0">
@@ -204,7 +204,7 @@ export function MlBracketView({ matches, teams }: MlBracketViewProps) {
                                 title={match.teamAName}
                                 className={`text-xs truncate ${
                                   aWon
-                                    ? 'font-bold text-[#1E3A8A] dark:text-[#93C5FD]'
+                                    ? 'font-bold text-[#008C5B] dark:text-[#4ADE80]'
                                     : 'font-semibold text-[#12161F] dark:text-[#F1F5F9]'
                                 }`}
                               >
@@ -219,8 +219,8 @@ export function MlBracketView({ matches, teams }: MlBracketViewProps) {
                           <div
                             className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${
                               bWon
-                                ? 'bg-[#DBEAFE] dark:bg-[#1D4ED8]/25 border-[#93C5FD] dark:border-[#3B82F6]/50'
-                                : 'bg-white dark:bg-[#131C26] border-[#E2E7EF] dark:border-[#243242]'
+                                ? 'bg-[#00B878]/12 dark:bg-[#00B878]/20 border-[#00B878]/45 dark:border-[#00B878]/50'
+                                : 'bg-white dark:bg-[#121826] border-[#E6EAF2] dark:border-[#1F273B]'
                             }`}
                           >
                             <div className="flex items-center gap-2 min-w-0">
@@ -234,7 +234,7 @@ export function MlBracketView({ matches, teams }: MlBracketViewProps) {
                                 title={match.teamBName}
                                 className={`text-xs truncate ${
                                   bWon
-                                    ? 'font-bold text-[#1E3A8A] dark:text-[#93C5FD]'
+                                    ? 'font-bold text-[#008C5B] dark:text-[#4ADE80]'
                                     : 'font-semibold text-[#12161F] dark:text-[#F1F5F9]'
                                 }`}
                               >
@@ -253,7 +253,7 @@ export function MlBracketView({ matches, teams }: MlBracketViewProps) {
                             <span className="truncate">{match.scheduleTime}</span>
                           </span>
                           {match.mvpPlayerName && (
-                            <span className="font-semibold text-[#B45309] dark:text-[#FBBF24] truncate">
+                            <span className="font-semibold text-[#8652F0] dark:text-[#C4B5FD] truncate">
                               MVP: {match.mvpPlayerName}
                             </span>
                           )}

@@ -223,10 +223,10 @@ export function SkPanitiaManager({
     <div className="space-y-6">
       {/* SK Kepanitiaan Upload via Google Drive */}
       {selectedSkSeason && (
-        <div className="bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-4">
+        <div className="bg-white dark:bg-[#121826] rounded-3xl p-6 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-2xl bg-[#EFF6FF] dark:bg-[#1D4ED8]/20 text-[#1D4ED8] dark:text-[#60A5FA] flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-[#8652F0]/12 dark:bg-[#8652F0]/20 text-[#8652F0] dark:text-[#C4B5FD] flex items-center justify-center shrink-0">
                 <FileText className="w-5 h-5" />
               </div>
               <div className="min-w-0">
@@ -243,7 +243,7 @@ export function SkPanitiaManager({
               <select
                 value={selectedSkSeason.id}
                 onChange={(e) => setSkSeasonId(e.target.value)}
-                className="px-3.5 py-2 rounded-full bg-[#F1F4F8] dark:bg-[#1A2430] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] outline-none shrink-0"
+                className="px-3.5 py-2 rounded-full bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] focus:border-[#8652F0] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] outline-none shrink-0"
               >
                 {seasons.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -274,7 +274,7 @@ export function SkPanitiaManager({
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
         <form
           onSubmit={handleAddCommitteeUser}
-          className="lg:col-span-2 bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-4 min-w-0"
+          className="lg:col-span-2 bg-white dark:bg-[#121826] rounded-3xl p-6 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-4 min-w-0"
         >
           <div>
             <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
@@ -295,7 +295,7 @@ export function SkPanitiaManager({
               value={commUsername}
               onChange={(e) => setCommUsername(e.target.value)}
               placeholder={ROLE_USERNAME_PLACEHOLDER[commRole]}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-transparent focus:border-[#8652F0] focus:bg-white dark:focus:bg-[#121826] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none"
             />
           </div>
 
@@ -308,7 +308,7 @@ export function SkPanitiaManager({
               value={commEmail}
               onChange={(e) => setCommEmail(e.target.value)}
               placeholder="panitia@esportpeninjauan.id"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-transparent focus:border-[#8652F0] focus:bg-white dark:focus:bg-[#121826] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none"
             />
           </div>
 
@@ -323,7 +323,7 @@ export function SkPanitiaManager({
               value={commPassword}
               onChange={(e) => setCommPassword(e.target.value)}
               placeholder="Kata sandi masuk panitia"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-transparent focus:border-[#8652F0] focus:bg-white dark:focus:bg-[#121826] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none"
             />
           </div>
 
@@ -337,7 +337,7 @@ export function SkPanitiaManager({
               value={commName}
               onChange={(e) => setCommName(e.target.value)}
               placeholder="Nama lengkap panitia"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-transparent focus:border-[#8652F0] focus:bg-white dark:focus:bg-[#121826] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none"
             />
           </div>
 
@@ -349,7 +349,7 @@ export function SkPanitiaManager({
               <select
                 value={commRole}
                 onChange={(e) => setCommRole(e.target.value as CommitteeRole)}
-                className="w-full px-3 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
+                className="w-full px-3 py-2.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-transparent focus:border-[#8652F0] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
               >
                 <option value="panitia_pubgm">Panitia PUBG</option>
                 <option value="panitia_ml">Panitia ML</option>
@@ -367,7 +367,7 @@ export function SkPanitiaManager({
                 required
                 value={commSkRef}
                 onChange={(e) => setCommSkRef(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl bg-[#F4F6F5] dark:bg-[#1A2430] text-xs text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular outline-none"
+                className="w-full px-3 py-2.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-transparent focus:border-[#8652F0] focus:bg-white dark:focus:bg-[#121826] text-xs text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular outline-none"
               />
             </div>
           </div>
@@ -375,7 +375,7 @@ export function SkPanitiaManager({
           <button
             type="submit"
             disabled={creatingComm}
-            className="w-full py-3 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+            className="w-full py-3 rounded-full ep-btn-gradient text-white text-xs font-bold inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer shadow-sm"
           >
             <UserPlus className="w-4 h-4" />
             {creatingComm ? 'Mendaftarkan...' : 'Simpan Akun Panitia'}
@@ -383,7 +383,7 @@ export function SkPanitiaManager({
         </form>
 
         {/* Locked-Height Scrollable Table of Committee Users */}
-        <div className="lg:col-span-3 bg-white dark:bg-[#131C26] rounded-3xl p-6 border border-[#E2E7EF] dark:border-[#243242] space-y-4 min-w-0">
+        <div className="lg:col-span-3 bg-white dark:bg-[#121826] rounded-3xl p-6 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-4 min-w-0">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
@@ -393,12 +393,12 @@ export function SkPanitiaManager({
                 Hak akses dibatasi otomatis sesuai divisi pada basis data Supabase.
               </p>
             </div>
-            <Shield className="w-5 h-5 text-[#1D4ED8] dark:text-[#60A5FA] shrink-0" />
+            <Shield className="w-5 h-5 text-[#8652F0] dark:text-[#20D8CF] shrink-0" />
           </div>
 
-          <div className="h-[420px] min-h-[420px] max-h-[420px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#E2E7EF] dark:border-[#243242]">
+          <div className="h-[420px] min-h-[420px] max-h-[420px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#E6EAF2] dark:border-[#1F273B]">
             <table className="w-full min-w-[680px] table-fixed text-left border-collapse text-xs">
-              <thead className="sticky top-0 z-10 bg-[#F8FAFC] dark:bg-[#1A2430] border-b border-[#E2E7EF] dark:border-[#243242]">
+              <thead className="sticky top-0 z-10 bg-[#F4F5FA] dark:bg-[#1B2336] border-b border-[#E6EAF2] dark:border-[#1F273B]">
                 <tr className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
                   <th className="w-[220px] py-3 pl-4 pr-2">Panitia</th>
                   <th className="w-[150px] py-3 px-2">Divisi / SK</th>
@@ -406,7 +406,7 @@ export function SkPanitiaManager({
                   <th className="w-40 py-3 pl-2 pr-4 text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#1E293B]">
+              <tbody className="divide-y divide-[#EEF2F6] dark:divide-[#1F273B]">
                 {committeeUsers.length === 0 ? (
                   [1, 2, 3, 4, 5, 6].map((slotIdx) => (
                     <tr
@@ -415,7 +415,7 @@ export function SkPanitiaManager({
                     >
                       <td className="py-3 pl-4 pr-2">
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-8 h-8 rounded-full bg-[#F1F4F8] dark:bg-[#1A2430] shrink-0" />
+                          <div className="w-8 h-8 rounded-full bg-[#F4F5FA] dark:bg-[#1B2336] shrink-0" />
                           <div className="min-w-0 flex-1">
                             <p className="font-semibold truncate">
                               {slotIdx === 1
@@ -441,8 +441,8 @@ export function SkPanitiaManager({
                         <tr
                           className={`transition-colors ${
                             isEditing
-                              ? 'bg-[#EFF6FF]/60 dark:bg-[#1D4ED8]/10'
-                              : 'hover:bg-[#F8FAFC] dark:hover:bg-[#1A2430]/70'
+                              ? 'bg-[#8652F0]/10 dark:bg-[#8652F0]/15'
+                              : 'hover:bg-[#F4F5FA] dark:hover:bg-[#1B2336]/70'
                           }`}
                         >
                           <td className="py-3 pl-4 pr-2">
@@ -471,7 +471,7 @@ export function SkPanitiaManager({
                           </td>
 
                           <td className="py-3 px-2">
-                            <p className="font-semibold text-[#1D4ED8] dark:text-[#60A5FA] truncate">
+                            <p className="font-semibold text-[#8652F0] dark:text-[#C4B5FD] truncate">
                               {ROLE_LABELS[cu.role]}
                             </p>
                             <p
@@ -493,7 +493,7 @@ export function SkPanitiaManager({
                               }
                               className={`px-3 py-1 rounded-full text-[11px] font-semibold cursor-pointer ${
                                 cu.active
-                                  ? 'bg-[#DBEAFE] dark:bg-[#1D4ED8]/20 text-[#1E40AF] dark:text-[#93C5FD]'
+                                  ? 'bg-[#00B878]/12 dark:bg-[#00B878]/20 text-[#008C5B] dark:text-[#4ADE80]'
                                   : 'bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300'
                               }`}
                             >
@@ -513,13 +513,13 @@ export function SkPanitiaManager({
                               }}
                               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold cursor-pointer ${
                                 isEditing
-                                  ? 'bg-[#1D4ED8] text-white'
-                                  : 'bg-[#F3F5F8] dark:bg-[#1A2430] hover:bg-[#E2E7EF] dark:hover:bg-[#243242] text-[#12161F] dark:text-[#F1F5F9]'
+                                  ? 'bg-[#8652F0] text-white'
+                                  : 'bg-[#F4F5FA] dark:bg-[#1B2336] hover:bg-[#E6EAF2] dark:hover:bg-[#1F273B] text-[#12161F] dark:text-[#F1F5F9]'
                               }`}
                             >
                               <Pencil
                                 className={`w-3 h-3 ${
-                                  isEditing ? 'text-white' : 'text-[#1D4ED8] dark:text-[#60A5FA]'
+                                  isEditing ? 'text-white' : 'text-[#8652F0] dark:text-[#C4B5FD]'
                                 }`}
                               />
                               {isEditing ? 'Tutup' : 'Edit'}
@@ -531,7 +531,7 @@ export function SkPanitiaManager({
                           <tr key={`${cu.id}-edit`}>
                             <td
                               colSpan={4}
-                              className="p-4 bg-[#F8FAFC] dark:bg-[#1A2430] border-t border-b border-[#BFDBFE] dark:border-[#1D4ED8]/30"
+                              className="p-4 bg-[#F4F5FA] dark:bg-[#1B2336] border-t border-b border-[#8652F0]/35 dark:border-[#8652F0]/40"
                             >
                               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <div className="space-y-1">
@@ -542,7 +542,7 @@ export function SkPanitiaManager({
                                     type="text"
                                     value={editDisplayName}
                                     onChange={(e) => setEditDisplayName(e.target.value)}
-                                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#2563EB]"
+                                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#8652F0]"
                                   />
                                 </div>
 
@@ -554,7 +554,7 @@ export function SkPanitiaManager({
                                     type="text"
                                     value={editUsername}
                                     onChange={(e) => setEditUsername(e.target.value)}
-                                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-xs font-mono-tabular text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#2563EB]"
+                                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] text-xs font-mono-tabular text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#8652F0]"
                                   />
                                 </div>
 
@@ -566,7 +566,7 @@ export function SkPanitiaManager({
                                     type="email"
                                     value={editEmail}
                                     onChange={(e) => setEditEmail(e.target.value)}
-                                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#2563EB]"
+                                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#8652F0]"
                                   />
                                 </div>
 
@@ -579,7 +579,7 @@ export function SkPanitiaManager({
                                     onChange={(e) =>
                                       setEditRole(e.target.value as CommitteeRole)
                                     }
-                                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#2563EB]"
+                                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#8652F0]"
                                   >
                                     <option value="panitia_pubgm">Panitia PUBG</option>
                                     <option value="panitia_ml">Panitia ML</option>
@@ -596,7 +596,7 @@ export function SkPanitiaManager({
                                     type="text"
                                     value={editSkRef}
                                     onChange={(e) => setEditSkRef(e.target.value)}
-                                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-xs font-mono-tabular text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#2563EB]"
+                                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] text-xs font-mono-tabular text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#8652F0]"
                                   />
                                 </div>
 
@@ -609,7 +609,7 @@ export function SkPanitiaManager({
                                     value={editPassword}
                                     onChange={(e) => setEditPassword(e.target.value)}
                                     placeholder="Kosongkan jika tetap"
-                                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#2563EB]"
+                                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#8652F0]"
                                   />
                                 </div>
                               </div>
@@ -620,7 +620,7 @@ export function SkPanitiaManager({
                                     type="checkbox"
                                     checked={editActive}
                                     onChange={(e) => setEditActive(e.target.checked)}
-                                    className="w-4 h-4 accent-[#1D4ED8] rounded"
+                                    className="w-4 h-4 accent-[#8652F0] rounded"
                                   />
                                   <span>Akun Aktif</span>
                                 </label>
@@ -632,7 +632,7 @@ export function SkPanitiaManager({
                                       setEditTargetId(null);
                                       setEditPassword('');
                                     }}
-                                    className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#131C26] border border-[#E2E7EF] dark:border-[#334155] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer"
+                                    className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] cursor-pointer"
                                   >
                                     Batal
                                   </button>
@@ -640,7 +640,7 @@ export function SkPanitiaManager({
                                     type="button"
                                     disabled={savingEdit}
                                     onClick={() => void handleSaveCommitteeEdit(cu.id)}
-                                    className="py-2 px-4 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold disabled:opacity-60 cursor-pointer"
+                                    className="py-2 px-4 rounded-xl ep-btn-gradient text-white text-xs font-bold disabled:opacity-60 cursor-pointer shadow-sm"
                                   >
                                     {savingEdit ? 'Menyimpan...' : 'Simpan Perubahan'}
                                   </button>
