@@ -5,7 +5,6 @@ import {
   ArrowUpRight,
   Award,
   BarChart3,
-  Bell,
   Calendar,
   Camera,
   ChevronDown,
@@ -55,7 +54,7 @@ import {
   signOutGoogleDrive,
   useGoogleDriveAuth,
 } from '../lib/googleDrive.ts';
-import { aggregateStandings, rankMvpPlayers } from '../lib/scoring.ts';
+import { aggregateStandings, rankMlMvpPlayers, rankMvpPlayers } from '../lib/scoring.ts';
 import { uploadTournamentDocument } from '../lib/storage.ts';
 import { isSupabaseRealtimeAvailable } from '../lib/supabase.ts';
 import { useToast } from '../lib/toast.tsx';
@@ -89,6 +88,7 @@ import { BattleRoyaleScoreForm } from '../components/tournament/BattleRoyaleScor
 import { LeaderboardTable } from '../components/tournament/LeaderboardTable.tsx';
 import { MlBracketEditor } from '../components/tournament/MlBracketEditor.tsx';
 import { MlBracketView } from '../components/tournament/MlBracketView.tsx';
+import { MlMvpTable } from '../components/tournament/MlMvpTable.tsx';
 import { PosterStudioModal } from '../components/tournament/PosterStudioModal.tsx';
 import { TeamRegistrationModal } from '../components/tournament/TeamRegistrationModal.tsx';
 
@@ -208,7 +208,6 @@ export function Dashboard({
   const [bentoGame, setBentoGame] = useState<GameSlug>(allowedGames[0]);
   const [mvpPageSize, setMvpPageSize] = useState<10 | 20 | 50 | 'all'>(10);
   const [mvpPage, setMvpPage] = useState(1);
-  const [rightPanelTab, setRightPanelTab] = useState<'notif' | 'panitia'>('notif');
 
   const selectOverviewTab = (next: OverviewAdminTab) => {
     const resolved: OverviewAdminTab = isAdmin ? next : 'bento';
@@ -441,13 +440,18 @@ export function Dashboard({
   }, [selectedGame, teams, pubgmResults, ffResults]);
 
   const bentoTopMvps = useMemo(() => {
-    const filtered = allPlayers.filter((p) =>
-      isAdmin ? true : p.game === allowedGames[0],
-    );
-    const activeStandings =
-      bentoGame === 'ml' ? [] : bentoStandings;
-    return rankMvpPlayers(filtered, activeStandings).slice(0, 3);
-  }, [allPlayers, isAdmin, allowedGames, bentoGame, bentoStandings]);
+    const filtered = allPlayers.filter((p) => p.game === bentoGame);
+    if (bentoGame === 'ml') return [];
+    return rankMvpPlayers(filtered, bentoStandings).slice(0, 3);
+  }, [allPlayers, bentoGame, bentoStandings]);
+
+  const bentoMlMvps = useMemo(
+    () =>
+      bentoGame === 'ml'
+        ? rankMlMvpPlayers(mlPlayers, mlMatches, mlTeams).slice(0, 3)
+        : [],
+    [bentoGame, mlPlayers, mlMatches, mlTeams],
+  );
 
   const sortedGamePlayers = useMemo(
     () => rankMvpPlayers(players, selectedGameStandings),
@@ -1594,10 +1598,11 @@ export function Dashboard({
                       </div>
 
                       <div className="space-y-2 flex-1 flex flex-col justify-center">
-                        {bentoTopMvps.length === 0
-                          ? [1, 2, 3].map((slotNo) => (
+                        {bentoGame === 'ml' ? (
+                          bentoMlMvps.length === 0 ? (
+                            [1, 2, 3].map((slotNo) => (
                               <div
-                                key={`empty-mvp-${slotNo}`}
+                                key={`empty-ml-mvp-${slotNo}`}
                                 className="p-2.5 rounded-2xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-dashed border-[#CBD5E1] dark:border-[#2C354A] flex items-center gap-2.5 min-w-0 opacity-75"
                               >
                                 <div className="w-8 h-8 rounded-xl bg-[#E6EAF2] dark:bg-[#243242] text-[10px] font-mono-tabular font-bold text-[#64748B] dark:text-[#94A3B8] flex items-center justify-center shrink-0">
@@ -1605,15 +1610,16 @@ export function Dashboard({
                                 </div>
                                 <div className="min-w-0">
                                   <p className="text-xs font-bold text-[#64748B] dark:text-[#94A3B8] truncate">
-                                    Slot MVP #{slotNo}
+                                    Slot MVP ML #{slotNo}
                                   </p>
                                   <p className="text-[10px] text-[#94A3B8] truncate font-mono-tabular">
-                                    Menunggu data eliminasi
+                                    Menunggu data Match MVP
                                   </p>
                                 </div>
                               </div>
                             ))
-                          : bentoTopMvps.map((pl, idx) => (
+                          ) : (
+                            bentoMlMvps.map((pl, idx) => (
                               <div
                                 key={pl.id}
                                 className="p-2.5 rounded-2xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] flex items-center justify-between gap-2.5 min-w-0"
@@ -1622,7 +1628,7 @@ export function Dashboard({
                                   <span
                                     className={`w-6 h-6 rounded-lg text-[10px] font-mono-tabular font-extrabold flex items-center justify-center shrink-0 ${
                                       idx === 0
-                                        ? 'bg-[#00B878] text-white'
+                                        ? 'bg-[#8652F0] text-white'
                                         : 'bg-[#8652F0]/15 text-[#8652F0] dark:text-[#C4B5FD]'
                                     }`}
                                   >
@@ -1642,15 +1648,75 @@ export function Dashboard({
                                       {pl.nickname}
                                     </p>
                                     <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8] truncate">
-                                      {pl.teamName}
+                                      {pl.teamName} · {pl.roleInTeam}
                                     </p>
                                   </div>
                                 </div>
                                 <span className="text-[11px] font-mono-tabular font-bold text-[#8652F0] dark:text-[#20D8CF] shrink-0">
-                                  {pl.totalKills} Kills
+                                  {pl.mvpCount} MVP
                                 </span>
                               </div>
-                            ))}
+                            ))
+                          )
+                        ) : bentoTopMvps.length === 0 ? (
+                          [1, 2, 3].map((slotNo) => (
+                            <div
+                              key={`empty-mvp-${slotNo}`}
+                              className="p-2.5 rounded-2xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-dashed border-[#CBD5E1] dark:border-[#2C354A] flex items-center gap-2.5 min-w-0 opacity-75"
+                            >
+                              <div className="w-8 h-8 rounded-xl bg-[#E6EAF2] dark:bg-[#243242] text-[10px] font-mono-tabular font-bold text-[#64748B] dark:text-[#94A3B8] flex items-center justify-center shrink-0">
+                                #{slotNo}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-xs font-bold text-[#64748B] dark:text-[#94A3B8] truncate">
+                                  Slot MVP #{slotNo}
+                                </p>
+                                <p className="text-[10px] text-[#94A3B8] truncate font-mono-tabular">
+                                  Menunggu data eliminasi
+                                </p>
+                              </div>
+                            </div>
+                          ))
+                        ) : (
+                          bentoTopMvps.map((pl, idx) => (
+                            <div
+                              key={pl.id}
+                              className="p-2.5 rounded-2xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] flex items-center justify-between gap-2.5 min-w-0"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span
+                                  className={`w-6 h-6 rounded-lg text-[10px] font-mono-tabular font-extrabold flex items-center justify-center shrink-0 ${
+                                    idx === 0
+                                      ? 'bg-[#00B878] text-white'
+                                      : 'bg-[#8652F0]/15 text-[#8652F0] dark:text-[#C4B5FD]'
+                                  }`}
+                                >
+                                  #{idx + 1}
+                                </span>
+                                <PlayerAvatar
+                                  nickname={pl.nickname}
+                                  photoUrl={pl.photoUrl}
+                                  photoFileId={pl.photoFileId}
+                                  size="sm"
+                                />
+                                <div className="min-w-0">
+                                  <p
+                                    title={pl.nickname}
+                                    className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                                  >
+                                    {pl.nickname}
+                                  </p>
+                                  <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8] truncate">
+                                    {pl.teamName}
+                                  </p>
+                                </div>
+                              </div>
+                              <span className="text-[11px] font-mono-tabular font-bold text-[#8652F0] dark:text-[#20D8CF] shrink-0">
+                                {pl.totalKills} Kills
+                              </span>
+                            </div>
+                          ))
+                        )}
                       </div>
                     </div>
                   </div>
@@ -1854,51 +1920,20 @@ export function Dashboard({
                     </div>
                   </div>
 
-                  {/* Notifikasi & Panitia Bertugas Card */}
+                  {/* Panitia Bertugas Card */}
                   <div className="bg-white dark:bg-[#121826] rounded-3xl p-5 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-3.5">
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setRightPanelTab('notif')}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold cursor-pointer ${
-                            rightPanelTab === 'notif'
-                              ? 'bg-[#8652F0] text-white'
-                              : 'bg-[#F4F5FA] dark:bg-[#1B2336] text-[#64748B] dark:text-[#94A3B8]'
-                          }`}
-                        >
-                          <Bell className="w-3.5 h-3.5" />
-                          <span>Notifikasi</span>
-                          {posts.length + Math.min(feedItems.length, 3) > 0 && (
-                            <span className="min-w-[16px] h-4 px-1 rounded-full bg-[#EF4444] text-white text-[9px] font-extrabold font-mono-tabular flex items-center justify-center">
-                              {posts.length + Math.min(feedItems.length, 3) > 9
-                                ? '9+'
-                                : posts.length + Math.min(feedItems.length, 3)}
-                            </span>
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setRightPanelTab('panitia')}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold cursor-pointer ${
-                            rightPanelTab === 'panitia'
-                              ? 'bg-[#8652F0] text-white'
-                              : 'bg-[#F4F5FA] dark:bg-[#1B2336] text-[#64748B] dark:text-[#94A3B8]'
-                          }`}
-                        >
-                          <Users className="w-3.5 h-3.5" />
-                          <span>Panitia</span>
-                        </button>
+                      <div className="flex items-center gap-2">
+                        <Users className="w-4 h-4 text-[#8652F0] dark:text-[#C4B5FD]" />
+                        <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
+                          Panitia Bertugas
+                        </h2>
                       </div>
 
                       {isAdmin && (
                         <button
                           type="button"
-                          onClick={() =>
-                            selectOverviewTab(
-                              rightPanelTab === 'notif' ? 'posts' : 'committee',
-                            )
-                          }
+                          onClick={() => selectOverviewTab('committee')}
                           className="text-xs font-bold text-[#8652F0] dark:text-[#20D8CF] hover:underline cursor-pointer shrink-0"
                         >
                           Kelola →
@@ -1906,133 +1941,72 @@ export function Dashboard({
                       )}
                     </div>
 
-                    {rightPanelTab === 'notif' ? (
-                      <div className="space-y-2 max-h-[175px] overflow-y-auto pr-1">
-                        {posts.length === 0 && feedItems.length === 0 ? (
-                          <div className="py-5 px-4 rounded-2xl bg-[#F4F5FA]/80 dark:bg-[#1B2336]/60 border border-dashed border-[#CBD5E1] dark:border-[#2C354A] text-center">
-                            <p className="text-xs font-semibold text-[#64748B] dark:text-[#94A3B8]">
-                              Belum ada pengumuman atau pembaruan skor terbaru.
-                            </p>
-                          </div>
-                        ) : (
-                          <>
-                            {posts.slice(0, 2).map((p) => (
-                              <div
-                                key={`dash-notif-post-${p.id}`}
-                                className="flex items-start justify-between gap-2.5 p-2.5 rounded-2xl bg-[#F4F5FA]/85 dark:bg-[#1B2336]/80"
-                              >
-                                <div className="flex items-start gap-2.5 min-w-0">
-                                  <span className="w-7 h-7 rounded-full bg-[#20D8CF]/15 text-[#0F9F97] dark:text-[#20D8CF] flex items-center justify-center shrink-0 mt-0.5">
-                                    <Megaphone className="w-3.5 h-3.5" />
-                                  </span>
-                                  <div className="min-w-0">
-                                    <p className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
-                                      {p.title}
-                                    </p>
-                                    <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate">
-                                      {p.authorName} · {p.category}
-                                    </p>
-                                  </div>
-                                </div>
-                                <span className="text-[10px] font-mono-tabular text-[#64748B] dark:text-[#94A3B8] shrink-0">
-                                  {formatFeedTime(p.createdAt ?? null)}
-                                </span>
-                              </div>
-                            ))}
-                            {feedItems.slice(0, Math.max(0, 3 - posts.length)).map((item) => (
-                              <div
-                                key={`dash-notif-feed-${item.id}`}
-                                className="flex items-start justify-between gap-2.5 p-2.5 rounded-2xl bg-[#F4F5FA]/85 dark:bg-[#1B2336]/80"
-                              >
-                                <div className="flex items-start gap-2.5 min-w-0">
-                                  <span className="w-7 h-7 rounded-full bg-[#8652F0]/15 text-[#8652F0] dark:text-[#C4B5FD] flex items-center justify-center shrink-0 mt-0.5">
-                                    <Trophy className="w-3.5 h-3.5" />
-                                  </span>
-                                  <div className="min-w-0">
-                                    <p className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
-                                      {item.title}
-                                    </p>
-                                    <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate">
-                                      {item.subtitle || item.actorRoleLabel}
-                                    </p>
-                                  </div>
-                                </div>
-                                <span className="text-[10px] font-mono-tabular text-[#64748B] dark:text-[#94A3B8] shrink-0">
-                                  {formatFeedTime(item.createdAt ?? null)}
-                                </span>
-                              </div>
-                            ))}
-                          </>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="max-h-[175px] overflow-y-auto pr-1 space-y-2">
-                        {isAdmin && committeeUsers.length > 0 ? (
-                          committeeUsers.map((cu) => (
-                            <div
-                              key={cu.id}
-                              className="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-[#F4F5FA] dark:bg-[#1B2336]"
-                            >
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <UserAvatar
-                                  name={cu.displayName}
-                                  avatarUrl={cu.avatarUrl}
-                                  avatarFileId={cu.avatarFileId}
-                                  size="sm"
-                                />
-                                <div className="min-w-0">
-                                  <p
-                                    title={cu.displayName}
-                                    className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
-                                  >
-                                    {cu.displayName}
-                                  </p>
-                                  <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8] truncate">
-                                    {ROLE_LABELS[cu.role]}
-                                  </p>
-                                </div>
-                              </div>
-                              <span
-                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
-                                  cu.active
-                                    ? 'bg-[#00B878]/15 dark:bg-[#00B878]/20 text-[#008A5B] dark:text-[#34D399]'
-                                    : 'bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300'
-                                }`}
-                              >
-                                <span
-                                  className={`w-1.5 h-1.5 rounded-full ${
-                                    cu.active ? 'bg-[#50F020]' : 'bg-red-500'
-                                  }`}
-                                />
-                                {cu.active ? 'Aktif' : 'Nonaktif'}
-                              </span>
-                            </div>
-                          ))
-                        ) : (
-                          <div className="p-3 rounded-2xl bg-[#F4F5FA] dark:bg-[#1B2336] flex items-center justify-between gap-2">
+                    <div className="max-h-[210px] overflow-y-auto pr-1 space-y-2">
+                      {isAdmin && committeeUsers.length > 0 ? (
+                        committeeUsers.map((cu) => (
+                          <div
+                            key={cu.id}
+                            className="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-[#F4F5FA] dark:bg-[#1B2336]"
+                          >
                             <div className="flex items-center gap-2.5 min-w-0">
                               <UserAvatar
-                                name={displayName}
-                                avatarUrl={authSession.user?.avatarUrl}
-                                avatarFileId={authSession.user?.avatarFileId}
+                                name={cu.displayName}
+                                avatarUrl={cu.avatarUrl}
+                                avatarFileId={cu.avatarFileId}
                                 size="sm"
                               />
                               <div className="min-w-0">
-                                <p className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
-                                  {displayName}
+                                <p
+                                  title={cu.displayName}
+                                  className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                                >
+                                  {cu.displayName}
                                 </p>
                                 <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8] truncate">
-                                  {actorRoleLabel}
+                                  {ROLE_LABELS[cu.role]}
                                 </p>
                               </div>
                             </div>
-                            <span className="px-2 py-0.5 rounded-full bg-[#00B878]/15 dark:bg-[#00B878]/20 text-[#008A5B] dark:text-[#34D399] text-[10px] font-bold shrink-0">
-                              Aktif
+                            <span
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                                cu.active
+                                  ? 'bg-[#00B878]/15 dark:bg-[#00B878]/20 text-[#008A5B] dark:text-[#34D399]'
+                                  : 'bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300'
+                              }`}
+                            >
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full ${
+                                  cu.active ? 'bg-[#50F020]' : 'bg-red-500'
+                                }`}
+                              />
+                              {cu.active ? 'Aktif' : 'Nonaktif'}
                             </span>
                           </div>
-                        )}
-                      </div>
-                    )}
+                        ))
+                      ) : (
+                        <div className="p-3 rounded-2xl bg-[#F4F5FA] dark:bg-[#1B2336] flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <UserAvatar
+                              name={displayName}
+                              avatarUrl={authSession.user?.avatarUrl}
+                              avatarFileId={authSession.user?.avatarFileId}
+                              size="sm"
+                            />
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
+                                {displayName}
+                              </p>
+                              <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8] truncate">
+                                {actorRoleLabel}
+                              </p>
+                            </div>
+                          </div>
+                          <span className="px-2 py-0.5 rounded-full bg-[#00B878]/15 dark:bg-[#00B878]/20 text-[#008A5B] dark:text-[#34D399] text-[10px] font-bold shrink-0">
+                            Aktif
+                          </span>
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   {/* Supabase & Google Drive Sync Card */}
@@ -2992,6 +2966,7 @@ export function Dashboard({
                   seasonId={targetSeason?.id ?? ''}
                   matches={mlMatches}
                   teams={teams}
+                  players={players}
                   actorRoleLabel={actorRoleLabel}
                 />
               ) : (
@@ -3009,11 +2984,14 @@ export function Dashboard({
             </div>
           )}
 
-          {/* SUB-TAB 3: KLASEMEN / BRACKET */}
+          {/* SUB-TAB 3: KLASEMEN / BRACKET + TABEL MVP ML */}
           {gameSubTab === 'klasemen' && (
-            <div>
+            <div className="space-y-5">
               {selectedGame === 'ml' ? (
-                <MlBracketView matches={mlMatches} teams={teams} />
+                <>
+                  <MlBracketView matches={mlMatches} teams={teams} />
+                  <MlMvpTable matches={mlMatches} players={players} teams={teams} />
+                </>
               ) : (
                 <LeaderboardTable
                   game={selectedGame}
@@ -3025,8 +3003,12 @@ export function Dashboard({
             </div>
           )}
 
-          {/* SUB-TAB 4: MVP & PEMAIN (Urutan Kebawah + Page Size Selector) */}
-          {gameSubTab === 'mvp' && (
+          {/* SUB-TAB 4: MVP & PEMAIN (Tabel MVP untuk ML + Daftar Urut ke Bawah untuk BR) */}
+          {gameSubTab === 'mvp' && selectedGame === 'ml' && (
+            <MlMvpTable matches={mlMatches} players={players} teams={teams} />
+          )}
+
+          {gameSubTab === 'mvp' && selectedGame !== 'ml' && (
             <div className="bg-white dark:bg-[#121826] rounded-3xl p-6 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
@@ -3036,9 +3018,7 @@ export function Dashboard({
                       Peringkat MVP &amp; Roster — {GAME_META[selectedGame].name}
                     </h2>
                     <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                      {selectedGame === 'ml'
-                        ? 'Pemain inti & MVP pertandingan Bracket Mobile Legends · Ubah foto peserta tersedia di tab Daftar'
-                        : 'Kandidat MVP diurutkan menurun berdasarkan total eliminasi real-time · Ubah foto peserta tersedia di tab Daftar'}
+                      Kandidat MVP diurutkan menurun berdasarkan total eliminasi real-time · Ubah foto peserta tersedia di tab Daftar
                     </p>
                   </div>
                 </div>
@@ -3113,15 +3093,9 @@ export function Dashboard({
                           </div>
 
                           <div className="flex items-center gap-3 shrink-0">
-                            {selectedGame !== 'ml' ? (
-                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] font-mono-tabular text-xs font-bold text-[#94A3B8]">
-                                <Crosshair className="w-3.5 h-3.5" />0 Kills
-                              </span>
-                            ) : (
-                              <span className="text-[11px] font-semibold text-[#94A3B8]">
-                                Menunggu
-                              </span>
-                            )}
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] font-mono-tabular text-xs font-bold text-[#94A3B8]">
+                              <Crosshair className="w-3.5 h-3.5" />0 Kills
+                            </span>
                           </div>
                         </div>
                       );
@@ -3145,15 +3119,7 @@ export function Dashboard({
                 <>
                   <div className="h-[640px] min-h-[640px] max-h-[640px] overflow-y-auto rounded-2xl border border-[#E6EAF2] dark:border-[#1F273B] divide-y divide-[#EEF2F6] dark:divide-[#1F273B]">
                     {pagedGamePlayers.map((player) => {
-                      const isMlMatchMvp =
-                        selectedGame === 'ml' &&
-                        mlMatches.some(
-                          (m) =>
-                            m.mvpPlayerName &&
-                            m.mvpPlayerName.toLowerCase() ===
-                              player.nickname.toLowerCase(),
-                        );
-                      const isHighlight = player.mvpRank <= 3 || isMlMatchMvp;
+                      const isHighlight = player.mvpRank <= 3;
                       return (
                         <div
                           key={player.id}
@@ -3166,14 +3132,14 @@ export function Dashboard({
                           <div className="flex items-center gap-3 min-w-0 flex-1">
                             <span
                               className={`w-8 h-8 rounded-xl font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0 ${
-                                player.mvpRank === 1 || isMlMatchMvp
+                                player.mvpRank === 1
                                   ? GAME_THEME[selectedGame].activePill
                                   : isHighlight
                                     ? 'bg-[#8652F0]/15 dark:bg-[#8652F0]/25 text-[#8652F0] dark:text-[#C4B5FD]'
                                     : 'bg-[#F4F5FA] dark:bg-[#1B2336] text-[#475569] dark:text-[#CBD5E1]'
                               }`}
                             >
-                              {isMlMatchMvp ? 'MVP' : `#${player.mvpRank}`}
+                              #{player.mvpRank}
                             </span>
                             <PlayerAvatar
                               nickname={player.nickname}
@@ -3201,16 +3167,10 @@ export function Dashboard({
                           </div>
 
                           <div className="flex items-center gap-3 shrink-0">
-                            {selectedGame !== 'ml' ? (
-                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFF7ED] dark:bg-[#EA580C]/15 border border-[#FED7AA] dark:border-[#EA580C]/30 font-mono-tabular text-xs font-extrabold text-[#EA580C] dark:text-[#FDBA74]">
-                                <Crosshair className="w-3.5 h-3.5" />
-                                {player.totalKills} Kills
-                              </span>
-                            ) : (
-                              <span className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
-                                {isMlMatchMvp ? 'Match MVP' : player.roleInTeam}
-                              </span>
-                            )}
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFF7ED] dark:bg-[#EA580C]/15 border border-[#FED7AA] dark:border-[#EA580C]/30 font-mono-tabular text-xs font-extrabold text-[#EA580C] dark:text-[#FDBA74]">
+                              <Crosshair className="w-3.5 h-3.5" />
+                              {player.totalKills} Kills
+                            </span>
                           </div>
                         </div>
                       );
@@ -3318,6 +3278,7 @@ export function Dashboard({
           siteSettings={siteSettings}
           standings={selectedGameStandings}
           players={players}
+          teams={teams}
           mlMatches={mlMatches}
           onClose={() => setPosterModalOpen(false)}
         />

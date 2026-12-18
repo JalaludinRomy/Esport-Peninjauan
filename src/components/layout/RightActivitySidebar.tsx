@@ -1,4 +1,4 @@
-import { Activity, Bell, Megaphone, Trophy, Users } from 'lucide-react';
+import { Activity, Trophy, Users } from 'lucide-react';
 import type { ActivityFeedItem, Post, Season } from '../../types/database.ts';
 import { parseTimestampMillis } from '../../lib/date.ts';
 
@@ -36,10 +36,8 @@ const TIMELINE_NODE_COLORS = [
 
 export function RightActivitySidebar({
   feedItems,
-  posts = [],
   onViewAllAnnouncements,
 }: RightActivitySidebarProps) {
-  const notifCount = posts.length + Math.min(feedItems.length, 3);
 
   return (
     <aside className="flex flex-col gap-5">
@@ -120,91 +118,6 @@ export function RightActivitySidebar({
                 );
               })}
             </div>
-          )}
-        </div>
-      </div>
-
-      {/* Notifikasi Card matching Master Design */}
-      <div className="bg-white dark:bg-[#121826] rounded-3xl p-5 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-3.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Bell className="w-4 h-4 text-[#8652F0] dark:text-[#C4B5FD]" />
-            <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
-              Notifikasi
-            </h2>
-            {notifCount > 0 && (
-              <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-[#EF4444] text-white text-[10px] font-extrabold font-mono-tabular flex items-center justify-center">
-                {notifCount > 9 ? '9+' : notifCount}
-              </span>
-            )}
-          </div>
-          {onViewAllAnnouncements && (
-            <button
-              type="button"
-              onClick={onViewAllAnnouncements}
-              className="text-xs font-bold text-[#8652F0] dark:text-[#20D8CF] hover:underline cursor-pointer shrink-0"
-            >
-              Lihat Semua →
-            </button>
-          )}
-        </div>
-
-        <div className="space-y-2.5 max-h-[210px] overflow-y-auto pr-1">
-          {posts.length === 0 && feedItems.length === 0 ? (
-            <div className="py-5 px-4 rounded-2xl bg-[#F4F5FA]/80 dark:bg-[#1B2336]/60 border border-dashed border-[#CBD5E1] dark:border-[#2C354A] text-center">
-              <p className="text-xs font-semibold text-[#64748B] dark:text-[#94A3B8]">
-                Belum ada pengumuman atau notifikasi baru.
-              </p>
-            </div>
-          ) : (
-            <>
-              {posts.slice(0, 2).map((p) => (
-                <div
-                  key={`notif-post-${p.id}`}
-                  className="flex items-start justify-between gap-2.5 p-2.5 rounded-2xl bg-[#F4F5FA]/80 dark:bg-[#1B2336]/80"
-                >
-                  <div className="flex items-start gap-2.5 min-w-0">
-                    <span className="w-7 h-7 rounded-full bg-[#20D8CF]/15 text-[#0F9F97] dark:text-[#20D8CF] flex items-center justify-center shrink-0 mt-0.5">
-                      <Megaphone className="w-3.5 h-3.5" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
-                        {p.title}
-                      </p>
-                      <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate">
-                        {p.authorName} · {p.category}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="text-[10px] font-mono-tabular text-[#64748B] dark:text-[#94A3B8] shrink-0">
-                    {formatRelativeTime(p.createdAt)}
-                  </span>
-                </div>
-              ))}
-              {feedItems.slice(0, Math.max(0, 3 - posts.length)).map((item) => (
-                <div
-                  key={`notif-feed-${item.id}`}
-                  className="flex items-start justify-between gap-2.5 p-2.5 rounded-2xl bg-[#F4F5FA]/80 dark:bg-[#1B2336]/80"
-                >
-                  <div className="flex items-start gap-2.5 min-w-0">
-                    <span className="w-7 h-7 rounded-full bg-[#8652F0]/15 text-[#8652F0] dark:text-[#C4B5FD] flex items-center justify-center shrink-0 mt-0.5">
-                      <Trophy className="w-3.5 h-3.5" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
-                        {item.title}
-                      </p>
-                      <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate">
-                        {item.subtitle}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="text-[10px] font-mono-tabular text-[#64748B] dark:text-[#94A3B8] shrink-0">
-                    {formatRelativeTime(item.createdAt)}
-                  </span>
-                </div>
-              ))}
-            </>
           )}
         </div>
       </div>

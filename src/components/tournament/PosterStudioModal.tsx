@@ -6,6 +6,7 @@ import type {
   Player,
   Season,
   SiteSettings,
+  Team,
   TeamStandingRow,
 } from '../../types/database.ts';
 import {
@@ -24,6 +25,7 @@ interface PosterStudioModalProps {
   siteSettings?: SiteSettings | null;
   standings: TeamStandingRow[];
   players: Player[];
+  teams?: Team[];
   mlMatches: MlBracketMatch[];
   onClose: () => void;
 }
@@ -42,6 +44,7 @@ const POSTER_OPTIONS_BY_GAME: Record<
   ],
   ml: [
     { kind: 'ml_bracket', label: 'Poster Sket Pertandingan ML' },
+    { kind: 'ml_mvp', label: 'Poster MVP Mobile Legends' },
     { kind: 'ml_result', label: 'Poster Hasil Pertandingan ML' },
   ],
 };
@@ -53,6 +56,7 @@ export function PosterStudioModal({
   siteSettings,
   standings,
   players,
+  teams = [],
   mlMatches,
   onClose,
 }: PosterStudioModalProps) {
@@ -61,7 +65,7 @@ export function PosterStudioModal({
   const options = POSTER_OPTIONS_BY_GAME[game];
   const [kind, setKind] = useState<PosterKind>(options[0].kind);
   const [aspect, setAspect] = useState<PosterAspect>('portrait');
-  const [theme, setTheme] = useState<PosterTheme>('dark');
+  const [theme, setTheme] = useState<PosterTheme>('light');
   const [selectedMatchId, setSelectedMatchId] = useState<string>(
     mlMatches[0]?.id ?? '',
   );
@@ -94,6 +98,7 @@ export function PosterStudioModal({
       siteSettings,
       standings,
       players,
+      teams,
       mlMatches,
       selectedMlMatch,
     })
@@ -116,6 +121,7 @@ export function PosterStudioModal({
     siteSettings,
     standings,
     players,
+    teams,
     mlMatches,
     selectedMlMatch,
   ]);
@@ -148,6 +154,7 @@ export function PosterStudioModal({
       siteSettings,
       standings,
       players,
+      teams,
       mlMatches,
       selectedMlMatch,
     });

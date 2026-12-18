@@ -5,6 +5,7 @@ import type {
   BracketStage,
   MatchStatus,
   MlBracketMatch,
+  Player,
   Season,
   Team,
 } from '../../types/database.ts';
@@ -17,6 +18,7 @@ interface MlBracketEditorProps {
   seasonId: string;
   matches: MlBracketMatch[];
   teams: Team[];
+  players?: Player[];
   actorRoleLabel: string;
 }
 
@@ -24,6 +26,7 @@ export function MlBracketEditor({
   seasonId,
   matches,
   teams,
+  players = [],
 }: MlBracketEditorProps) {
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -496,13 +499,33 @@ export function MlBracketEditor({
                       <option value="LIVE">Berlangsung</option>
                       <option value="DONE">Selesai (Loloskan Pemenang)</option>
                     </select>
-                    <input
-                      type="text"
-                      value={editMvp}
-                      onChange={(e) => setEditMvp(e.target.value)}
-                      placeholder="MVP Pertandingan"
-                      className="px-3 py-2 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] focus:border-[#8652F0] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
-                    />
+                    <div className="relative">
+                      <input
+                        type="text"
+                        list={`ml-mvp-options-${m.id}`}
+                        value={editMvp}
+                        onChange={(e) => setEditMvp(e.target.value)}
+                        placeholder="MVP Pertandingan"
+                        className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] focus:border-[#8652F0] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
+                      />
+                      <datalist id={`ml-mvp-options-${m.id}`}>
+                        {players
+                          .filter(
+                            (p) =>
+                              !editTeamAId && !editTeamBId
+                                ? true
+                                : p.teamId === editTeamAId ||
+                                  p.teamId === editTeamBId ||
+                                  p.teamId === m.teamAId ||
+                                  p.teamId === m.teamBId,
+                          )
+                          .map((p) => (
+                            <option key={p.id} value={p.nickname}>
+                              {p.nickname} ({p.teamName})
+                            </option>
+                          ))}
+                      </datalist>
+                    </div>
                   </div>
 
                   <div className="flex justify-end gap-2">

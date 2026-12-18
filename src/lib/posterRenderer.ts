@@ -4,11 +4,12 @@ import type {
   Player,
   Season,
   SiteSettings,
+  Team,
   TeamStandingRow,
 } from '../types/database.ts';
 import { GAME_META } from './assets.ts';
 import { getInitials, sanitizeRealMediaUrl } from './initials.ts';
-import { rankMvpPlayers } from './scoring.ts';
+import { rankMlMvpPlayers, rankMvpPlayers } from './scoring.ts';
 import { fetchCachedImageUrl } from './storage.ts';
 import { getOfficialGameLogoDataUrl } from '../components/shared/GameLogo.tsx';
 
@@ -18,6 +19,7 @@ export type PosterKind =
   | 'ff_standings'
   | 'ff_mvp'
   | 'ml_bracket'
+  | 'ml_mvp'
   | 'ml_result';
 
 export type PosterAspect = 'portrait' | 'square';
@@ -31,42 +33,30 @@ export interface PosterRenderInput {
   siteSettings?: SiteSettings | null;
   standings?: TeamStandingRow[];
   players?: Player[];
+  teams?: Team[];
   mlMatches?: MlBracketMatch[];
   selectedMlMatch?: MlBracketMatch | null;
 }
 
 interface ThemePalette {
-  bgTop: string;
-  bgBottom: string;
+  isLight: boolean;
+  bgBase: string;
+  bgSecondary: string;
   cardBg: string;
   cardAltBg: string;
-  cardBorder: string;
+  rowBorder: string;
   textPrimary: string;
   textMuted: string;
-  accent: string;
-  accentSoft: string;
-  accentText: string;
-  rowHover: string;
-  footerBg: string;
+  stripeTint: string;
+  dotColor: string;
+  pillBg: string;
 }
 
-const GAME_ACCENTS: Record<GameSlug, { primary: string; soft: string; badgeText: string }> = {
-  pubgm: {
-    primary: '#F2A900',
-    soft: 'rgba(242, 169, 0, 0.16)',
-    badgeText: '#12161F',
-  },
-  ml: {
-    primary: '#3B82F6',
-    soft: 'rgba(59, 130, 246, 0.16)',
-    badgeText: '#FFFFFF',
-  },
-  ff: {
-    primary: '#F97316',
-    soft: 'rgba(249, 115, 22, 0.16)',
-    badgeText: '#FFFFFF',
-  },
-};
+const EP_PURPLE = '#8652F0';
+const EP_BLUE = '#3B6EF6';
+const EP_CYAN = '#20D8CF';
+const EP_GREEN = '#00B878';
+const EP_LIME = '#50F020';
 
 function getGameFromKind(kind: PosterKind): GameSlug {
   if (kind.startsWith('pubgm_')) return 'pubgm';
@@ -74,38 +64,34 @@ function getGameFromKind(kind: PosterKind): GameSlug {
   return 'ml';
 }
 
-function getPalette(theme: PosterTheme, game: GameSlug): ThemePalette {
-  const accent = GAME_ACCENTS[game];
+function getPalette(theme: PosterTheme): ThemePalette {
   if (theme === 'light') {
     return {
-      bgTop: '#F8FAFC',
-      bgBottom: '#E9EEF6',
+      isLight: true,
+      bgBase: '#F8FAFF',
+      bgSecondary: '#EEF3FB',
       cardBg: '#FFFFFF',
-      cardAltBg: '#F1F5F9',
-      cardBorder: '#DCE3EE',
-      textPrimary: '#0F172A',
-      textMuted: '#64748B',
-      accent: accent.primary,
-      accentSoft: accent.soft,
-      accentText: accent.badgeText,
-      rowHover: '#F8FAFC',
-      footerBg: '#0F172A',
+      cardAltBg: '#F4F7FC',
+      rowBorder: '#E9EEF6',
+      textPrimary: '#12161F',
+      textMuted: '#475569',
+      stripeTint: 'rgba(255, 255, 255, 0.52)',
+      dotColor: 'rgba(134, 82, 240, 0.22)',
+      pillBg: '#FFFFFF',
     };
   }
-
   return {
-    bgTop: '#0B111A',
-    bgBottom: '#131D2D',
-    cardBg: '#162233',
-    cardAltBg: '#1D2C42',
-    cardBorder: 'rgba(255, 255, 255, 0.11)',
+    isLight: false,
+    bgBase: '#0A0F1E',
+    bgSecondary: '#11182C',
+    cardBg: '#121A2E',
+    cardAltBg: '#18223A',
+    rowBorder: 'rgba(255, 255, 255, 0.08)',
     textPrimary: '#F8FAFC',
     textMuted: '#94A3B8',
-    accent: accent.primary,
-    accentSoft: accent.soft,
-    accentText: accent.badgeText,
-    rowHover: 'rgba(255, 255, 255, 0.04)',
-    footerBg: '#070B11',
+    stripeTint: 'rgba(255, 255, 255, 0.04)',
+    dotColor: 'rgba(32, 216, 207, 0.24)',
+    pillBg: '#151E34',
   };
 }
 
@@ -127,6 +113,34 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
+function createEpGradient(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+): CanvasGradient {
+  const grad = ctx.createLinearGradient(x0, y0, x1, y1);
+  grad.addColorStop(0, EP_PURPLE);
+  grad.addColorStop(0.45, EP_BLUE);
+  grad.addColorStop(0.75, EP_CYAN);
+  grad.addColorStop(1, EP_GREEN);
+  return grad;
+}
+
+function createCyanGreenGradient(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+): CanvasGradient {
+  const grad = ctx.createLinearGradient(x0, y0, x1, y1);
+  grad.addColorStop(0, EP_CYAN);
+  grad.addColorStop(1, EP_GREEN);
+  return grad;
+}
+
 function truncateText(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -142,6 +156,32 @@ function truncateText(
   return `${cut}...`;
 }
 
+function extractSocialHandle(rawUrl: string | null | undefined, fallback: string): string {
+  const trimmed = (rawUrl ?? '').trim();
+  if (!trimmed) return fallback;
+  try {
+    const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    const u = new URL(withProto);
+    const host = u.hostname.replace(/^www\./i, '').toLowerCase();
+    const parts = u.pathname.split('/').filter(Boolean);
+    if (host.includes('wa.me') || host.includes('whatsapp')) {
+      return fallback;
+    }
+    if (parts.length > 0) {
+      const candidate = decodeURIComponent(parts[parts.length - 1]).replace(/^@/, '');
+      if (candidate && !['watch', 'channel', 'share'].includes(candidate.toLowerCase())) {
+        return candidate;
+      }
+      if (parts.length > 1) {
+        return decodeURIComponent(parts[0]).replace(/^@/, '');
+      }
+    }
+    return fallback;
+  } catch {
+    return trimmed.slice(0, 22);
+  }
+}
+
 async function resolveSafeCanvasImage(
   directUrl?: string | null,
   fileId?: string | null,
@@ -153,7 +193,6 @@ async function resolveSafeCanvasImage(
     }
     if (!url || url.startsWith('svg:')) return null;
 
-    // Only attempt cross-origin safe loading with a strict timeout
     return await new Promise<HTMLImageElement | null>((resolve) => {
       const img = new Image();
       if (!url!.startsWith('data:') && !url!.startsWith('blob:')) {
@@ -227,6 +266,306 @@ function drawInitialEmblem(
   ctx.restore();
 }
 
+/**
+ * Futuristic slanted outlined EP monogram matching reference header & footer
+ */
+function drawFuturisticEpMonogram(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale = 1,
+  inverted = false,
+) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.transform(1, 0, -0.22, 1, 14, 0);
+
+  // Outer glowing stroke
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  const strokeGrad = ctx.createLinearGradient(0, 0, 108, 68);
+  strokeGrad.addColorStop(0, EP_CYAN);
+  strokeGrad.addColorStop(0.55, '#38BDF8');
+  strokeGrad.addColorStop(1, EP_GREEN);
+
+  ctx.font = 'italic 900 58px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+
+  if (!inverted) {
+    ctx.shadowColor = 'rgba(32, 216, 207, 0.35)';
+    ctx.shadowBlur = 14;
+  }
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = inverted ? '#20D8CF' : strokeGrad;
+  ctx.strokeText('EP', 0, 0);
+
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText('EP', 0, 0);
+
+  // Subtle cyan inner outline accent
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = EP_CYAN;
+  ctx.strokeText('EP', 0, 0);
+  ctx.restore();
+}
+
+function drawTrophyIcon(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  size: number,
+  color: string,
+) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  const s = size / 40;
+  ctx.scale(s, s);
+  ctx.fillStyle = color;
+  ctx.strokeStyle = color;
+
+  // Cup bowl
+  ctx.beginPath();
+  ctx.moveTo(-11, -12);
+  ctx.lineTo(11, -12);
+  ctx.lineTo(9, 0);
+  ctx.quadraticCurveTo(8, 7, 0, 8);
+  ctx.quadraticCurveTo(-8, 7, -9, 0);
+  ctx.closePath();
+  ctx.fill();
+
+  // Left & Right Handles
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(-10, -10);
+  ctx.bezierCurveTo(-18, -10, -18, 1, -9, 1);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(10, -10);
+  ctx.bezierCurveTo(18, -10, 18, 1, 9, 1);
+  ctx.stroke();
+
+  // Stem & Base
+  ctx.fillRect(-2.5, 7, 5, 6);
+  drawRoundedRect(ctx, -8, 12, 16, 4.2, 2);
+  ctx.fill();
+
+  // Star inside cup
+  ctx.fillStyle = '#FFFFFF';
+  ctx.beginPath();
+  for (let i = 0; i < 5; i += 1) {
+    const outerA = -Math.PI / 2 + (i * 2 * Math.PI) / 5;
+    const innerA = outerA + Math.PI / 5;
+    const ox = Math.cos(outerA) * 3.8;
+    const oy = -4 + Math.sin(outerA) * 3.8;
+    const ix = Math.cos(innerA) * 1.7;
+    const iy = -4 + Math.sin(innerA) * 1.7;
+    if (i === 0) ctx.moveTo(ox, oy);
+    else ctx.lineTo(ox, oy);
+    ctx.lineTo(ix, iy);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawHalftoneDots(
+  ctx: CanvasRenderingContext2D,
+  startX: number,
+  startY: number,
+  cols: number,
+  rows: number,
+  spacing: number,
+  maxRadius: number,
+  color: string,
+  fadeDir: 'right-to-left' | 'left-to-right',
+) {
+  ctx.save();
+  ctx.fillStyle = color;
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      const t =
+        fadeDir === 'right-to-left'
+          ? (c + 1) / cols
+          : (cols - c) / cols;
+      const rad = maxRadius * Math.pow(t, 0.9);
+      if (rad < 0.7) continue;
+      ctx.globalAlpha = Math.min(0.85, t * 0.75);
+      ctx.beginPath();
+      ctx.arc(startX + c * spacing, startY + r * spacing, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function drawBackdrop(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  palette: ThemePalette,
+) {
+  // Base vertical gradient
+  const baseGrad = ctx.createLinearGradient(0, 0, width, height);
+  baseGrad.addColorStop(0, palette.bgBase);
+  baseGrad.addColorStop(0.55, palette.isLight ? '#FFFFFF' : palette.bgSecondary);
+  baseGrad.addColorStop(1, palette.bgSecondary);
+  ctx.fillStyle = baseGrad;
+  ctx.fillRect(0, 0, width, height);
+
+  // Top-left Purple ambient glow
+  const topLeftGlow = ctx.createRadialGradient(80, 30, 10, 80, 30, 420);
+  topLeftGlow.addColorStop(0, palette.isLight ? 'rgba(134, 82, 240, 0.24)' : 'rgba(134, 82, 240, 0.30)');
+  topLeftGlow.addColorStop(0.55, palette.isLight ? 'rgba(32, 216, 207, 0.14)' : 'rgba(32, 216, 207, 0.12)');
+  topLeftGlow.addColorStop(1, 'transparent');
+  ctx.fillStyle = topLeftGlow;
+  ctx.fillRect(0, 0, width, height);
+
+  // Top-right Cyan/Blue futuristic corner sweep
+  const topRightGlow = ctx.createRadialGradient(width - 40, 30, 20, width - 40, 30, 460);
+  topRightGlow.addColorStop(0, palette.isLight ? 'rgba(32, 216, 207, 0.48)' : 'rgba(32, 216, 207, 0.28)');
+  topRightGlow.addColorStop(0.5, palette.isLight ? 'rgba(59, 130, 246, 0.18)' : 'rgba(59, 130, 246, 0.14)');
+  topRightGlow.addColorStop(1, 'transparent');
+  ctx.fillStyle = topRightGlow;
+  ctx.fillRect(0, 0, width, height);
+
+  // Bottom-right Cyan/Green corner glow
+  const botRightGlow = ctx.createRadialGradient(width - 40, height - 80, 20, width - 40, height - 80, 440);
+  botRightGlow.addColorStop(0, palette.isLight ? 'rgba(0, 184, 120, 0.42)' : 'rgba(0, 184, 120, 0.26)');
+  botRightGlow.addColorStop(0.5, palette.isLight ? 'rgba(32, 216, 207, 0.25)' : 'rgba(32, 216, 207, 0.14)');
+  botRightGlow.addColorStop(1, 'transparent');
+  ctx.fillStyle = botRightGlow;
+  ctx.fillRect(0, 0, width, height);
+
+  // Bottom-left Purple glow
+  const botLeftGlow = ctx.createRadialGradient(60, height - 110, 20, 60, height - 110, 380);
+  botLeftGlow.addColorStop(0, palette.isLight ? 'rgba(134, 82, 240, 0.26)' : 'rgba(134, 82, 240, 0.24)');
+  botLeftGlow.addColorStop(1, 'transparent');
+  ctx.fillStyle = botLeftGlow;
+  ctx.fillRect(0, 0, width, height);
+
+  // Translucent angled geometric bands across canvas
+  ctx.save();
+  ctx.fillStyle = palette.stripeTint;
+  const bands = [
+    { x: 180, w: 68 },
+    { x: 380, w: 46 },
+    { x: 580, w: 94 },
+    { x: 820, w: 54 },
+  ];
+  for (const b of bands) {
+    ctx.beginPath();
+    ctx.moveTo(b.x, 0);
+    ctx.lineTo(b.x + b.w, 0);
+    ctx.lineTo(b.x + b.w - 380, height);
+    ctx.lineTo(b.x - 380, height);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Sharp neon diagonal accent slashes at top-right & bottom-right corners
+  ctx.save();
+  ctx.strokeStyle = EP_CYAN;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(width - 140, 340);
+  ctx.lineTo(width + 20, 150);
+  ctx.stroke();
+
+  ctx.strokeStyle = EP_GREEN;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(width - 105, 345);
+  ctx.lineTo(width + 20, 195);
+  ctx.stroke();
+
+  // Bottom-right diagonal slash accents
+  ctx.strokeStyle = EP_PURPLE;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(width - 145, height - 155);
+  ctx.lineTo(width + 15, height - 345);
+  ctx.stroke();
+
+  ctx.strokeStyle = EP_CYAN;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(width - 105, height - 150);
+  ctx.lineTo(width + 20, height - 300);
+  ctx.stroke();
+  ctx.restore();
+
+  // Edge halftone dots (top-right & bottom-left)
+  drawHalftoneDots(ctx, width - 105, 190, 6, 8, 15, 3.6, palette.dotColor, 'right-to-left');
+  drawHalftoneDots(ctx, 14, height - 470, 5, 14, 15, 3.8, palette.dotColor, 'left-to-right');
+}
+
+function drawSocialBadge(
+  ctx: CanvasRenderingContext2D,
+  platform: 'wa' | 'yt' | 'tt' | 'fb',
+  cx: number,
+  cy: number,
+  radius = 15,
+) {
+  ctx.save();
+  if (platform === 'wa') {
+    ctx.fillStyle = '#22C55E';
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.fill();
+    // Simple phone-speech icon
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 2.1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius * 0.56, 0.35 * Math.PI, 2.05 * Math.PI);
+    ctx.stroke();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(cx - 2, cy - 2, 2.2, 0, Math.PI * 2);
+    ctx.arc(cx + 2.5, cy + 2.5, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (platform === 'yt') {
+    drawRoundedRect(ctx, cx - radius, cy - radius * 0.72, radius * 2, radius * 1.44, 6);
+    ctx.fillStyle = '#EF4444';
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.moveTo(cx - 4, cy - 5.5);
+    ctx.lineTo(cx - 4, cy + 5.5);
+    ctx.lineTo(cx + 6, cy);
+    ctx.closePath();
+    ctx.fill();
+  } else if (platform === 'tt') {
+    ctx.fillStyle = '#0F172A';
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#20D8CF';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '900 15px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('♪', cx + 0.5, cy + 1);
+  } else {
+    ctx.fillStyle = '#2563EB';
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '900 18px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('f', cx + 0.5, cy + 1.5);
+  }
+  ctx.restore();
+}
+
 export async function renderTournamentPoster(
   canvas: HTMLCanvasElement,
   input: PosterRenderInput,
@@ -241,26 +580,14 @@ export async function renderTournamentPoster(
 
   const game = getGameFromKind(input.kind);
   const gameMeta = GAME_META[game];
-  const palette = getPalette(input.theme, game);
-  const siteName = input.siteSettings?.siteName || 'ESPORT PENINJAUAN';
+  const palette = getPalette(input.theme);
+  const siteName = input.siteSettings?.siteName || 'Esport Peninjauan';
 
-  // Background gradient
-  const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
-  bgGrad.addColorStop(0, palette.bgTop);
-  bgGrad.addColorStop(1, palette.bgBottom);
-  ctx.fillStyle = bgGrad;
-  ctx.fillRect(0, 0, width, height);
+  // 1. Futuristic EP Backdrop
+  drawBackdrop(ctx, width, height, palette);
 
-  // Decorative subtle diagonal glow
-  const glowGrad = ctx.createRadialGradient(width * 0.84, 140, 20, width * 0.84, 140, 480);
-  glowGrad.addColorStop(0, palette.accentSoft);
-  glowGrad.addColorStop(1, 'transparent');
-  ctx.fillStyle = glowGrad;
-  ctx.fillRect(0, 0, width, height);
-
-  // Top Header Strip
   const padX = 56;
-  const headerY = 48;
+  const headerY = 44;
 
   const [brandImg, gameImg] = await Promise.all([
     resolveSafeCanvasImage(
@@ -270,637 +597,960 @@ export async function renderTournamentPoster(
     resolveSafeCanvasImage(getOfficialGameLogoDataUrl(game)),
   ]);
 
+  // 2. Top Header Strip (EP Logo + Esport Peninjauan + Season | Game Pill)
   if (brandImg) {
-    drawCircularOrRoundedImage(ctx, brandImg, padX, headerY, 64, 64, 18);
+    drawCircularOrRoundedImage(ctx, brandImg, padX, headerY, 70, 70, 18);
   } else {
-    drawInitialEmblem(ctx, siteName, padX, headerY, 64, 18, palette.accent, palette.accentText);
+    drawFuturisticEpMonogram(ctx, padX - 4, headerY + 2, 1.05);
   }
 
+  const brandTextX = padX + (brandImg ? 88 : 124);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   ctx.fillStyle = palette.textPrimary;
-  ctx.font = '800 24px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText(truncateText(ctx, siteName.toUpperCase(), 540), padX + 82, headerY + 6);
+  ctx.font = '800 26px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText(truncateText(ctx, siteName.toUpperCase(), 480), brandTextX, headerY + 7);
 
+  const seasonWord = input.season ? `Season ${input.season.seasonNumber}` : 'Resmi';
+  ctx.font = '500 20px "Plus Jakarta Sans", system-ui, sans-serif';
   ctx.fillStyle = palette.textMuted;
-  ctx.font = '600 18px "Plus Jakarta Sans", system-ui, sans-serif';
-  const seasonLabel = input.season
-    ? `${input.season.name} · Season ${input.season.seasonNumber}`
-    : `Divisi ${gameMeta.name}`;
-  ctx.fillText(truncateText(ctx, seasonLabel, 560), padX + 82, headerY + 38);
+  const prefixLabel = `${gameMeta.name} — `;
+  ctx.fillText(prefixLabel, brandTextX, headerY + 41);
+  const prefixW = ctx.measureText(prefixLabel).width;
+  ctx.font = '800 20px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillStyle = palette.textPrimary;
+  ctx.fillText(seasonWord, brandTextX + prefixW, headerY + 41);
 
-  // Right Game Badge
-  const badgeW = 240;
-  const badgeH = 56;
+  // Right Game Pill with Cyan-to-Green border & chevron
+  const badgeW = 248;
+  const badgeH = 58;
   const badgeX = width - padX - badgeW;
-  const badgeY = headerY + 4;
-  drawRoundedRect(ctx, badgeX, badgeY, badgeW, badgeH, 28);
-  ctx.fillStyle = palette.cardBg;
+  const badgeY = headerY + 6;
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(18, 22, 31, 0.08)';
+  ctx.shadowBlur = 16;
+  ctx.shadowOffsetY = 4;
+  drawRoundedRect(ctx, badgeX, badgeY, badgeW, badgeH, 29);
+  ctx.fillStyle = palette.pillBg;
   ctx.fill();
-  ctx.strokeStyle = palette.accent;
-  ctx.lineWidth = 2;
+  ctx.restore();
+
+  drawRoundedRect(ctx, badgeX, badgeY, badgeW, badgeH, 29);
+  ctx.strokeStyle = createCyanGreenGradient(ctx, badgeX, badgeY, badgeX + badgeW, badgeY);
+  ctx.lineWidth = 2.2;
   ctx.stroke();
 
   if (gameImg) {
-    drawCircularOrRoundedImage(ctx, gameImg, badgeX + 10, badgeY + 10, 36, 36, 10);
+    drawCircularOrRoundedImage(ctx, gameImg, badgeX + 12, badgeY + 11, 36, 36, 10);
   } else {
     drawInitialEmblem(
       ctx,
       gameMeta.shortName,
-      badgeX + 10,
-      badgeY + 10,
+      badgeX + 12,
+      badgeY + 11,
       36,
       10,
-      palette.accent,
-      palette.accentText,
+      EP_PURPLE,
+      '#FFFFFF',
     );
   }
-  ctx.fillStyle = palette.textPrimary;
-  ctx.font = '800 19px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(gameMeta.name, badgeX + 58, badgeY + badgeH / 2);
 
-  // Poster Title Banner
+  ctx.fillStyle = palette.textPrimary;
+  ctx.font = '700 19px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(truncateText(ctx, gameMeta.name, 146), badgeX + 58, badgeY + badgeH / 2 + 1);
+
+  // Downward chevron on right of pill
+  ctx.save();
+  ctx.strokeStyle = palette.textPrimary;
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const chevX = badgeX + badgeW - 24;
+  const chevY = badgeY + badgeH / 2 - 2;
+  ctx.beginPath();
+  ctx.moveTo(chevX - 6, chevY);
+  ctx.lineTo(chevX, chevY + 6);
+  ctx.lineTo(chevX + 6, chevY);
+  ctx.stroke();
+  ctx.restore();
+
+  // 3. Eyebrow + Accent Bar + Two-Tone Split Headline
   const titleY = 148;
-  const kindMeta: Record<PosterKind, { eyebrow: string; title: string }> = {
+  const kindMeta: Record<
+    PosterKind,
+    { eyebrow: string; prefixTitle: string; purpleTitle: string; emptySpotMsg: string }
+  > = {
     pubgm_standings: {
-      eyebrow: 'KLASEMEN SEMENTARA · OVERALL STANDINGS',
-      title: 'TOP KLASEMEN PUBG MOBILE',
+      eyebrow: 'KLASEMEN SEMENTARA - OVERALL STANDINGS',
+      prefixTitle: 'TOP KLASEMEN ',
+      purpleTitle: 'PUBG MOBILE',
+      emptySpotMsg: 'Menunggu hasil match untuk klasemen sementara.',
     },
     ff_standings: {
-      eyebrow: 'KLASEMEN SEMENTARA · OVERALL STANDINGS',
-      title: 'TOP KLASEMEN FREE FIRE',
+      eyebrow: 'KLASEMEN SEMENTARA - OVERALL STANDINGS',
+      prefixTitle: 'TOP KLASEMEN ',
+      purpleTitle: 'FREE FIRE',
+      emptySpotMsg: 'Menunggu hasil match untuk klasemen sementara.',
     },
     pubgm_mvp: {
-      eyebrow: 'PLAYER SPOTLIGHT · KILL LEADERBOARD',
-      title: 'MVP SEMENTARA PUBG MOBILE',
+      eyebrow: 'PLAYER SPOTLIGHT - KILL LEADERBOARD',
+      prefixTitle: 'TOP MVP ',
+      purpleTitle: 'PUBG MOBILE',
+      emptySpotMsg: 'Menunggu data eliminasi MVP pemain PUBG Mobile.',
     },
     ff_mvp: {
-      eyebrow: 'PLAYER SPOTLIGHT · KILL LEADERBOARD',
-      title: 'MVP SEMENTARA FREE FIRE',
+      eyebrow: 'PLAYER SPOTLIGHT - KILL LEADERBOARD',
+      prefixTitle: 'TOP MVP ',
+      purpleTitle: 'FREE FIRE',
+      emptySpotMsg: 'Menunggu data eliminasi MVP pemain Free Fire.',
+    },
+    ml_mvp: {
+      eyebrow: 'PLAYER SPOTLIGHT - MATCH MVP LEADER',
+      prefixTitle: 'TOP MVP ',
+      purpleTitle: 'MOBILE LEGENDS',
+      emptySpotMsg: 'Menunggu catatan Match MVP Mobile Legends.',
     },
     ml_bracket: {
-      eyebrow: 'SKET PERTANDINGAN · KNOCKOUT BRACKET',
-      title: 'SKET & TIM LOLOS MOBILE LEGENDS',
+      eyebrow: 'SKET PERTANDINGAN - KNOCKOUT BRACKET',
+      prefixTitle: 'SKET BRACKET ',
+      purpleTitle: 'MOBILE LEGENDS',
+      emptySpotMsg: 'Menunggu jadwal & skor Bracket Mobile Legends.',
     },
     ml_result: {
-      eyebrow: 'REKAP MATCH RESMI · HASIL PERTANDINGAN',
-      title: 'HASIL PERTANDINGAN MOBILE LEGENDS',
+      eyebrow: 'REKAP MATCH RESMI - HASIL PERTANDINGAN',
+      prefixTitle: 'HASIL MATCH ',
+      purpleTitle: 'MOBILE LEGENDS',
+      emptySpotMsg: 'Pilih pertandingan Mobile Legends terlebih dahulu.',
     },
   };
 
+  const meta = kindMeta[input.kind];
   ctx.textBaseline = 'top';
-  ctx.fillStyle = palette.accent;
-  ctx.font = '800 17px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText(kindMeta[input.kind].eyebrow, padX, titleY);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = EP_GREEN;
+  ctx.font = '800 18px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText(meta.eyebrow, padX + 8, titleY);
 
+  const eyeW = ctx.measureText(meta.eyebrow).width;
+  const barX = padX + 8 + eyeW + 14;
+  if (barX < width - padX - 40) {
+    ctx.fillStyle = EP_CYAN;
+    ctx.beginPath();
+    ctx.arc(barX, titleY + 9, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    const barGrad = ctx.createLinearGradient(barX + 12, 0, width - padX - 180, 0);
+    barGrad.addColorStop(0, '#0284C7');
+    barGrad.addColorStop(0.55, EP_CYAN);
+    barGrad.addColorStop(1, 'transparent');
+    drawRoundedRect(ctx, barX + 12, titleY + 6, Math.max(80, width - padX - 180 - barX), 6, 3);
+    ctx.fillStyle = barGrad;
+    ctx.fill();
+  }
+
+  // Split Slanted Headline
+  ctx.font = 'italic 900 44px "Plus Jakarta Sans", system-ui, sans-serif';
   ctx.fillStyle = palette.textPrimary;
-  ctx.font = '900 42px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText(truncateText(ctx, kindMeta[input.kind].title, width - padX * 2), padX, titleY + 28);
+  ctx.fillText(meta.prefixTitle, padX + 8, titleY + 32);
+  const preTitleW = ctx.measureText(meta.prefixTitle).width;
+  ctx.fillStyle = EP_PURPLE;
+  ctx.fillText(
+    truncateText(ctx, meta.purpleTitle, width - padX * 2 - preTitleW - 12),
+    padX + 8 + preTitleW,
+    titleY + 32,
+  );
 
-  const contentTop = 244;
-  const footerHeight = 76;
-  const contentBottom = height - footerHeight - 28;
+  // Dimensions for Spotlight + Main Container + Floating Live Pill + Footer
   const contentWidth = width - padX * 2;
+  const spotlightY = 250;
+  const spotlightH = 114;
+  const tableY = spotlightY + spotlightH + 26;
+  const footerMarginX = 18;
+  const footerHeight = 76;
+  const footerY = height - footerHeight - 14;
+  const contentBottom = footerY - 38;
+  const tableH = contentBottom - tableY;
+
+  // 4. Spotlight Notice / Leader Card (Gradient border + Trophy tile + Right Stripes & Dots)
+  const drawSpotlightCard = (
+    renderContent: (innerX: number, innerMaxW: number) => void,
+  ) => {
+    ctx.save();
+    ctx.shadowColor = 'rgba(134, 82, 240, 0.09)';
+    ctx.shadowBlur = 22;
+    ctx.shadowOffsetY = 6;
+    drawRoundedRect(ctx, padX, spotlightY, contentWidth, spotlightH, 22);
+    ctx.fillStyle = palette.cardBg;
+    ctx.fill();
+    ctx.restore();
+
+    // Clipped right-side decorative halftone + 3 diagonal EP stripes
+    ctx.save();
+    drawRoundedRect(ctx, padX, spotlightY, contentWidth, spotlightH, 22);
+    ctx.clip();
+
+    drawHalftoneDots(
+      ctx,
+      padX + contentWidth - 260,
+      spotlightY + 10,
+      12,
+      7,
+      14,
+      3.5,
+      palette.isLight ? 'rgba(134, 82, 240, 0.16)' : 'rgba(32, 216, 207, 0.20)',
+      'right-to-left',
+    );
+
+    const drawSlantStripe = (offsetX: number, w: number, color: string) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(padX + contentWidth - offsetX, spotlightY);
+      ctx.lineTo(padX + contentWidth - offsetX + w, spotlightY);
+      ctx.lineTo(padX + contentWidth - offsetX + w - 96, spotlightY + spotlightH);
+      ctx.lineTo(padX + contentWidth - offsetX - 96, spotlightY + spotlightH);
+      ctx.closePath();
+      ctx.fill();
+    };
+    drawSlantStripe(26, 22, 'rgba(134, 82, 240, 0.55)');
+    drawSlantStripe(-4, 24, 'rgba(32, 216, 207, 0.72)');
+    drawSlantStripe(-34, 30, 'rgba(0, 184, 120, 0.85)');
+    ctx.restore();
+
+    // Gradient Border
+    drawRoundedRect(ctx, padX, spotlightY, contentWidth, spotlightH, 22);
+    ctx.strokeStyle = createEpGradient(ctx, padX, spotlightY, padX + contentWidth, spotlightY + spotlightH);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Left Soft-Purple Trophy Box
+    const boxSize = 72;
+    const boxX = padX + 26;
+    const boxY = spotlightY + (spotlightH - boxSize) / 2;
+    const boxGrad = ctx.createLinearGradient(boxX, boxY, boxX + boxSize, boxY + boxSize);
+    boxGrad.addColorStop(0, palette.isLight ? '#F2EBFF' : 'rgba(134, 82, 240, 0.26)');
+    boxGrad.addColorStop(1, palette.isLight ? '#DDD0FF' : 'rgba(134, 82, 240, 0.14)');
+    drawRoundedRect(ctx, boxX, boxY, boxSize, boxSize, 16);
+    ctx.fillStyle = boxGrad;
+    ctx.fill();
+    drawTrophyIcon(ctx, boxX + boxSize / 2, boxY + boxSize / 2, 42, EP_PURPLE);
+
+    renderContent(boxX + boxSize + 24, contentWidth - boxSize - 175);
+  };
+
+  // 5. Main Table / Content Card Container Helper
+  const drawMainTableCard = (
+    renderHeader: (midHeadY: number) => void,
+    renderBody: (bodyTopY: number, bodyH: number) => void,
+  ) => {
+    ctx.save();
+    ctx.shadowColor = 'rgba(18, 22, 31, 0.07)';
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetY = 8;
+    drawRoundedRect(ctx, padX, tableY, contentWidth, tableH, 24);
+    ctx.fillStyle = palette.cardBg;
+    ctx.fill();
+    ctx.restore();
+
+    const headH = 58;
+    ctx.save();
+    drawRoundedRect(ctx, padX, tableY, contentWidth, tableH, 24);
+    ctx.clip();
+
+    // Full EP Purple -> Cyan -> Green Header Band
+    ctx.fillStyle = createEpGradient(ctx, padX, tableY, padX + contentWidth, tableY);
+    ctx.fillRect(padX, tableY, contentWidth, headH);
+
+    renderHeader(tableY + headH / 2);
+    renderBody(tableY + headH, tableH - headH);
+    ctx.restore();
+
+    // Gradient card border
+    drawRoundedRect(ctx, padX, tableY, contentWidth, tableH, 24);
+    ctx.strokeStyle = createEpGradient(ctx, padX, tableY, padX + contentWidth, tableY + tableH);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  };
 
   // =========================================================================
-  // BODY RENDER BY POSTER KIND
+  // RENDER SPECIFIC POSTER KIND
   // =========================================================================
   if (input.kind === 'pubgm_standings' || input.kind === 'ff_standings') {
     const standings = input.standings ?? [];
     const leader = standings[0];
 
-    // #1 Leader Highlight Card
-    const heroH = 128;
-    drawRoundedRect(ctx, padX, contentTop, contentWidth, heroH, 24);
-    ctx.fillStyle = palette.cardBg;
-    ctx.fill();
-    ctx.strokeStyle = palette.accent;
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-
-    if (leader) {
-      drawInitialEmblem(
-        ctx,
-        leader.shortTag || leader.teamName,
-        padX + 24,
-        contentTop + 26,
-        76,
-        20,
-        palette.accent,
-        palette.accentText,
-      );
-      ctx.fillStyle = palette.accent;
-      ctx.font = '800 16px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillText('#1 PEMIMPIN KLASEMEN SEMENTARA', padX + 120, contentTop + 26);
-
-      ctx.fillStyle = palette.textPrimary;
-      ctx.font = '900 32px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillText(
-        truncateText(ctx, leader.teamName, 500),
-        padX + 120,
-        contentTop + 54,
-      );
-
-      ctx.textAlign = 'right';
-      ctx.fillStyle = palette.accent;
-      ctx.font = '900 40px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillText(`${leader.totalPoints} PTS`, width - padX - 26, contentTop + 28);
-
-      ctx.fillStyle = palette.textMuted;
-      ctx.font = '700 18px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillText(
-        `${leader.winsCount} ${gameMeta.winLabel} · ${leader.killPoints} Kill · ${leader.placementPoints} Place`,
-        width - padX - 26,
-        contentTop + 78,
-      );
-      ctx.textAlign = 'left';
-    } else {
-      ctx.fillStyle = palette.textMuted;
-      ctx.font = '700 22px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillText('Menunggu hasil match untuk klasemen sementara.', padX + 28, contentTop + 48);
-    }
-
-    // Standings Table Container
-    const tableY = contentTop + heroH + 22;
-    const tableH = contentBottom - tableY;
-    drawRoundedRect(ctx, padX, tableY, contentWidth, tableH, 24);
-    ctx.fillStyle = palette.cardBg;
-    ctx.fill();
-    ctx.strokeStyle = palette.cardBorder;
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    // Header Row
-    const headH = 54;
-    drawRoundedRect(ctx, padX, tableY, contentWidth, headH, 24);
-    ctx.fillStyle = palette.cardAltBg;
-    ctx.fill();
-
-    ctx.fillStyle = palette.textMuted;
-    ctx.font = '800 16px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.textBaseline = 'middle';
-    const midHeadY = tableY + headH / 2;
-    ctx.fillText('RANK', padX + 24, midHeadY);
-    ctx.fillText('TIM', padX + 110, midHeadY);
-    ctx.textAlign = 'right';
-    ctx.fillText('MATCH', width - padX - 380, midHeadY);
-    ctx.fillText(gameMeta.winLabel.toUpperCase(), width - padX - 290, midHeadY);
-    ctx.fillText('PLACE', width - padX - 200, midHeadY);
-    ctx.fillText('KILL', width - padX - 115, midHeadY);
-    ctx.fillText('TOTAL', width - padX - 24, midHeadY);
-    ctx.textAlign = 'left';
-
-    const maxRows = input.aspect === 'square' ? 8 : 12;
-    const rows = standings.slice(0, maxRows);
-    const availRowH = tableH - headH - 16;
-    const rowH = Math.min(68, Math.floor(availRowH / Math.max(1, rows.length)));
-
-    rows.forEach((row, index) => {
-      const ry = tableY + headH + 8 + index * rowH;
-      const midY = ry + rowH / 2;
-
-      if (index % 2 === 1) {
-        ctx.fillStyle = palette.rowHover;
-        ctx.fillRect(padX + 8, ry, contentWidth - 16, rowH);
+    drawSpotlightCard((innerX, innerMaxW) => {
+      if (!leader) {
+        ctx.fillStyle = palette.textPrimary;
+        ctx.font = '700 20px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'left';
+        ctx.fillText(meta.emptySpotMsg, innerX, spotlightY + spotlightH / 2);
+        return;
       }
 
-      // Rank pill
-      const displayRank = row.rank > 0 ? row.rank : index + 1;
-      const pillColor = displayRank === 1 ? palette.accent : displayRank <= 3 ? '#3B82F6' : palette.cardAltBg;
-      const pillText = displayRank === 1 ? palette.accentText : displayRank <= 3 ? '#FFFFFF' : palette.textMuted;
-      drawRoundedRect(ctx, padX + 24, midY - 16, 44, 32, 10);
-      ctx.fillStyle = pillColor;
-      ctx.fill();
-      ctx.fillStyle = pillText;
-      ctx.font = '800 17px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(`#${displayRank}`, padX + 46, midY);
-
-      // Team name
+      ctx.textBaseline = 'top';
       ctx.textAlign = 'left';
+      ctx.fillStyle = EP_GREEN;
+      ctx.font = '800 14px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText('#1 PEMIMPIN KLASEMEN SEMENTARA', innerX, spotlightY + 23);
+
       ctx.fillStyle = palette.textPrimary;
-      ctx.font = '700 20px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillText(truncateText(ctx, row.teamName, 360), padX + 110, midY);
+      ctx.font = '900 30px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText(truncateText(ctx, leader.teamName, innerMaxW - 210), innerX, spotlightY + 46);
 
-      // Stats
-      ctx.textAlign = 'right';
       ctx.fillStyle = palette.textMuted;
-      ctx.font = '700 18px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillText(String(row.matchesPlayed), width - padX - 380, midY);
-      ctx.fillText(String(row.winsCount), width - padX - 290, midY);
-      ctx.fillText(String(row.placementPoints), width - padX - 200, midY);
-      ctx.fillText(String(row.killPoints), width - padX - 115, midY);
+      ctx.font = '600 15px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText(
+        `${leader.winsCount} ${gameMeta.winLabel} · ${leader.placementPoints} Place · ${leader.killPoints} Kill`,
+        innerX,
+        spotlightY + 82,
+      );
 
-      ctx.fillStyle = index === 0 ? palette.accent : palette.textPrimary;
-      ctx.font = '900 22px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillText(String(row.totalPoints), width - padX - 24, midY);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = EP_PURPLE;
+      ctx.font = '900 34px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText(`${leader.totalPoints} PTS`, padX + contentWidth - 138, spotlightY + 38);
       ctx.textAlign = 'left';
     });
+
+    drawMainTableCard(
+      (midHeadY) => {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '800 17px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'left';
+        ctx.fillText('RANK', padX + 26, midHeadY);
+        ctx.fillText('TIM', padX + 122, midHeadY);
+        ctx.textAlign = 'right';
+        ctx.fillText('MATCH', width - padX - 420, midHeadY);
+        ctx.fillText(gameMeta.winLabel.toUpperCase(), width - padX - 315, midHeadY);
+        ctx.fillText('PLACE', width - padX - 215, midHeadY);
+        ctx.fillText('KILL', width - padX - 125, midHeadY);
+        ctx.fillText('TOTAL', width - padX - 28, midHeadY);
+        ctx.textAlign = 'left';
+      },
+      (bodyTopY, bodyH) => {
+        const maxRows = input.aspect === 'square' ? 8 : 12;
+        const rows = standings.slice(0, maxRows);
+        if (rows.length === 0) return;
+
+        const rowH = Math.min(62, Math.floor((bodyH - 12) / rows.length));
+        rows.forEach((row, index) => {
+          const ry = bodyTopY + 6 + index * rowH;
+          const midY = ry + rowH / 2;
+
+          if (index % 2 === 1) {
+            ctx.fillStyle = palette.cardAltBg;
+            ctx.fillRect(padX + 2, ry, contentWidth - 4, rowH);
+          }
+
+          ctx.strokeStyle = palette.rowBorder;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(padX + 20, ry + rowH);
+          ctx.lineTo(padX + contentWidth - 20, ry + rowH);
+          ctx.stroke();
+
+          const displayRank = row.rank > 0 ? row.rank : index + 1;
+          const pillBg =
+            displayRank === 1
+              ? EP_PURPLE
+              : displayRank <= 3
+                ? EP_GREEN
+                : palette.cardAltBg;
+          const pillText = displayRank <= 3 ? '#FFFFFF' : palette.textMuted;
+
+          drawRoundedRect(ctx, padX + 26, midY - 15, 46, 30, 10);
+          ctx.fillStyle = pillBg;
+          ctx.fill();
+          ctx.fillStyle = pillText;
+          ctx.font = '800 16px "Plus Jakarta Sans", system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`#${displayRank}`, padX + 49, midY);
+
+          ctx.textAlign = 'left';
+          ctx.fillStyle = palette.textPrimary;
+          ctx.font = '700 19px "Plus Jakarta Sans", system-ui, sans-serif';
+          ctx.fillText(truncateText(ctx, row.teamName, 360), padX + 122, midY);
+
+          ctx.textAlign = 'right';
+          ctx.fillStyle = palette.textMuted;
+          ctx.font = '700 18px "Plus Jakarta Sans", system-ui, sans-serif';
+          ctx.fillText(String(row.matchesPlayed), width - padX - 420, midY);
+          ctx.fillText(String(row.winsCount), width - padX - 315, midY);
+          ctx.fillText(String(row.placementPoints), width - padX - 215, midY);
+          ctx.fillText(String(row.killPoints), width - padX - 125, midY);
+
+          ctx.fillStyle = displayRank === 1 ? EP_PURPLE : palette.textPrimary;
+          ctx.font = '900 21px "Plus Jakarta Sans", system-ui, sans-serif';
+          ctx.fillText(String(row.totalPoints), width - padX - 28, midY);
+          ctx.textAlign = 'left';
+        });
+      },
+    );
   } else if (input.kind === 'pubgm_mvp' || input.kind === 'ff_mvp') {
     const sortedPlayers = rankMvpPlayers(input.players ?? [], input.standings ?? []);
     const mvp = sortedPlayers[0];
 
-    const mvpHeroImg = mvp
-      ? await resolveSafeCanvasImage(mvp.photoUrl, mvp.photoFileId)
-      : null;
-
-    // #1 MVP Hero Card
-    const heroH = input.aspect === 'square' ? 310 : 380;
-    drawRoundedRect(ctx, padX, contentTop, contentWidth, heroH, 28);
-    ctx.fillStyle = palette.cardBg;
-    ctx.fill();
-    ctx.strokeStyle = palette.accent;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-
-    if (mvp) {
-      const photoSize = heroH - 64;
-      if (mvpHeroImg) {
-        drawCircularOrRoundedImage(
-          ctx,
-          mvpHeroImg,
-          padX + 32,
-          contentTop + 32,
-          photoSize,
-          photoSize,
-          24,
-        );
-      } else {
-        drawInitialEmblem(
-          ctx,
-          mvp.nickname,
-          padX + 32,
-          contentTop + 32,
-          photoSize,
-          24,
-          palette.cardAltBg,
-          palette.accent,
-        );
+    drawSpotlightCard((innerX, innerMaxW) => {
+      if (!mvp) {
+        ctx.fillStyle = palette.textPrimary;
+        ctx.font = '700 20px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(meta.emptySpotMsg, innerX, spotlightY + spotlightH / 2);
+        return;
       }
 
-      const infoX = padX + 32 + photoSize + 36;
-      const infoMaxW = contentWidth - photoSize - 100;
-
       ctx.textBaseline = 'top';
-      drawRoundedRect(ctx, infoX, contentTop + 42, 220, 38, 19);
-      ctx.fillStyle = palette.accent;
-      ctx.fill();
-      ctx.fillStyle = palette.accentText;
-      ctx.font = '800 16px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('TOP #1 MVP LEADER', infoX + 110, contentTop + 61);
+      ctx.fillStyle = EP_GREEN;
+      ctx.font = '800 14px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText('#1 TOP MVP LEADER', innerX, spotlightY + 23);
 
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'top';
       ctx.fillStyle = palette.textPrimary;
-      ctx.font = '900 48px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillText(truncateText(ctx, mvp.nickname, infoMaxW), infoX, contentTop + 98);
+      ctx.font = '900 30px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText(truncateText(ctx, mvp.nickname, innerMaxW - 210), innerX, spotlightY + 46);
 
       ctx.fillStyle = palette.textMuted;
-      ctx.font = '700 22px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.font = '600 15px "Plus Jakarta Sans", system-ui, sans-serif';
       ctx.fillText(
-        truncateText(ctx, `${mvp.teamName} · ${mvp.roleInTeam}`, infoMaxW),
-        infoX,
-        contentTop + 162,
-      );
-
-      // Kill KPI boxes
-      const kpiY = contentTop + heroH - 122;
-      const kpiW = Math.floor((infoMaxW - 18) / 2);
-      drawRoundedRect(ctx, infoX, kpiY, kpiW, 88, 18);
-      ctx.fillStyle = palette.cardAltBg;
-      ctx.fill();
-      ctx.fillStyle = palette.textMuted;
-      ctx.font = '700 15px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillText('TOTAL KILLS', infoX + 20, kpiY + 16);
-      ctx.fillStyle = palette.accent;
-      ctx.font = '900 36px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillText(String(mvp.totalKills), infoX + 20, kpiY + 40);
-
-      drawRoundedRect(ctx, infoX + kpiW + 18, kpiY, kpiW, 88, 18);
-      ctx.fillStyle = palette.cardAltBg;
-      ctx.fill();
-      ctx.fillStyle = palette.textMuted;
-      ctx.font = '700 15px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillText('RATA-RATA / MATCH', infoX + kpiW + 38, kpiY + 16);
-      const avgKills =
-        mvp.matchesPlayed > 0
-          ? (mvp.totalKills / mvp.matchesPlayed).toFixed(1)
-          : '0.0';
-      ctx.fillStyle = palette.textPrimary;
-      ctx.font = '900 36px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillText(`${avgKills}`, infoX + kpiW + 38, kpiY + 40);
-    } else {
-      ctx.fillStyle = palette.textMuted;
-      ctx.font = '700 24px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillText('Belum ada data eliminasi MVP pemain.', padX + 36, contentTop + 140);
-    }
-
-    // Runner-up MVP List (#2 - #6)
-    const listY = contentTop + heroH + 24;
-    const runners = sortedPlayers.slice(1, input.aspect === 'square' ? 5 : 7);
-    const cardGap = 16;
-    const availListH = contentBottom - listY;
-    const itemH = Math.min(
-      96,
-      Math.floor((availListH - cardGap * Math.max(0, runners.length - 1)) / Math.max(1, runners.length)),
-    );
-
-    for (let i = 0; i < runners.length; i += 1) {
-      const p = runners[i];
-      const ry = listY + i * (itemH + cardGap);
-      drawRoundedRect(ctx, padX, ry, contentWidth, itemH, 20);
-      ctx.fillStyle = palette.cardBg;
-      ctx.fill();
-      ctx.strokeStyle = palette.cardBorder;
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
-      ctx.textBaseline = 'middle';
-      const midY = ry + itemH / 2;
-
-      drawRoundedRect(ctx, padX + 20, midY - 20, 52, 40, 12);
-      ctx.fillStyle = palette.cardAltBg;
-      ctx.fill();
-      ctx.fillStyle = palette.textPrimary;
-      ctx.font = '800 18px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(`#${p.mvpRank}`, padX + 46, midY);
-
-      ctx.textAlign = 'left';
-      ctx.fillStyle = palette.textPrimary;
-      ctx.font = '800 24px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillText(truncateText(ctx, p.nickname, 460), padX + 94, midY - 12);
-
-      ctx.fillStyle = palette.textMuted;
-      ctx.font = '600 16px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillText(
-        truncateText(ctx, `${p.teamName} · ${p.roleInTeam}`, 460),
-        padX + 94,
-        midY + 15,
+        truncateText(ctx, `${mvp.teamName} · ${mvp.roleInTeam} · Avg ${mvp.avgKills}/m`, innerMaxW - 180),
+        innerX,
+        spotlightY + 82,
       );
 
       ctx.textAlign = 'right';
-      ctx.fillStyle = palette.accent;
-      ctx.font = '900 28px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillText(`${p.totalKills} KILLS`, width - padX - 28, midY);
+      ctx.fillStyle = EP_PURPLE;
+      ctx.font = '900 34px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText(`${mvp.totalKills} KILLS`, padX + contentWidth - 138, spotlightY + 38);
       ctx.textAlign = 'left';
-    }
-  } else if (input.kind === 'ml_bracket') {
-    const matches = input.mlMatches ?? [];
-    const stagesOrder: Array<{ key: MlBracketMatch['stage']; label: string }> = [
-      { key: 'QUARTERFINAL', label: 'QUARTERFINAL' },
-      { key: 'SEMIFINAL', label: 'SEMIFINAL' },
-      { key: 'FINAL', label: 'GRAND FINAL' },
-      { key: 'THIRD_PLACE', label: 'PEREBUTAN JUARA 3' },
-    ];
+    });
 
-    const populatedStages = stagesOrder.filter((st) =>
-      matches.some((m) => m.stage === st.key),
+    drawMainTableCard(
+      (midHeadY) => {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '800 17px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('RANK', padX + 26, midHeadY);
+        ctx.fillText('PEMAIN', padX + 122, midHeadY);
+        ctx.fillText('TIM', padX + 410, midHeadY);
+        ctx.textAlign = 'right';
+        ctx.fillText('MATCH', width - padX - 235, midHeadY);
+        ctx.fillText('AVG', width - padX - 135, midHeadY);
+        ctx.fillText('KILLS', width - padX - 28, midHeadY);
+        ctx.textAlign = 'left';
+      },
+      (bodyTopY, bodyH) => {
+        const maxRows = input.aspect === 'square' ? 8 : 12;
+        const rows = sortedPlayers.slice(0, maxRows);
+        if (rows.length === 0) return;
+
+        const rowH = Math.min(62, Math.floor((bodyH - 12) / rows.length));
+        rows.forEach((p, index) => {
+          const ry = bodyTopY + 6 + index * rowH;
+          const midY = ry + rowH / 2;
+
+          if (index % 2 === 1) {
+            ctx.fillStyle = palette.cardAltBg;
+            ctx.fillRect(padX + 2, ry, contentWidth - 4, rowH);
+          }
+
+          const pillBg =
+            p.mvpRank === 1
+              ? EP_PURPLE
+              : p.mvpRank <= 3
+                ? EP_GREEN
+                : palette.cardAltBg;
+          const pillText = p.mvpRank <= 3 ? '#FFFFFF' : palette.textMuted;
+
+          drawRoundedRect(ctx, padX + 26, midY - 15, 46, 30, 10);
+          ctx.fillStyle = pillBg;
+          ctx.fill();
+          ctx.fillStyle = pillText;
+          ctx.font = '800 16px "Plus Jakarta Sans", system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`#${p.mvpRank}`, padX + 49, midY);
+
+          ctx.textAlign = 'left';
+          ctx.fillStyle = palette.textPrimary;
+          ctx.font = '700 19px "Plus Jakarta Sans", system-ui, sans-serif';
+          ctx.fillText(truncateText(ctx, p.nickname, 265), padX + 122, midY);
+
+          ctx.fillStyle = palette.textMuted;
+          ctx.font = '600 17px "Plus Jakarta Sans", system-ui, sans-serif';
+          ctx.fillText(truncateText(ctx, p.teamName, 210), padX + 410, midY);
+
+          ctx.textAlign = 'right';
+          ctx.fillText(String(p.matchesPlayed), width - padX - 235, midY);
+          ctx.fillText(String(p.avgKills), width - padX - 135, midY);
+
+          ctx.fillStyle = p.mvpRank === 1 ? EP_PURPLE : palette.textPrimary;
+          ctx.font = '900 21px "Plus Jakarta Sans", system-ui, sans-serif';
+          ctx.fillText(String(p.totalKills), width - padX - 28, midY);
+          ctx.textAlign = 'left';
+        });
+      },
     );
-    const activeStages = populatedStages.length > 0 ? populatedStages : stagesOrder.slice(0, 3);
+  } else if (input.kind === 'ml_mvp') {
+    const mlMvps = rankMlMvpPlayers(
+      input.players ?? [],
+      input.mlMatches ?? [],
+      input.teams ?? [],
+    );
+    const topMlMvp = mlMvps[0];
 
-    if (matches.length === 0) {
-      drawRoundedRect(ctx, padX, contentTop, contentWidth, 260, 24);
-      ctx.fillStyle = palette.cardBg;
-      ctx.fill();
-      ctx.fillStyle = palette.textMuted;
-      ctx.font = '700 22px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.textBaseline = 'middle';
-      ctx.textAlign = 'center';
-      ctx.fillText(
-        'Belum ada sket pertandingan Bracket Mobile Legends.',
-        width / 2,
-        contentTop + 130,
-      );
-      ctx.textAlign = 'left';
-    } else {
-      let cursorY = contentTop;
-      const flatCards: Array<{ stageLabel: string; match: MlBracketMatch }> = [];
-      for (const st of activeStages) {
-        const list = matches.filter((m) => m.stage === st.key);
-        for (const m of list) {
-          flatCards.push({ stageLabel: st.label, match: m });
-        }
+    drawSpotlightCard((innerX, innerMaxW) => {
+      if (!topMlMvp) {
+        ctx.fillStyle = palette.textPrimary;
+        ctx.font = '700 20px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(meta.emptySpotMsg, innerX, spotlightY + spotlightH / 2);
+        return;
       }
 
-      const maxCards = input.aspect === 'square' ? 6 : 8;
-      const shown = flatCards.slice(0, maxCards);
-      const cols = shown.length > 3 ? 2 : 1;
-      const gap = 18;
-      const cardW = cols === 2 ? Math.floor((contentWidth - gap) / 2) : contentWidth;
-      const rowsNeeded = Math.ceil(shown.length / cols);
-      const availH = contentBottom - cursorY;
-      const cardH = Math.min(
-        cols === 1 ? 190 : 210,
-        Math.floor((availH - gap * Math.max(0, rowsNeeded - 1)) / Math.max(1, rowsNeeded)),
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = EP_GREEN;
+      ctx.font = '800 14px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText('#1 TOP MVP MOBILE LEGENDS', innerX, spotlightY + 23);
+
+      ctx.fillStyle = palette.textPrimary;
+      ctx.font = '900 30px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText(truncateText(ctx, topMlMvp.nickname, innerMaxW - 210), innerX, spotlightY + 46);
+
+      ctx.fillStyle = palette.textMuted;
+      ctx.font = '600 15px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText(
+        truncateText(
+          ctx,
+          `${topMlMvp.teamName} · ${topMlMvp.roleInTeam}${
+            topMlMvp.lastMvpMatchLabel ? ` · ${topMlMvp.lastMvpMatchLabel}` : ''
+          }`,
+          innerMaxW - 180,
+        ),
+        innerX,
+        spotlightY + 82,
       );
 
-      shown.forEach(({ stageLabel, match }, idx) => {
-        const col = idx % cols;
-        const row = Math.floor(idx / cols);
-        const cx = padX + col * (cardW + gap);
-        const cy = cursorY + row * (cardH + gap);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = EP_PURPLE;
+      ctx.font = '900 34px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText(`${topMlMvp.mvpCount} MVP`, padX + contentWidth - 138, spotlightY + 38);
+      ctx.textAlign = 'left';
+    });
 
-        drawRoundedRect(ctx, cx, cy, cardW, cardH, 22);
-        ctx.fillStyle = palette.cardBg;
-        ctx.fill();
-        ctx.strokeStyle =
-          match.status === 'LIVE' ? '#EF4444' : match.winnerName ? palette.accent : palette.cardBorder;
-        ctx.lineWidth = match.winnerName || match.status === 'LIVE' ? 2 : 1.5;
-        ctx.stroke();
-
-        // Top Stage & Match Label
-        ctx.textBaseline = 'top';
-        ctx.fillStyle = palette.accent;
-        ctx.font = '800 13px "Plus Jakarta Sans", system-ui, sans-serif';
-        ctx.fillText(`${stageLabel} · ${match.matchLabel} · ${match.bestOf}`, cx + 22, cy + 18);
-
-        // Team A row
-        const rowAY = cy + 48;
-        const winA = match.winnerName && match.winnerName === match.teamAName;
-        const winB = match.winnerName && match.winnerName === match.teamBName;
-
-        drawRoundedRect(ctx, cx + 18, rowAY, cardW - 36, 46, 12);
-        ctx.fillStyle = winA ? palette.accentSoft : palette.cardAltBg;
-        ctx.fill();
+    drawMainTableCard(
+      (midHeadY) => {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '800 17px "Plus Jakarta Sans", system-ui, sans-serif';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = palette.textPrimary;
-        ctx.font = `${winA ? '800' : '700'} 19px "Plus Jakarta Sans", system-ui, sans-serif`;
-        ctx.fillText(truncateText(ctx, match.teamAName, cardW - 120), cx + 32, rowAY + 23);
+        ctx.fillText('RANK', padX + 26, midHeadY);
+        ctx.fillText('PEMAIN', padX + 122, midHeadY);
+        ctx.fillText('TIM', padX + 380, midHeadY);
+        ctx.fillText('ROLE', padX + 610, midHeadY);
         ctx.textAlign = 'right';
-        ctx.fillStyle = winA ? palette.accent : palette.textPrimary;
-        ctx.font = '900 22px "Plus Jakarta Sans", system-ui, sans-serif';
-        ctx.fillText(String(match.scoreA), cx + cardW - 34, rowAY + 23);
+        ctx.fillText('MVP', width - padX - 155, midHeadY);
+        ctx.fillText('SOROTAN', width - padX - 28, midHeadY);
         ctx.textAlign = 'left';
+      },
+      (bodyTopY, bodyH) => {
+        const maxRows = input.aspect === 'square' ? 8 : 12;
+        const rows = mlMvps.slice(0, maxRows);
+        if (rows.length === 0) return;
 
-        // Team B row
-        const rowBY = rowAY + 54;
-        drawRoundedRect(ctx, cx + 18, rowBY, cardW - 36, 46, 12);
-        ctx.fillStyle = winB ? palette.accentSoft : palette.cardAltBg;
-        ctx.fill();
+        const rowH = Math.min(62, Math.floor((bodyH - 12) / rows.length));
+        rows.forEach((p, index) => {
+          const ry = bodyTopY + 6 + index * rowH;
+          const midY = ry + rowH / 2;
+
+          if (index % 2 === 1) {
+            ctx.fillStyle = palette.cardAltBg;
+            ctx.fillRect(padX + 2, ry, contentWidth - 4, rowH);
+          }
+
+          const hasWin = p.mvpCount > 0;
+          const pillBg =
+            p.mvpRank === 1 && hasWin
+              ? EP_PURPLE
+              : p.mvpRank <= 3 && hasWin
+                ? EP_GREEN
+                : palette.cardAltBg;
+          const pillText = p.mvpRank <= 3 && hasWin ? '#FFFFFF' : palette.textMuted;
+
+          drawRoundedRect(ctx, padX + 26, midY - 15, 46, 30, 10);
+          ctx.fillStyle = pillBg;
+          ctx.fill();
+          ctx.fillStyle = pillText;
+          ctx.font = '800 16px "Plus Jakarta Sans", system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`#${p.mvpRank}`, padX + 49, midY);
+
+          ctx.textAlign = 'left';
+          ctx.fillStyle = palette.textPrimary;
+          ctx.font = '700 19px "Plus Jakarta Sans", system-ui, sans-serif';
+          ctx.fillText(truncateText(ctx, p.nickname, 235), padX + 122, midY);
+
+          ctx.fillStyle = palette.textMuted;
+          ctx.font = '600 17px "Plus Jakarta Sans", system-ui, sans-serif';
+          ctx.fillText(truncateText(ctx, p.teamName, 210), padX + 380, midY);
+          ctx.fillText(truncateText(ctx, p.roleInTeam, 125), padX + 610, midY);
+
+          ctx.textAlign = 'right';
+          ctx.fillStyle = hasWin ? EP_PURPLE : palette.textMuted;
+          ctx.font = '900 20px "Plus Jakarta Sans", system-ui, sans-serif';
+          ctx.fillText(`${p.mvpCount}`, width - padX - 155, midY);
+
+          ctx.fillStyle = p.lastMvpMatchLabel ? EP_GREEN : palette.textMuted;
+          ctx.font = '700 15px "Plus Jakarta Sans", system-ui, sans-serif';
+          ctx.fillText(
+            truncateText(ctx, p.lastMvpMatchLabel ?? '—', 110),
+            width - padX - 28,
+            midY,
+          );
+          ctx.textAlign = 'left';
+        });
+      },
+    );
+  } else if (input.kind === 'ml_bracket') {
+    const matches = input.mlMatches ?? [];
+    const finalWinner = matches.find((m) => m.stage === 'FINAL' && m.winnerName);
+
+    drawSpotlightCard((innerX, innerMaxW) => {
+      if (finalWinner?.winnerName) {
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = EP_GREEN;
+        ctx.font = '800 14px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.fillText('JUARA TURNAMEN MOBILE LEGENDS', innerX, spotlightY + 23);
         ctx.fillStyle = palette.textPrimary;
-        ctx.font = `${winB ? '800' : '700'} 19px "Plus Jakarta Sans", system-ui, sans-serif`;
-        ctx.fillText(truncateText(ctx, match.teamBName, cardW - 120), cx + 32, rowBY + 23);
-        ctx.textAlign = 'right';
-        ctx.fillStyle = winB ? palette.accent : palette.textPrimary;
-        ctx.font = '900 22px "Plus Jakarta Sans", system-ui, sans-serif';
-        ctx.fillText(String(match.scoreB), cx + cardW - 34, rowBY + 23);
-        ctx.textAlign = 'left';
+        ctx.font = '900 30px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.fillText(truncateText(ctx, finalWinner.winnerName, innerMaxW), innerX, spotlightY + 48);
+      } else {
+        ctx.fillStyle = palette.textPrimary;
+        ctx.font = '700 20px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(
+          matches.length > 0
+            ? `${matches.length} Pertandingan Knockout Bracket Mobile Legends`
+            : meta.emptySpotMsg,
+          innerX,
+          spotlightY + spotlightH / 2,
+        );
+      }
+    });
 
-        // Winner / Status footer inside card
-        const footY = cy + cardH - 26;
-        ctx.fillStyle = match.winnerName ? '#10B981' : palette.textMuted;
-        ctx.font = '800 13px "Plus Jakarta Sans", system-ui, sans-serif';
-        const statusLabel = match.winnerName
-          ? `LOLOS / MENANG: ${match.winnerName.toUpperCase()}`
-          : match.status === 'LIVE'
-            ? 'SEDANG BERLANGSUNG (LIVE)'
-            : 'MENUNGGU HASIL';
-        ctx.fillText(truncateText(ctx, statusLabel, cardW - 44), cx + 22, footY);
-      });
-    }
-  } else if (input.kind === 'ml_result') {
+    drawMainTableCard(
+      (midHeadY) => {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '800 17px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('BABAK', padX + 26, midHeadY);
+        ctx.fillText('PERTANDINGAN', padX + 210, midHeadY);
+        ctx.textAlign = 'right';
+        ctx.fillText('SKOR', width - padX - 205, midHeadY);
+        ctx.fillText('LOLOS / STATUS', width - padX - 28, midHeadY);
+        ctx.textAlign = 'left';
+      },
+      (bodyTopY, bodyH) => {
+        const maxRows = input.aspect === 'square' ? 7 : 10;
+        const shown = matches.slice(0, maxRows);
+        if (shown.length === 0) return;
+
+        const rowH = Math.min(72, Math.floor((bodyH - 12) / shown.length));
+        shown.forEach((m, idx) => {
+          const ry = bodyTopY + 6 + idx * rowH;
+          const midY = ry + rowH / 2;
+          if (idx % 2 === 1) {
+            ctx.fillStyle = palette.cardAltBg;
+            ctx.fillRect(padX + 2, ry, contentWidth - 4, rowH);
+          }
+
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = EP_PURPLE;
+          ctx.font = '800 14px "Plus Jakarta Sans", system-ui, sans-serif';
+          ctx.fillText(truncateText(ctx, `${m.stage}`, 165), padX + 26, midY - 9);
+          ctx.fillStyle = palette.textMuted;
+          ctx.font = '600 13px "Plus Jakarta Sans", system-ui, sans-serif';
+          ctx.fillText(truncateText(ctx, `${m.matchLabel} · BO${m.bestOf}`, 165), padX + 26, midY + 11);
+
+          ctx.fillStyle = palette.textPrimary;
+          ctx.font = '700 18px "Plus Jakarta Sans", system-ui, sans-serif';
+          ctx.fillText(
+            truncateText(ctx, `${m.teamAName}  vs  ${m.teamBName}`, 360),
+            padX + 210,
+            midY,
+          );
+
+          ctx.textAlign = 'right';
+          ctx.fillStyle = palette.textPrimary;
+          ctx.font = '900 22px "Plus Jakarta Sans", system-ui, sans-serif';
+          ctx.fillText(`${m.scoreA} - ${m.scoreB}`, width - padX - 205, midY);
+
+          ctx.fillStyle = m.winnerName ? EP_GREEN : palette.textMuted;
+          ctx.font = '800 15px "Plus Jakarta Sans", system-ui, sans-serif';
+          ctx.fillText(
+            truncateText(
+              ctx,
+              m.winnerName
+                ? m.winnerName
+                : m.status === 'LIVE'
+                  ? 'LIVE'
+                  : 'Menunggu',
+              160,
+            ),
+            width - padX - 28,
+            midY,
+          );
+          ctx.textAlign = 'left';
+        });
+      },
+    );
+  } else {
+    // ml_result
     const match =
       input.selectedMlMatch ??
       (input.mlMatches ?? []).find((m) => Boolean(m.winnerName)) ??
       (input.mlMatches ?? [])[0] ??
       null;
 
-    if (!match) {
-      drawRoundedRect(ctx, padX, contentTop, contentWidth, 300, 24);
-      ctx.fillStyle = palette.cardBg;
-      ctx.fill();
-      ctx.fillStyle = palette.textMuted;
-      ctx.font = '700 22px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.textBaseline = 'middle';
-      ctx.textAlign = 'center';
-      ctx.fillText('Pilih pertandingan Mobile Legends terlebih dahulu.', width / 2, contentTop + 150);
-      ctx.textAlign = 'left';
-    } else {
-      const boxH = contentBottom - contentTop;
-      drawRoundedRect(ctx, padX, contentTop, contentWidth, boxH, 28);
-      ctx.fillStyle = palette.cardBg;
-      ctx.fill();
-      ctx.strokeStyle = palette.accent;
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
+    drawSpotlightCard((innerX, innerMaxW) => {
+      if (!match) {
+        ctx.fillStyle = palette.textPrimary;
+        ctx.font = '700 20px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(meta.emptySpotMsg, innerX, spotlightY + spotlightH / 2);
+        return;
+      }
 
-      // Match Meta Badge
-      ctx.textBaseline = 'middle';
-      ctx.textAlign = 'center';
-      drawRoundedRect(ctx, width / 2 - 220, contentTop + 40, 440, 48, 24);
-      ctx.fillStyle = palette.cardAltBg;
-      ctx.fill();
-      ctx.fillStyle = palette.accent;
-      ctx.font = '800 19px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillText(
-        `${match.stage} · ${match.matchLabel} · ${match.bestOf}`,
-        width / 2,
-        contentTop + 64,
-      );
-
-      // Teams & Scoreboard
-      const midY = contentTop + Math.round(boxH * 0.42);
-      const colCenterA = padX + contentWidth * 0.24;
-      const colCenterB = padX + contentWidth * 0.76;
-
-      drawInitialEmblem(
-        ctx,
-        match.teamAName,
-        colCenterA - 68,
-        midY - 125,
-        136,
-        34,
-        match.winnerName === match.teamAName ? palette.accent : palette.cardAltBg,
-        match.winnerName === match.teamAName ? palette.accentText : palette.textPrimary,
-      );
-      drawInitialEmblem(
-        ctx,
-        match.teamBName,
-        colCenterB - 68,
-        midY - 125,
-        136,
-        34,
-        match.winnerName === match.teamBName ? palette.accent : palette.cardAltBg,
-        match.winnerName === match.teamBName ? palette.accentText : palette.textPrimary,
-      );
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = EP_GREEN;
+      ctx.font = '800 14px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText(`${match.stage} · ${match.matchLabel} · BO${match.bestOf}`, innerX, spotlightY + 23);
 
       ctx.fillStyle = palette.textPrimary;
-      ctx.font = '800 28px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillText(truncateText(ctx, match.teamAName, 310), colCenterA, midY + 46);
-      ctx.fillText(truncateText(ctx, match.teamBName, 310), colCenterB, midY + 46);
-
-      // Center Huge Score
-      ctx.fillStyle = palette.accent;
-      ctx.font = '900 84px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillText(`${match.scoreA}  :  ${match.scoreB}`, width / 2, midY - 40);
-
-      ctx.fillStyle = palette.textMuted;
-      ctx.font = '700 18px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.font = '900 28px "Plus Jakarta Sans", system-ui, sans-serif';
       ctx.fillText(
-        match.status === 'DONE' ? 'FINAL SCORE' : match.status === 'LIVE' ? 'LIVE SCORE' : 'SCHEDULED',
-        width / 2,
-        midY + 24,
-      );
-
-      // Winner Banner at bottom of card
-      const bannerY = contentTop + boxH - 185;
-      drawRoundedRect(ctx, padX + 42, bannerY, contentWidth - 84, 130, 24);
-      ctx.fillStyle = match.winnerName ? palette.accentSoft : palette.cardAltBg;
-      ctx.fill();
-      ctx.strokeStyle = match.winnerName ? palette.accent : palette.cardBorder;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      ctx.fillStyle = palette.accent;
-      ctx.font = '800 17px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillText(
-        match.stage === 'FINAL' ? 'JUARA TURNAMEN' : 'TIM LOLOS KE BABAK SELANJUTNYA',
-        width / 2,
-        bannerY + 34,
-      );
-
-      ctx.fillStyle = palette.textPrimary;
-      ctx.font = '900 34px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillText(
-        truncateText(ctx, match.winnerName || 'Belum Ditentukan', contentWidth - 130),
-        width / 2,
-        bannerY + 76,
+        truncateText(
+          ctx,
+          match.winnerName
+            ? `Pemenang: ${match.winnerName}`
+            : `${match.teamAName} vs ${match.teamBName}`,
+          innerMaxW,
+        ),
+        innerX,
+        spotlightY + 48,
       );
 
       if (match.mvpPlayerName) {
-        ctx.fillStyle = palette.textMuted;
-        ctx.font = '700 16px "Plus Jakarta Sans", system-ui, sans-serif';
-        ctx.fillText(`Match MVP: ${match.mvpPlayerName}`, width / 2, bannerY + 108);
+        ctx.fillStyle = EP_PURPLE;
+        ctx.font = '700 15px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.fillText(`Match MVP: ${match.mvpPlayerName}`, innerX, spotlightY + 82);
       }
-      ctx.textAlign = 'left';
-    }
+    });
+
+    drawMainTableCard(
+      (midHeadY) => {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '800 17px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('HASIL PERTANDINGAN', padX + 26, midHeadY);
+        ctx.textAlign = 'right';
+        ctx.fillText(
+          match
+            ? match.status === 'DONE'
+              ? 'FINAL SCORE'
+              : match.status === 'LIVE'
+                ? 'LIVE'
+                : 'TERJADWAL'
+            : 'MENUNGGU',
+          width - padX - 28,
+          midHeadY,
+        );
+        ctx.textAlign = 'left';
+      },
+      (bodyTopY, bodyH) => {
+        if (!match) return;
+        const midY = bodyTopY + bodyH * 0.44;
+        const colA = padX + contentWidth * 0.23;
+        const colB = padX + contentWidth * 0.77;
+
+        drawInitialEmblem(
+          ctx,
+          match.teamAName,
+          colA - 62,
+          midY - 115,
+          124,
+          30,
+          match.winnerName === match.teamAName ? EP_PURPLE : palette.cardAltBg,
+          match.winnerName === match.teamAName ? '#FFFFFF' : palette.textPrimary,
+        );
+        drawInitialEmblem(
+          ctx,
+          match.teamBName,
+          colB - 62,
+          midY - 115,
+          124,
+          30,
+          match.winnerName === match.teamBName ? EP_PURPLE : palette.cardAltBg,
+          match.winnerName === match.teamBName ? '#FFFFFF' : palette.textPrimary,
+        );
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = palette.textPrimary;
+        ctx.font = '800 26px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.fillText(truncateText(ctx, match.teamAName, 290), colA, midY + 42);
+        ctx.fillText(truncateText(ctx, match.teamBName, 290), colB, midY + 42);
+
+        ctx.fillStyle = EP_PURPLE;
+        ctx.font = '900 80px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.fillText(`${match.scoreA}  :  ${match.scoreB}`, width / 2, midY - 36);
+
+        if (match.winnerName || match.mvpPlayerName) {
+          const boxY = bodyTopY + bodyH - 125;
+          drawRoundedRect(ctx, padX + 44, boxY, contentWidth - 88, 86, 18);
+          ctx.fillStyle = palette.cardAltBg;
+          ctx.fill();
+          ctx.fillStyle = EP_GREEN;
+          ctx.font = '800 15px "Plus Jakarta Sans", system-ui, sans-serif';
+          ctx.fillText(
+            match.stage === 'FINAL' ? 'JUARA TURNAMEN' : 'LOLOS KE BABAK BERIKUTNYA',
+            width / 2,
+            boxY + 26,
+          );
+          ctx.fillStyle = palette.textPrimary;
+          ctx.font = '900 26px "Plus Jakarta Sans", system-ui, sans-serif';
+          ctx.fillText(
+            truncateText(ctx, match.winnerName || match.mvpPlayerName || '', contentWidth - 130),
+            width / 2,
+            boxY + 58,
+          );
+        }
+        ctx.textAlign = 'left';
+      },
+    );
   }
 
-  // Bottom Footer Bar
-  const footTop = height - footerHeight;
-  ctx.fillStyle = palette.footerBg;
-  ctx.fillRect(0, footTop, width, footerHeight);
+  // 6. Floating "LIVE REAL-TIME CLASSMENT" Pill Tab above Footer Right
+  const livePillW = 304;
+  const livePillH = 42;
+  const livePillX = width - padX + 6 - livePillW;
+  const livePillY = footerY - livePillH + 10;
 
+  ctx.save();
+  ctx.shadowColor = 'rgba(18, 22, 31, 0.08)';
+  ctx.shadowBlur = 12;
+  drawRoundedRect(ctx, livePillX, livePillY, livePillW, livePillH, 20);
+  ctx.fillStyle = palette.pillBg;
+  ctx.fill();
+  ctx.restore();
+
+  drawRoundedRect(ctx, livePillX, livePillY, livePillW, livePillH, 20);
+  ctx.strokeStyle = createCyanGreenGradient(ctx, livePillX, livePillY, livePillX + livePillW, livePillY);
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+
+  ctx.fillStyle = EP_GREEN;
+  ctx.beginPath();
+  ctx.arc(livePillX + 28, livePillY + livePillH / 2 - 2, 8.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = EP_LIME;
+  ctx.beginPath();
+  ctx.arc(livePillX + 28, livePillY + livePillH / 2 - 2, 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = palette.textPrimary;
+  ctx.font = 'italic 800 17px "Plus Jakarta Sans", system-ui, sans-serif';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = '700 18px "Plus Jakarta Sans", system-ui, sans-serif';
   ctx.textAlign = 'left';
+  ctx.fillText('LIVE REAL-TIME CLASSMENT', livePillX + 46, livePillY + livePillH / 2 - 1);
+
+  // 7. Bottom Rounded EP Gradient Footer Capsule
+  const footW = width - footerMarginX * 2;
+  ctx.save();
+  ctx.shadowColor = 'rgba(59, 40, 204, 0.25)';
+  ctx.shadowBlur = 20;
+  ctx.shadowOffsetY = 4;
+  drawRoundedRect(ctx, footerMarginX, footerY, footW, footerHeight, 24);
+  const footGrad = ctx.createLinearGradient(footerMarginX, footerY, footerMarginX + footW, footerY);
+  footGrad.addColorStop(0, '#7C3AED');
+  footGrad.addColorStop(0.35, '#2E23B8');
+  footGrad.addColorStop(0.7, '#0F766E');
+  footGrad.addColorStop(1, '#00B878');
+  ctx.fillStyle = footGrad;
+  ctx.fill();
+  ctx.restore();
+
+  // Left EP Monogram + Site Name + Update Resmi Date
+  if (brandImg) {
+    drawCircularOrRoundedImage(ctx, brandImg, footerMarginX + 22, footerY + 14, 48, 48, 12);
+  } else {
+    drawFuturisticEpMonogram(ctx, footerMarginX + 22, footerY + 16, 0.72, true);
+  }
+
+  const divLeftX = footerMarginX + 114;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+  ctx.fillRect(divLeftX, footerY + 16, 1.5, 44);
+
   const dateStr = new Date().toLocaleDateString('id-ID', {
     day: '2-digit',
     month: 'long',
     year: 'numeric',
   });
-  ctx.fillText(`${siteName} · Update Resmi ${dateStr}`, padX, footTop + footerHeight / 2);
-
-  ctx.textAlign = 'right';
-  ctx.fillStyle = palette.accent;
-  ctx.font = '800 17px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText('LIVE REAL-TIME CLASSMENT', width - padX, footTop + footerHeight / 2);
   ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 18px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText(truncateText(ctx, siteName, 200), divLeftX + 16, footerY + 17);
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.font = '600 13px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText(`Update Resmi ${dateStr}`, divLeftX + 16, footerY + 43);
+
+  // Right Social Badges (WhatsApp, YouTube, TikTok, Facebook from siteSettings)
+  const socialItems: Array<{ platform: 'wa' | 'yt' | 'tt' | 'fb'; label: string }> = [
+    {
+      platform: 'wa',
+      label: extractSocialHandle(input.siteSettings?.whatsappUrl, 'Esport Peninjauan'),
+    },
+    {
+      platform: 'yt',
+      label: extractSocialHandle(input.siteSettings?.youtubeUrl, 'Esportpeninjauan'),
+    },
+    {
+      platform: 'tt',
+      label: extractSocialHandle(input.siteSettings?.tiktokUrl, 'Esport.peninjauan'),
+    },
+    {
+      platform: 'fb',
+      label: extractSocialHandle(input.siteSettings?.facebookUrl, 'E-Sport Peninjauan'),
+    },
+  ];
+
+  const socialAreaStartX = divLeftX + 225;
+  const socialAreaEndX = footerMarginX + footW - 18;
+  const slotWidth = Math.floor((socialAreaEndX - socialAreaStartX) / socialItems.length);
+  const footMidY = footerY + footerHeight / 2;
+
+  socialItems.forEach((item, idx) => {
+    const slotX = socialAreaStartX + idx * slotWidth;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.fillRect(slotX, footerY + 21, 1.2, 34);
+
+    drawSocialBadge(ctx, item.platform, slotX + 26, footMidY, 14);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '600 13px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.fillText(
+      truncateText(ctx, item.label, slotWidth - 48),
+      slotX + 46,
+      footMidY + 1,
+    );
+  });
 }
 
 export function buildPosterCaption(input: PosterRenderInput): string {
@@ -937,6 +1587,25 @@ export function buildPosterCaption(input: PosterRenderInput): string {
       ...(lines.length > 0 ? lines : ['Menunggu pembaruan statistik eliminasi.']),
       '',
       `#EsportPeninjauan #MVP #${gameMeta.shortName.replace(/\s+/g, '')}`,
+    ].join('\n');
+  }
+
+  if (input.kind === 'ml_mvp') {
+    const top3 = rankMlMvpPlayers(
+      input.players ?? [],
+      input.mlMatches ?? [],
+      input.teams ?? [],
+    ).slice(0, 3);
+    const lines = top3.map(
+      (p) => `#${p.mvpRank} ${p.nickname} (${p.teamName}) — ${p.mvpCount} Match MVP`,
+    );
+    return [
+      `⭐ TOP MVP MOBILE LEGENDS`,
+      `📌 ${seasonText}`,
+      '',
+      ...(lines.length > 0 ? lines : ['Menunggu catatan Match MVP Bracket.']),
+      '',
+      '#EsportPeninjauan #MLBB #MVPMobileLegends',
     ].join('\n');
   }
 

@@ -1,5 +1,6 @@
 import type {
   MatchResult,
+  MlBracketMatch,
   Player,
   RankedPlayer,
   Team,
@@ -267,3 +268,159 @@ export function rankMvpPlayers(
     isTied: false,
   }));
 }
+
+export interface MlMvpRow {
+  id: string;
+  mvpRank: number;
+  nickname: string;
+  teamId: string;
+  teamName: string;
+  roleInTeam: string;
+  photoUrl?: string | null;
+  photoFileId?: string | null;
+  mvpCount: number;
+  teamWins: number;
+  matchesPlayed: number;
+  matchLabels: string[];
+  lastMvpMatchLabel: string | null;
+}
+
+/**
+ * Computes Mobile Legends MVP standings from recorded MlBracketMatch.mvpPlayerName awards
+ * combined with registered ML roster players.
+ */
+export function rankMlMvpPlayers(
+  players: Player[],
+  mlMatches: MlBracketMatch[] = [],
+  teams: Team[] = [],
+): MlMvpRow[] {
+  const teamWinsById = new Map<string, number>();
+  const teamWinsByName = new Map<string, number>();
+  const teamMatchesById = new Map<string, number>();
+  const teamMatchesByName = new Map<string, number>();
+  const mvpAwardsByNick = new Map<
+    string,
+    { displayNick: string; count: number; matchLabels: string[]; hintedTeamName: string }
+  >();
+
+  for (const m of mlMatches) {
+    if (m.teamAId) {
+      teamMatchesById.set(m.teamAId, (teamMatchesById.get(m.teamAId) ?? 0) + 1);
+    }
+    if (m.teamBId) {
+      teamMatchesById.set(m.teamBId, (teamMatchesById.get(m.teamBId) ?? 0) + 1);
+    }
+    if (m.teamAName) {
+      const k = m.teamAName.trim().toLowerCase();
+      teamMatchesByName.set(k, (teamMatchesByName.get(k) ?? 0) + 1);
+    }
+    if (m.teamBName) {
+      const k = m.teamBName.trim().toLowerCase();
+      teamMatchesByName.set(k, (teamMatchesByName.get(k) ?? 0) + 1);
+    }
+
+    if (m.status === 'DONE') {
+      if (m.winnerId) {
+        teamWinsById.set(m.winnerId, (teamWinsById.get(m.winnerId) ?? 0) + 1);
+      }
+      if (m.winnerName) {
+        const k = m.winnerName.trim().toLowerCase();
+        teamWinsByName.set(k, (teamWinsByName.get(k) ?? 0) + 1);
+      }
+    }
+
+    const rawMvp = (m.mvpPlayerName ?? '').trim();
+    if (rawMvp) {
+      const key = rawMvp.toLowerCase();
+      const existing = mvpAwardsByNick.get(key) ?? {
+        displayNick: rawMvp,
+        count: 0,
+        matchLabels: [],
+        hintedTeamName: m.winnerName || m.teamAName || 'Tim MLBB',
+      };
+      existing.count += 1;
+      existing.matchLabels.push(m.matchLabel || m.stage);
+      if (m.winnerName) {
+        existing.hintedTeamName = m.winnerName;
+      }
+      mvpAwardsByNick.set(key, existing);
+    }
+  }
+
+  const teamNameById = new Map<string, string>(teams.map((t) => [t.id, t.name]));
+  const mlPlayers = players.filter((p) => p.game === 'ml');
+  const seenNicks = new Set<string>();
+  const rows: MlMvpRow[] = [];
+
+  for (const p of mlPlayers) {
+    const key = p.nickname.trim().toLowerCase();
+    seenNicks.add(key);
+    const award = mvpAwardsByNick.get(key);
+    const resolvedTeamName =
+      p.teamName || teamNameById.get(p.teamId) || 'Tim MLBB';
+    const teamWins =
+      teamWinsById.get(p.teamId) ??
+      teamWinsByName.get(resolvedTeamName.trim().toLowerCase()) ??
+      0;
+    const matchesPlayed = Math.max(
+      p.matchesPlayed,
+      teamMatchesById.get(p.teamId) ??
+        teamMatchesByName.get(resolvedTeamName.trim().toLowerCase()) ??
+        0,
+    );
+
+    rows.push({
+      id: p.id,
+      mvpRank: 0,
+      nickname: p.nickname,
+      teamId: p.teamId,
+      teamName: resolvedTeamName,
+      roleInTeam: p.roleInTeam || 'Pemain',
+      photoUrl: p.photoUrl,
+      photoFileId: p.photoFileId,
+      mvpCount: award?.count ?? 0,
+      teamWins,
+      matchesPlayed,
+      matchLabels: award?.matchLabels ?? [],
+      lastMvpMatchLabel:
+        award && award.matchLabels.length > 0
+          ? award.matchLabels[award.matchLabels.length - 1]
+          : null,
+    });
+  }
+
+  // Also include Match MVP names entered directly on bracket matches even if not registered in roster yet
+  for (const [key, award] of mvpAwardsByNick.entries()) {
+    if (seenNicks.has(key)) continue;
+    rows.push({
+      id: `ml-mvp-${key}`,
+      mvpRank: 0,
+      nickname: award.displayNick,
+      teamId: '',
+      teamName: award.hintedTeamName,
+      roleInTeam: 'Match MVP',
+      photoUrl: null,
+      photoFileId: null,
+      mvpCount: award.count,
+      teamWins: teamWinsByName.get(award.hintedTeamName.trim().toLowerCase()) ?? 0,
+      matchesPlayed: award.count,
+      matchLabels: award.matchLabels,
+      lastMvpMatchLabel: award.matchLabels[award.matchLabels.length - 1] ?? null,
+    });
+  }
+
+  rows.sort((a, b) => {
+    if (b.mvpCount !== a.mvpCount) return b.mvpCount - a.mvpCount;
+    if (b.teamWins !== a.teamWins) return b.teamWins - a.teamWins;
+    if (b.matchesPlayed !== a.matchesPlayed) return b.matchesPlayed - a.matchesPlayed;
+    const nickDiff = a.nickname.localeCompare(b.nickname);
+    if (nickDiff !== 0) return nickDiff;
+    return a.id.localeCompare(b.id);
+  });
+
+  return rows.map((row, idx) => ({
+    ...row,
+    mvpRank: idx + 1,
+  }));
+}
+

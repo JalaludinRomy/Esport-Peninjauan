@@ -25,7 +25,7 @@ import type { GameSlug, PostCategory, Season } from '../types/database.ts';
 import { GAME_META, GAME_THEME } from '../lib/assets.ts';
 import { parseTimestampMillis } from '../lib/date.ts';
 import { sanitizeRealMediaUrl } from '../lib/initials.ts';
-import { aggregateStandings, rankMvpPlayers } from '../lib/scoring.ts';
+import { aggregateStandings, rankMlMvpPlayers, rankMvpPlayers } from '../lib/scoring.ts';
 import { fetchCachedImageUrl } from '../lib/storage.ts';
 import { useToast } from '../lib/toast.tsx';
 import {
@@ -45,6 +45,7 @@ import { PlayerAvatar } from '../components/shared/PlayerAvatar.tsx';
 import { TeamAvatar } from '../components/shared/TeamAvatar.tsx';
 import { LeaderboardTable } from '../components/tournament/LeaderboardTable.tsx';
 import { MlBracketView } from '../components/tournament/MlBracketView.tsx';
+import { MlMvpTable } from '../components/tournament/MlMvpTable.tsx';
 import { PosterStudioModal } from '../components/tournament/PosterStudioModal.tsx';
 
 interface PublicHomeProps {
@@ -252,6 +253,11 @@ export function PublicHome({
   const topMvpPlayers = useMemo(
     () => rankMvpPlayers(players, standings),
     [players, standings],
+  );
+
+  const mlMvpRows = useMemo(
+    () => rankMlMvpPlayers(players, mlMatches, teams),
+    [players, mlMatches, teams],
   );
 
   const mlLiveOrDoneWinner = useMemo(() => {
@@ -580,7 +586,7 @@ export function PublicHome({
             </div>
           )}
 
-          {currentSeason && (
+          {isAuthorized && currentSeason && (
             <button
               type="button"
               onClick={() => setPosterModalOpen(true)}
@@ -694,12 +700,19 @@ export function PublicHome({
       )}
 
       {publicFocus === 'bracket' && (
-        <section>
+        <section className="space-y-5">
           <MlBracketView matches={mlMatches} teams={teams} />
+          <MlMvpTable matches={mlMatches} players={players} teams={teams} />
         </section>
       )}
 
-      {publicFocus === 'mvp' && (
+      {publicFocus === 'mvp' && activeGame === 'ml' && (
+        <section className="space-y-5">
+          <MlMvpTable matches={mlMatches} players={players} teams={teams} />
+        </section>
+      )}
+
+      {publicFocus === 'mvp' && activeGame !== 'ml' && (
         <section className="bg-white dark:bg-[#121826] rounded-3xl p-6 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-5">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
@@ -758,12 +771,10 @@ export function PublicHome({
                       {player.teamName} · {player.roleInTeam}
                     </p>
                   </div>
-                  {activeGame !== 'ml' && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] font-mono-tabular text-xs font-bold text-[#00B878] shrink-0">
-                      <Crosshair className="w-3 h-3" />
-                      {player.totalKills}
-                    </span>
-                  )}
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] font-mono-tabular text-xs font-bold text-[#00B878] shrink-0">
+                    <Crosshair className="w-3 h-3" />
+                    {player.totalKills}
+                  </span>
                 </div>
               ))}
             </div>
@@ -1368,6 +1379,11 @@ export function PublicHome({
                         <span className="px-3 py-1 rounded-lg bg-gradient-to-r from-[#8652F0] to-[#6B42E8] text-white text-[10px] font-extrabold tracking-wide">
                           FINAL
                         </span>
+                        {mlMvpRows[0] && mlMvpRows[0].mvpCount > 0 && (
+                          <span className="px-2 py-0.5 rounded-full bg-[#00B878]/15 text-[#008A5B] dark:text-[#34D399] text-[10px] font-bold truncate max-w-[110px]">
+                            MVP: {mlMvpRows[0].nickname}
+                          </span>
+                        )}
                       </div>
                     </div>
                   ) : (
@@ -1551,10 +1567,13 @@ export function PublicHome({
             </div>
           </section>
 
-          {/* Full-Width Live Standings or Interactive Bracket */}
-          <section id="public-standings-section" className="scroll-mt-20">
+          {/* Full-Width Live Standings or Interactive Bracket + ML MVP Table */}
+          <section id="public-standings-section" className="scroll-mt-20 space-y-5">
             {activeGame === 'ml' ? (
-              <MlBracketView matches={mlMatches} teams={teams} />
+              <>
+                <MlBracketView matches={mlMatches} teams={teams} />
+                <MlMvpTable matches={mlMatches} players={players} teams={teams} />
+              </>
             ) : (
               <LeaderboardTable
                 game={activeGame}
@@ -1567,16 +1586,19 @@ export function PublicHome({
         </>
       )}
 
-      <PosterStudioModal
-        open={posterModalOpen}
-        game={activeGame}
-        season={currentSeason}
-        siteSettings={siteSettings}
-        standings={standings}
-        players={players}
-        mlMatches={mlMatches}
-        onClose={() => setPosterModalOpen(false)}
-      />
+      {isAuthorized && (
+        <PosterStudioModal
+          open={posterModalOpen}
+          game={activeGame}
+          season={currentSeason}
+          siteSettings={siteSettings}
+          standings={standings}
+          players={players}
+          teams={teams}
+          mlMatches={mlMatches}
+          onClose={() => setPosterModalOpen(false)}
+        />
+      )}
 
       <FilePreviewModal
         fileId={previewFileId}
