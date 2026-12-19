@@ -115,8 +115,10 @@ interface TimedCache<T> {
   expiresAt: number;
 }
 
-const CACHE_TTL_MS = 4000;
-const COMMITTEE_CACHE_TTL_MS = 15_000;
+const CACHE_TTL_MS = 20_000;
+const SETTINGS_CACHE_TTL_MS = 30_000;
+const COMMITTEE_CACHE_TTL_MS = 30_000;
+let siteSettingsHasExtendedColumns: boolean | null = null;
 let seasonsCache: TimedCache<Season[]> | null = null;
 let siteSettingsCache: TimedCache<SiteSettings> | null = null;
 const committeeByIdCache = new Map<string, TimedCache<StoredCommitteeRecord>>();
@@ -878,6 +880,7 @@ export const dbStore = {
 
   async updatePostPinned(id: string, pinned: boolean): Promise<void> {
     const now = new Date().toISOString();
+    invalidateNotificationsCache();
     if (supabase) {
       const { error } = await supabase
         .from('posts')
@@ -893,6 +896,7 @@ export const dbStore = {
   },
 
   async deletePost(id: string): Promise<void> {
+    invalidateNotificationsCache();
     if (supabase) {
       const { error } = await supabase.from('posts').delete().eq('id', id);
       assertOk(error, 'posts.delete');
@@ -943,6 +947,7 @@ export const dbStore = {
     const createdFeed: ActivityFeedItem = { ...feedItem, createdAt: now };
 
     if (supabase) {
+      const feedPromise = this.addActivityFeed(feedItem);
       const { error: tErr } = await supabase.from('teams').insert({
         id: team.id,
         season_id: team.seasonId,
@@ -961,9 +966,9 @@ export const dbStore = {
       });
       assertOk(tErr, 'teams.insert');
 
-      const tasks: Promise<unknown>[] = [this.addActivityFeed(feedItem)];
+      const followUps: Promise<unknown>[] = [feedPromise];
       if (rosterPlayers.length > 0) {
-        tasks.push(
+        followUps.push(
           (async () => {
             const { error: pErr } = await supabase.from('players').insert(
               rosterPlayers.map((p) => ({
@@ -988,7 +993,7 @@ export const dbStore = {
           })(),
         );
       }
-      await Promise.all(tasks);
+      await Promise.all(followUps);
       return { team: createdTeam, players: createdPlayers, feedItem: createdFeed };
     }
 
@@ -1330,13 +1335,14 @@ export const dbStore = {
       const parsedLogs = (logRows ?? []).map((raw) =>
         mapPlayerLog(raw as Record<string, unknown>),
       );
+
+      let playerMap = new Map<string, { totalKills: number; matchesPlayed: number }>();
       if (parsedLogs.length > 0) {
         const playerIds = parsedLogs.map((l) => l.playerId);
         const { data: playerRows } = await supabase
           .from('players')
           .select('id, total_kills, matches_played')
           .in('id', playerIds);
-        const playerMap = new Map<string, { totalKills: number; matchesPlayed: number }>();
         for (const row of playerRows ?? []) {
           const r = row as Record<string, unknown>;
           playerMap.set(String(r.id), {
@@ -1344,10 +1350,23 @@ export const dbStore = {
             matchesPlayed: Number(r.matches_played ?? 0),
           });
         }
-        await Promise.all(
-          parsedLogs.map(async (log) => {
-            const current = playerMap.get(log.playerId);
-            if (!current) return;
+      }
+
+      const deleteTasks: Promise<unknown>[] = [
+        (async () => {
+          const { error } = await supabase
+            .from('match_results')
+            .delete()
+            .eq('id', resultId);
+          assertOk(error, 'match_results.delete');
+        })(),
+      ];
+
+      for (const log of parsedLogs) {
+        const current = playerMap.get(log.playerId);
+        if (!current) continue;
+        deleteTasks.push(
+          (async () => {
             await supabase
               .from('players')
               .update({
@@ -1356,15 +1375,11 @@ export const dbStore = {
                 updated_at: now,
               })
               .eq('id', log.playerId);
-          }),
+          })(),
         );
       }
 
-      const { error } = await supabase
-        .from('match_results')
-        .delete()
-        .eq('id', resultId);
-      assertOk(error, 'match_results.delete');
+      await Promise.all(deleteTasks);
       return;
     }
 
@@ -1653,103 +1668,92 @@ export const dbStore = {
       return siteSettingsCache.value;
     }
     if (supabase) {
-      const { data, error } = await supabase
-        .from('site_settings')
-        .select('*')
-        .eq('id', 'default')
-        .maybeSingle();
-      if (error) {
-        console.warn('[site_settings.get fallback]', error.message);
+      // Fetch site_settings and JSON fallback docs in a single parallel round-trip
+      const [settingsRes, metaDocsRes] = await Promise.all([
+        supabase
+          .from('site_settings')
+          .select('*')
+          .eq('id', 'default')
+          .maybeSingle(),
+        supabase
+          .from('stored_documents')
+          .select('id, data_base64')
+          .in('id', ['site_social_links_default', 'site_game_banners_default']),
+      ]);
+
+      if (settingsRes.error) {
+        console.warn('[site_settings.get fallback]', settingsRes.error.message);
         return mem.siteSettings;
       }
-      if (!data) {
-        siteSettingsCache = { value: mem.siteSettings, expiresAt: now + CACHE_TTL_MS };
+      if (!settingsRes.data) {
+        siteSettingsCache = { value: mem.siteSettings, expiresAt: now + SETTINGS_CACHE_TTL_MS };
         return mem.siteSettings;
       }
-      const row = data as Record<string, unknown>;
+      const row = settingsRes.data as Record<string, unknown>;
       const mapped = mapSiteSettings(row);
+      if ('favicon_url' in row && 'whatsapp_url' in row && 'facebook_url' in row) {
+        siteSettingsHasExtendedColumns = true;
+      }
       if (!('favicon_url' in row) && mem.siteSettings.faviconUrl) {
         mapped.faviconUrl = mem.siteSettings.faviconUrl;
       }
       if (!('favicon_file_id' in row) && mem.siteSettings.faviconFileId) {
         mapped.faviconFileId = mem.siteSettings.faviconFileId;
       }
-      if (
-        !('whatsapp_url' in row) ||
-        !('youtube_url' in row) ||
-        !('tiktok_url' in row) ||
-        !('facebook_url' in row)
-      ) {
-        try {
-          const { data: socialDoc } = await supabase
-            .from('stored_documents')
-            .select('data_base64')
-            .eq('id', 'site_social_links_default')
-            .maybeSingle();
-          if (socialDoc?.data_base64) {
+
+      if (!metaDocsRes.error && Array.isArray(metaDocsRes.data)) {
+        for (const doc of metaDocsRes.data) {
+          const docId = String((doc as Record<string, unknown>).id ?? '');
+          const b64 = (doc as Record<string, unknown>).data_base64;
+          if (!b64) continue;
+          try {
             const parsed = JSON.parse(
-              Buffer.from(String(socialDoc.data_base64), 'base64').toString('utf8'),
+              Buffer.from(String(b64), 'base64').toString('utf8'),
             ) as Partial<SiteSettings>;
-            if (mapped.whatsappUrl === null && parsed.whatsappUrl !== undefined) {
-              mapped.whatsappUrl = parsed.whatsappUrl ?? null;
+            if (docId === 'site_social_links_default') {
+              if (mapped.whatsappUrl === null && parsed.whatsappUrl !== undefined) {
+                mapped.whatsappUrl = parsed.whatsappUrl ?? null;
+              }
+              if (mapped.youtubeUrl === null && parsed.youtubeUrl !== undefined) {
+                mapped.youtubeUrl = parsed.youtubeUrl ?? null;
+              }
+              if (mapped.tiktokUrl === null && parsed.tiktokUrl !== undefined) {
+                mapped.tiktokUrl = parsed.tiktokUrl ?? null;
+              }
+              if (mapped.facebookUrl === null && parsed.facebookUrl !== undefined) {
+                mapped.facebookUrl = parsed.facebookUrl ?? null;
+              }
+            } else if (docId === 'site_game_banners_default') {
+              if (mapped.pubgmBannerUrl === null && parsed.pubgmBannerUrl !== undefined) {
+                mapped.pubgmBannerUrl = parsed.pubgmBannerUrl ?? null;
+              }
+              if (mapped.pubgmBannerFileId === null && parsed.pubgmBannerFileId !== undefined) {
+                mapped.pubgmBannerFileId = parsed.pubgmBannerFileId ?? null;
+              }
+              if (mapped.mlBannerUrl === null && parsed.mlBannerUrl !== undefined) {
+                mapped.mlBannerUrl = parsed.mlBannerUrl ?? null;
+              }
+              if (mapped.mlBannerFileId === null && parsed.mlBannerFileId !== undefined) {
+                mapped.mlBannerFileId = parsed.mlBannerFileId ?? null;
+              }
+              if (mapped.ffBannerUrl === null && parsed.ffBannerUrl !== undefined) {
+                mapped.ffBannerUrl = parsed.ffBannerUrl ?? null;
+              }
+              if (mapped.ffBannerFileId === null && parsed.ffBannerFileId !== undefined) {
+                mapped.ffBannerFileId = parsed.ffBannerFileId ?? null;
+              }
             }
-            if (mapped.youtubeUrl === null && parsed.youtubeUrl !== undefined) {
-              mapped.youtubeUrl = parsed.youtubeUrl ?? null;
-            }
-            if (mapped.tiktokUrl === null && parsed.tiktokUrl !== undefined) {
-              mapped.tiktokUrl = parsed.tiktokUrl ?? null;
-            }
-            if (mapped.facebookUrl === null && parsed.facebookUrl !== undefined) {
-              mapped.facebookUrl = parsed.facebookUrl ?? null;
-            }
+          } catch {
+            // Ignore malformed fallback doc
           }
-        } catch {
-          // Ignore fallback read errors
         }
       }
-      if (
-        !('pubgm_banner_url' in row) ||
-        !('ml_banner_url' in row) ||
-        !('ff_banner_url' in row)
-      ) {
-        try {
-          const { data: bannerDoc } = await supabase
-            .from('stored_documents')
-            .select('data_base64')
-            .eq('id', 'site_game_banners_default')
-            .maybeSingle();
-          if (bannerDoc?.data_base64) {
-            const parsed = JSON.parse(
-              Buffer.from(String(bannerDoc.data_base64), 'base64').toString('utf8'),
-            ) as Partial<SiteSettings>;
-            if (mapped.pubgmBannerUrl === null && parsed.pubgmBannerUrl !== undefined) {
-              mapped.pubgmBannerUrl = parsed.pubgmBannerUrl ?? null;
-            }
-            if (mapped.pubgmBannerFileId === null && parsed.pubgmBannerFileId !== undefined) {
-              mapped.pubgmBannerFileId = parsed.pubgmBannerFileId ?? null;
-            }
-            if (mapped.mlBannerUrl === null && parsed.mlBannerUrl !== undefined) {
-              mapped.mlBannerUrl = parsed.mlBannerUrl ?? null;
-            }
-            if (mapped.mlBannerFileId === null && parsed.mlBannerFileId !== undefined) {
-              mapped.mlBannerFileId = parsed.mlBannerFileId ?? null;
-            }
-            if (mapped.ffBannerUrl === null && parsed.ffBannerUrl !== undefined) {
-              mapped.ffBannerUrl = parsed.ffBannerUrl ?? null;
-            }
-            if (mapped.ffBannerFileId === null && parsed.ffBannerFileId !== undefined) {
-              mapped.ffBannerFileId = parsed.ffBannerFileId ?? null;
-            }
-          }
-        } catch {
-          // Ignore fallback read errors
-        }
-      }
+
       mem.siteSettings = mapped;
-      siteSettingsCache = { value: mapped, expiresAt: now + CACHE_TTL_MS };
+      siteSettingsCache = { value: mapped, expiresAt: now + SETTINGS_CACHE_TTL_MS };
       return mapped;
     }
-    siteSettingsCache = { value: mem.siteSettings, expiresAt: now + CACHE_TTL_MS };
+    siteSettingsCache = { value: mem.siteSettings, expiresAt: now + SETTINGS_CACHE_TTL_MS };
     return mem.siteSettings;
   },
 
@@ -1789,82 +1793,92 @@ export const dbStore = {
         facebook_url: full.facebookUrl ?? null,
       };
 
-      // Always persist social links in stored_documents so they survive restarts even without extra columns
-      try {
-        const socialJson = JSON.stringify({
-          whatsappUrl: full.whatsappUrl ?? null,
-          youtubeUrl: full.youtubeUrl ?? null,
-          tiktokUrl: full.tiktokUrl ?? null,
-          facebookUrl: full.facebookUrl ?? null,
-        });
-        const socialB64 = Buffer.from(socialJson, 'utf8').toString('base64');
-        await supabase.from('stored_documents').upsert({
-          id: 'site_social_links_default',
-          category: 'brand_logo',
-          game: 'all',
-          season_id: 'default',
-          file_name: 'social-links.json',
-          mime_type: 'application/pdf',
-          file_size: Buffer.byteLength(socialJson, 'utf8'),
-          data_base64: socialB64,
-          uploaded_by: full.updatedBy,
-          created_at: now,
-        });
-      } catch {
-        // Non-fatal fallback
-      }
+      const socialJson = JSON.stringify({
+        whatsappUrl: full.whatsappUrl ?? null,
+        youtubeUrl: full.youtubeUrl ?? null,
+        tiktokUrl: full.tiktokUrl ?? null,
+        facebookUrl: full.facebookUrl ?? null,
+      });
+      const bannersJson = JSON.stringify({
+        pubgmBannerUrl: full.pubgmBannerUrl ?? null,
+        pubgmBannerFileId: full.pubgmBannerFileId ?? null,
+        mlBannerUrl: full.mlBannerUrl ?? null,
+        mlBannerFileId: full.mlBannerFileId ?? null,
+        ffBannerUrl: full.ffBannerUrl ?? null,
+        ffBannerFileId: full.ffBannerFileId ?? null,
+      });
 
-      // Persist per-game featured banner images in stored_documents so no SQL schema changes are needed
-      try {
-        const bannersJson = JSON.stringify({
-          pubgmBannerUrl: full.pubgmBannerUrl ?? null,
-          pubgmBannerFileId: full.pubgmBannerFileId ?? null,
-          mlBannerUrl: full.mlBannerUrl ?? null,
-          mlBannerFileId: full.mlBannerFileId ?? null,
-          ffBannerUrl: full.ffBannerUrl ?? null,
-          ffBannerFileId: full.ffBannerFileId ?? null,
-        });
-        const bannersB64 = Buffer.from(bannersJson, 'utf8').toString('base64');
-        await supabase.from('stored_documents').upsert({
-          id: 'site_game_banners_default',
-          category: 'brand_logo',
-          game: 'all',
-          season_id: 'default',
-          file_name: 'game-banners.json',
-          mime_type: 'application/pdf',
-          file_size: Buffer.byteLength(bannersJson, 'utf8'),
-          data_base64: bannersB64,
-          uploaded_by: full.updatedBy,
-          created_at: now,
-        });
-      } catch {
-        // Non-fatal fallback
-      }
-
-      const { error } = await supabase.from('site_settings').upsert(extendedPayload);
-      if (error) {
-        const errLow = error.message.toLowerCase();
-        if (
-          errLow.includes('favicon') ||
-          errLow.includes('whatsapp_url') ||
-          errLow.includes('youtube_url') ||
-          errLow.includes('tiktok_url') ||
-          errLow.includes('facebook_url') ||
-          errLow.includes('column')
-        ) {
-          const { error: fallbackErr } = await supabase
+      // Run all 3 upserts in parallel (cuts save time by ~3x)
+      const upsertSettingsTask = async () => {
+        if (siteSettingsHasExtendedColumns === false) {
+          const { error: fbErr } = await supabase!
             .from('site_settings')
             .upsert(basePayload);
-          assertOk(fallbackErr, 'site_settings.upsert');
-          siteSettingsCache = { value: full, expiresAt: Date.now() + CACHE_TTL_MS };
-          return full;
+          assertOk(fbErr, 'site_settings.upsert');
+          return;
         }
-      }
-      assertOk(error, 'site_settings.upsert');
-      siteSettingsCache = { value: full, expiresAt: Date.now() + CACHE_TTL_MS };
+        const { error } = await supabase!.from('site_settings').upsert(extendedPayload);
+        if (error) {
+          const errLow = error.message.toLowerCase();
+          if (
+            errLow.includes('favicon') ||
+            errLow.includes('whatsapp_url') ||
+            errLow.includes('youtube_url') ||
+            errLow.includes('tiktok_url') ||
+            errLow.includes('facebook_url') ||
+            errLow.includes('column')
+          ) {
+            siteSettingsHasExtendedColumns = false;
+            const { error: fallbackErr } = await supabase!
+              .from('site_settings')
+              .upsert(basePayload);
+            assertOk(fallbackErr, 'site_settings.upsert');
+            return;
+          }
+          assertOk(error, 'site_settings.upsert');
+        } else {
+          siteSettingsHasExtendedColumns = true;
+        }
+      };
+
+      const upsertDocsTask = async () => {
+        try {
+          await supabase!.from('stored_documents').upsert([
+            {
+              id: 'site_social_links_default',
+              category: 'brand_logo',
+              game: 'all',
+              season_id: 'default',
+              file_name: 'social-links.json',
+              mime_type: 'application/pdf',
+              file_size: Buffer.byteLength(socialJson, 'utf8'),
+              data_base64: Buffer.from(socialJson, 'utf8').toString('base64'),
+              uploaded_by: full.updatedBy,
+              created_at: now,
+            },
+            {
+              id: 'site_game_banners_default',
+              category: 'brand_logo',
+              game: 'all',
+              season_id: 'default',
+              file_name: 'game-banners.json',
+              mime_type: 'application/pdf',
+              file_size: Buffer.byteLength(bannersJson, 'utf8'),
+              data_base64: Buffer.from(bannersJson, 'utf8').toString('base64'),
+              uploaded_by: full.updatedBy,
+              created_at: now,
+            },
+          ]);
+        } catch {
+          // Non-fatal fallback
+        }
+      };
+
+      await Promise.all([upsertSettingsTask(), upsertDocsTask()]);
+      siteSettingsCache = { value: full, expiresAt: Date.now() + SETTINGS_CACHE_TTL_MS };
       return full;
     }
-    siteSettingsCache = { value: full, expiresAt: Date.now() + CACHE_TTL_MS };
+    siteSettingsCache = { value: full, expiresAt: Date.now() + SETTINGS_CACHE_TTL_MS };
     return full;
   },
 

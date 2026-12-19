@@ -224,7 +224,6 @@ export function TeamRegistrationModal({
             ? prev
             : [resp.season!, ...prev],
         );
-        void queryClient.invalidateQueries({ queryKey: ['seasons'] });
       }
       if (resp.team && resolvedSeasonId) {
         queryClient.setQueryData<Team[]>(
@@ -244,9 +243,6 @@ export function TeamRegistrationModal({
           (prev = []) => [resp.feedItem!, ...prev].slice(0, 40),
         );
       }
-      void queryClient.invalidateQueries({ queryKey: ['teams'] });
-      void queryClient.invalidateQueries({ queryKey: ['players'] });
-      void queryClient.invalidateQueries({ queryKey: ['activity_feed'] });
 
       setName('');
       setShortTag('');

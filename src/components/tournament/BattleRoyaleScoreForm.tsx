@@ -177,12 +177,6 @@ export function BattleRoyaleScoreForm({
         );
       }
 
-      // Non-blocking background sync
-      void queryClient.invalidateQueries({ queryKey: ['match_results'] });
-      void queryClient.invalidateQueries({ queryKey: ['match_player_logs'] });
-      void queryClient.invalidateQueries({ queryKey: ['players'] });
-      void queryClient.invalidateQueries({ queryKey: ['activity_feed'] });
-
       setKillInputs({});
       const nextRankAfterSave = (() => {
         for (let rank = 1; rank <= 30; rank += 1) {
@@ -209,17 +203,48 @@ export function BattleRoyaleScoreForm({
   };
 
   const handleDeleteResult = async (result: MatchResult) => {
+    const rKey = ['match_results', seasonId, game];
+    const lKey = ['match_player_logs', seasonId, game];
+    const pKey = ['players', seasonId, game];
+
+    const prevResults = queryClient.getQueryData<MatchResult[]>(rKey);
+    const prevLogs = queryClient.getQueryData<MatchPlayerLog[]>(lKey);
+    const prevPlayers = queryClient.getQueryData<Player[]>(pKey);
+
+    const removedLogs = (prevLogs ?? []).filter((l) => l.matchResultId === result.id);
+    const killMinusMap = new Map<string, number>();
+    for (const log of removedLogs) {
+      killMinusMap.set(log.playerId, (killMinusMap.get(log.playerId) ?? 0) + log.kills);
+    }
+
+    // Instant 0ms optimistic removal from UI
+    queryClient.setQueryData<MatchResult[]>(rKey, (prev = []) =>
+      prev.filter((r) => r.id !== result.id),
+    );
+    queryClient.setQueryData<MatchPlayerLog[]>(lKey, (prev = []) =>
+      prev.filter((l) => l.matchResultId !== result.id),
+    );
+    if (killMinusMap.size > 0) {
+      queryClient.setQueryData<Player[]>(pKey, (prev = []) =>
+        prev.map((p) => {
+          const minus = killMinusMap.get(p.id);
+          if (minus === undefined) return p;
+          return {
+            ...p,
+            totalKills: Math.max(0, p.totalKills - minus),
+            matchesPlayed: Math.max(0, p.matchesPlayed - 1),
+          };
+        }),
+      );
+    }
+
     try {
       await apiDelete(`/api/match-results/${encodeURIComponent(result.id)}`);
-      queryClient.setQueryData<MatchResult[]>(
-        ['match_results', seasonId, game],
-        (prev = []) => prev.filter((r) => r.id !== result.id),
-      );
-      void queryClient.invalidateQueries({ queryKey: ['match_results'] });
-      void queryClient.invalidateQueries({ queryKey: ['match_player_logs'] });
-      void queryClient.invalidateQueries({ queryKey: ['players'] });
       toast.info('Hasil Dihapus', `${result.teamName} (#${result.matchNumber}) telah dihapus.`);
     } catch (err) {
+      if (prevResults) queryClient.setQueryData(rKey, prevResults);
+      if (prevLogs) queryClient.setQueryData(lKey, prevLogs);
+      if (prevPlayers) queryClient.setQueryData(pKey, prevPlayers);
       const msg = err instanceof Error ? err.message : 'Gagal menghapus hasil.';
       toast.error('Gagal Menghapus', msg);
     }

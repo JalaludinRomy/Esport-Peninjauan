@@ -621,7 +621,6 @@ export function Dashboard({
           prev.map((row) => (row.id === target.id ? resp.season! : row)),
         );
       }
-      void queryClient.invalidateQueries({ queryKey: ['seasons'] });
       setEditingSeasonId(null);
       toast.success(
         `Data "${cleanName}" (Season ${Math.max(1, Math.floor(editSeasonNum))}) berhasil disimpan.`,
@@ -665,7 +664,6 @@ export function Dashboard({
           return [resp.season!, ...archivedPrev];
         });
       }
-      void queryClient.invalidateQueries({ queryKey: ['seasons'] });
       setSkMeta(null);
       toast.success(
         `Season ${seasonNumber} (${GAME_META[seasonGame].shortName}) berhasil dibuat dan diaktifkan.`,
@@ -679,26 +677,32 @@ export function Dashboard({
   };
 
   const handleActivateSeason = async (target: Season) => {
+    const prevSeasons = queryClient.getQueryData<Season[]>(['seasons']);
+    const targetGame = target.game ?? 'pubgm';
+    queryClient.setQueryData<Season[]>(['seasons'], (prev = []) =>
+      prev.map((s) => {
+        if (s.id === target.id) return { ...s, status: 'ACTIVE' };
+        if ((s.game ?? 'pubgm') === targetGame && s.status === 'ACTIVE') {
+          return { ...s, status: 'ARCHIVED' };
+        }
+        return s;
+      }),
+    );
     try {
       const resp = await apiPatch<{ ok: boolean; season?: Season }>(
         `/api/seasons/${encodeURIComponent(target.id)}`,
         { status: 'ACTIVE' },
       );
-      const targetGame = target.game ?? 'pubgm';
-      queryClient.setQueryData<Season[]>(['seasons'], (prev = []) =>
-        prev.map((s) => {
-          if (s.id === target.id) return resp.season ?? { ...s, status: 'ACTIVE' };
-          if ((s.game ?? 'pubgm') === targetGame && s.status === 'ACTIVE') {
-            return { ...s, status: 'ARCHIVED' };
-          }
-          return s;
-        }),
-      );
-      void queryClient.invalidateQueries({ queryKey: ['seasons'] });
+      if (resp.season) {
+        queryClient.setQueryData<Season[]>(['seasons'], (prev = []) =>
+          prev.map((s) => (s.id === target.id ? resp.season! : s)),
+        );
+      }
       toast.success(
         `${target.name} kini menjadi Season aktif untuk ${GAME_META[targetGame].shortName}.`,
       );
     } catch (err) {
+      if (prevSeasons) queryClient.setQueryData(['seasons'], prevSeasons);
       const msg = err instanceof Error ? err.message : 'Gagal mengaktifkan season.';
       toast.error(msg);
     }
@@ -708,6 +712,19 @@ export function Dashboard({
     target: Season,
     meta: { fileId: string; fileName: string; mimeType: DocumentMimeType },
   ) => {
+    const prevSeasons = queryClient.getQueryData<Season[]>(['seasons']);
+    queryClient.setQueryData<Season[]>(['seasons'], (prev = []) =>
+      prev.map((s) =>
+        s.id === target.id
+          ? {
+              ...s,
+              skFileId: meta.fileId,
+              skFileName: meta.fileName,
+              skMimeType: meta.mimeType,
+            }
+          : s,
+      ),
+    );
     try {
       const resp = await apiPatch<{ ok: boolean; season?: Season }>(
         `/api/seasons/${encodeURIComponent(target.id)}`,
@@ -717,35 +734,29 @@ export function Dashboard({
           skMimeType: meta.mimeType,
         },
       );
-      queryClient.setQueryData<Season[]>(['seasons'], (prev = []) =>
-        prev.map((s) =>
-          s.id === target.id
-            ? resp.season ?? {
-                ...s,
-                skFileId: meta.fileId,
-                skFileName: meta.fileName,
-                skMimeType: meta.mimeType,
-              }
-            : s,
-        ),
-      );
-      void queryClient.invalidateQueries({ queryKey: ['seasons'] });
+      if (resp.season) {
+        queryClient.setQueryData<Season[]>(['seasons'], (prev = []) =>
+          prev.map((s) => (s.id === target.id ? resp.season! : s)),
+        );
+      }
       toast.success(`SK Kepanitiaan berhasil ditautkan ke ${target.name}.`);
     } catch (err) {
+      if (prevSeasons) queryClient.setQueryData(['seasons'], prevSeasons);
       const msg = err instanceof Error ? err.message : 'Gagal menautkan SK.';
       toast.error(msg);
     }
   };
 
   const handleDeleteSeason = async (target: Season) => {
+    const prevSeasons = queryClient.getQueryData<Season[]>(['seasons']);
+    queryClient.setQueryData<Season[]>(['seasons'], (prev = []) =>
+      prev.filter((s) => s.id !== target.id),
+    );
     try {
       await apiDelete(`/api/seasons/${encodeURIComponent(target.id)}`);
-      queryClient.setQueryData<Season[]>(['seasons'], (prev = []) =>
-        prev.filter((s) => s.id !== target.id),
-      );
-      void queryClient.invalidateQueries({ queryKey: ['seasons'] });
       toast.success(`Season "${target.name}" berhasil dihapus.`);
     } catch (err) {
+      if (prevSeasons) queryClient.setQueryData(['seasons'], prevSeasons);
       const msg = err instanceof Error ? err.message : 'Gagal menghapus season.';
       toast.error(msg);
     }
@@ -766,7 +777,7 @@ export function Dashboard({
 
     setSavingPost(true);
     try {
-      await apiPost('/api/posts', {
+      const resp = await apiPost<{ id: string; post?: Post }>('/api/posts', {
         seasonId: targetSeason.id,
         game: postGame,
         title: cleanTitle,
@@ -776,7 +787,17 @@ export function Dashboard({
         coverFileId: postCoverMeta?.fileId ?? null,
         pinned: postPinned,
       });
-      void queryClient.invalidateQueries({ queryKey: ['posts'] });
+      if (resp.post) {
+        queryClient.setQueryData<Post[]>(['posts', targetSeason.id], (prev = []) => {
+          const next = [resp.post!, ...prev.filter((p) => p.id !== resp.post!.id)];
+          return next.sort((a, b) => {
+            if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+            return (b.createdAt ?? '').localeCompare(a.createdAt ?? '');
+          });
+        });
+      } else {
+        void queryClient.invalidateQueries({ queryKey: ['posts', targetSeason.id] });
+      }
       setPostTitle('');
       setPostContent('');
       setPostCoverMeta(null);
@@ -793,18 +814,25 @@ export function Dashboard({
   };
 
   const handleTogglePostPinned = async (post: Post) => {
+    const key = ['posts', targetSeason?.id ?? null];
+    const prevPosts = queryClient.getQueryData<Post[]>(key);
+    queryClient.setQueryData<Post[]>(key, (prev = []) =>
+      prev
+        .map((p) => (p.id === post.id ? { ...p, pinned: !post.pinned } : p))
+        .sort((a, b) => {
+          if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+          return (b.createdAt ?? '').localeCompare(a.createdAt ?? '');
+        }),
+    );
     try {
       await apiPatch(`/api/posts/${encodeURIComponent(post.id)}`, {
         pinned: !post.pinned,
       });
-      queryClient.setQueryData<Post[]>(['posts', targetSeason?.id ?? null], (prev = []) =>
-        prev.map((p) => (p.id === post.id ? { ...p, pinned: !post.pinned } : p)),
-      );
-      void queryClient.invalidateQueries({ queryKey: ['posts'] });
       toast.success(
         !post.pinned ? 'Pengumuman disematkan di atas.' : 'Sematan pengumuman dilepas.',
       );
     } catch (err) {
+      if (prevPosts) queryClient.setQueryData(key, prevPosts);
       const msg =
         err instanceof Error ? err.message : 'Gagal memperbarui pengumuman.';
       toast.error(msg);
@@ -812,14 +840,16 @@ export function Dashboard({
   };
 
   const handleDeletePost = async (postId: string) => {
+    const key = ['posts', targetSeason?.id ?? null];
+    const prevPosts = queryClient.getQueryData<Post[]>(key);
+    queryClient.setQueryData<Post[]>(key, (prev = []) =>
+      prev.filter((p) => p.id !== postId),
+    );
     try {
       await apiDelete(`/api/posts/${encodeURIComponent(postId)}`);
-      queryClient.setQueryData<Post[]>(['posts', targetSeason?.id ?? null], (prev = []) =>
-        prev.filter((p) => p.id !== postId),
-      );
-      void queryClient.invalidateQueries({ queryKey: ['posts'] });
       toast.success('Pengumuman dihapus dari Halaman Utama.');
     } catch (err) {
+      if (prevPosts) queryClient.setQueryData(key, prevPosts);
       const msg =
         err instanceof Error ? err.message : 'Gagal menghapus pengumuman.';
       toast.error(msg);
@@ -855,7 +885,6 @@ export function Dashboard({
               : pl,
           ),
       );
-      void queryClient.invalidateQueries({ queryKey: ['players'] });
       const destLabel =
         uploaded.source === 'google_drive' ? 'Google Drive' : 'Penyimpanan Web';
       toast.success(
@@ -871,20 +900,24 @@ export function Dashboard({
   };
 
   const handleDeleteTeam = async (teamId: string) => {
+    const tKey = ['teams', targetSeason?.id ?? null, selectedGame];
+    const pKey = ['players', targetSeason?.id ?? null, selectedGame];
+    const prevTeams = queryClient.getQueryData<{ id: string }[]>(tKey);
+    const prevPlayers = queryClient.getQueryData<Player[]>(pKey);
+
+    queryClient.setQueryData(tKey, (prev: { id: string }[] = []) =>
+      prev.filter((t) => t.id !== teamId),
+    );
+    queryClient.setQueryData<Player[]>(pKey, (prev = []) =>
+      prev.filter((p) => p.teamId !== teamId),
+    );
+
     try {
       await apiDelete(`/api/teams/${encodeURIComponent(teamId)}`);
-      queryClient.setQueryData(
-        ['teams', targetSeason?.id ?? null, selectedGame],
-        (prev: { id: string }[] = []) => prev.filter((t) => t.id !== teamId),
-      );
-      queryClient.setQueryData<Player[]>(
-        ['players', targetSeason?.id ?? null, selectedGame],
-        (prev = []) => prev.filter((p) => p.teamId !== teamId),
-      );
-      void queryClient.invalidateQueries({ queryKey: ['teams'] });
-      void queryClient.invalidateQueries({ queryKey: ['players'] });
       toast.success('Tim berhasil dihapus dari pendaftaran.');
     } catch (err) {
+      if (prevTeams) queryClient.setQueryData(tKey, prevTeams);
+      if (prevPlayers) queryClient.setQueryData(pKey, prevPlayers);
       const msg = err instanceof Error ? err.message : 'Gagal menghapus tim.';
       toast.error(msg);
     }

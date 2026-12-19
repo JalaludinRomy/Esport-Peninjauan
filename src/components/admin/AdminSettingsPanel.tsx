@@ -484,7 +484,6 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
         facebookUrl: nextFacebook,
       });
       queryClient.setQueryData(['site_settings'], saved);
-      void queryClient.invalidateQueries({ queryKey: ['site_settings'] });
       const msg =
         customToastTitle ??
         'Identitas web, logo, dan tautan sosial media footer berhasil disimpan.';

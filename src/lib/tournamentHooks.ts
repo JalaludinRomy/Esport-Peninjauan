@@ -84,17 +84,19 @@ export function useAuthSession(): AuthSessionState {
   };
 }
 
-const POLL_INTERVAL_SLOW = supabaseBrowserClient ? 45_000 : 22_000;
-const POLL_INTERVAL_SETTINGS = supabaseBrowserClient ? 60_000 : 35_000;
+const POLL_INTERVAL_SLOW = supabaseBrowserClient ? 120_000 : 35_000;
+const POLL_INTERVAL_SETTINGS = supabaseBrowserClient ? 180_000 : 60_000;
+const REALTIME_DEBOUNCE_MS = 350;
 
 export function useSiteSettingsRealtime() {
   useSupabaseTableSync('site_settings', ['site_settings']);
   return useQuery<SiteSettings>({
     queryKey: ['site_settings'],
     queryFn: () => apiGet<SiteSettings>('/api/settings'),
-    staleTime: 30_000,
+    staleTime: 60_000,
     refetchInterval: POLL_INTERVAL_SETTINGS,
     refetchIntervalInBackground: false,
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -102,6 +104,7 @@ interface SharedRealtimeEntry {
   channel: ReturnType<NonNullable<typeof supabaseBrowserClient>['channel']>;
   refCount: number;
   listeners: Set<() => void>;
+  timer: ReturnType<typeof setTimeout> | null;
 }
 
 const sharedRealtimeRegistry = new Map<string, SharedRealtimeEntry>();
@@ -125,18 +128,30 @@ export function useSupabaseTableSync(tableName: string, queryKey: unknown[]) {
       try {
         const uniqueTopic = `rt-${tableName}-${++realtimeChannelSeq}`;
         const listeners = new Set<() => void>([invalidate]);
+        const createdEntry: SharedRealtimeEntry = {
+          channel: null as unknown as SharedRealtimeEntry['channel'],
+          refCount: 1,
+          listeners,
+          timer: null,
+        };
         const channel = client
           .channel(uniqueTopic)
           .on(
             'postgres_changes',
             { event: '*', schema: 'public', table: tableName },
             () => {
-              listeners.forEach((fn) => fn());
+              // Coalesce burst DB writes (e.g. 1 team + 5 players) into a single refetch
+              if (createdEntry.timer) clearTimeout(createdEntry.timer);
+              createdEntry.timer = setTimeout(() => {
+                createdEntry.timer = null;
+                createdEntry.listeners.forEach((fn) => fn());
+              }, REALTIME_DEBOUNCE_MS);
             },
           )
           .subscribe();
 
-        entry = { channel, refCount: 1, listeners };
+        createdEntry.channel = channel;
+        entry = createdEntry;
         sharedRealtimeRegistry.set(registryKey, entry);
       } catch {
         return;
@@ -151,6 +166,10 @@ export function useSupabaseTableSync(tableName: string, queryKey: unknown[]) {
       activeEntry.listeners.delete(invalidate);
       activeEntry.refCount -= 1;
       if (activeEntry.refCount <= 0) {
+        if (activeEntry.timer) {
+          clearTimeout(activeEntry.timer);
+          activeEntry.timer = null;
+        }
         sharedRealtimeRegistry.delete(registryKey);
         try {
           void client.removeChannel(activeEntry.channel);
@@ -167,9 +186,10 @@ export function useSeasonsRealtime() {
   return useQuery<Season[]>({
     queryKey: ['seasons'],
     queryFn: () => apiGet<Season[]>('/api/seasons'),
-    staleTime: 25_000,
+    staleTime: 45_000,
     refetchInterval: POLL_INTERVAL_SLOW,
     refetchIntervalInBackground: false,
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -180,9 +200,10 @@ export function usePostsRealtime(seasonId: string | null, enabled = true) {
     queryFn: () =>
       apiGet<Post[]>(`/api/posts?seasonId=${encodeURIComponent(seasonId ?? '')}`),
     enabled: Boolean(seasonId) && enabled,
-    staleTime: 20_000,
+    staleTime: 30_000,
     refetchInterval: POLL_INTERVAL_SLOW,
     refetchIntervalInBackground: false,
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -200,9 +221,10 @@ export function useTeamsRealtime(
       return apiGet<Team[]>(`/api/teams?${qs.toString()}`);
     },
     enabled: Boolean(seasonId) && enabled,
-    staleTime: 20_000,
+    staleTime: 30_000,
     refetchInterval: POLL_INTERVAL_SLOW,
     refetchIntervalInBackground: false,
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -220,9 +242,10 @@ export function usePlayersRealtime(
       return apiGet<Player[]>(`/api/players?${qs.toString()}`);
     },
     enabled: Boolean(seasonId) && enabled,
-    staleTime: 20_000,
+    staleTime: 30_000,
     refetchInterval: POLL_INTERVAL_SLOW,
     refetchIntervalInBackground: false,
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -242,9 +265,10 @@ export function useMatchResultsRealtime(
       return apiGet<MatchResult[]>(`/api/match-results?${qs.toString()}`);
     },
     enabled: Boolean(seasonId) && enabled,
-    staleTime: 15_000,
+    staleTime: 25_000,
     refetchInterval: POLL_INTERVAL_SLOW,
     refetchIntervalInBackground: false,
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -263,9 +287,10 @@ export function useMatchPlayerLogsRealtime(
       return apiGet<MatchPlayerLog[]>(`/api/match-player-logs?${qs.toString()}`);
     },
     enabled: Boolean(seasonId) && enabled,
-    staleTime: 20_000,
+    staleTime: 30_000,
     refetchInterval: POLL_INTERVAL_SLOW,
     refetchIntervalInBackground: false,
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -278,9 +303,10 @@ export function useMlBracketsRealtime(seasonId: string | null, enabled = true) {
         `/api/ml-brackets?seasonId=${encodeURIComponent(seasonId ?? '')}`,
       ),
     enabled: Boolean(seasonId) && enabled,
-    staleTime: 15_000,
+    staleTime: 25_000,
     refetchInterval: POLL_INTERVAL_SLOW,
     refetchIntervalInBackground: false,
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -293,9 +319,10 @@ export function useActivityFeedRealtime(seasonId: string | null, enabled = true)
         `/api/activity-feed?seasonId=${encodeURIComponent(seasonId ?? '')}`,
       ),
     enabled: Boolean(seasonId) && enabled,
-    staleTime: 20_000,
+    staleTime: 30_000,
     refetchInterval: POLL_INTERVAL_SLOW,
     refetchIntervalInBackground: false,
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -304,7 +331,8 @@ export function useCommitteeUsersRealtime(enabled: boolean) {
     queryKey: ['committee_users'],
     queryFn: () => apiGet<CommitteeUser[]>('/api/committee'),
     enabled,
-    staleTime: 30_000,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -323,8 +351,9 @@ export function useNotificationsFeed() {
   return useQuery<NotificationItem[]>({
     queryKey: ['notifications_feed'],
     queryFn: () => apiGet<NotificationItem[]>('/api/notifications'),
-    staleTime: 25_000,
+    staleTime: 45_000,
     refetchInterval: POLL_INTERVAL_SETTINGS,
     refetchIntervalInBackground: false,
+    refetchOnWindowFocus: false,
   });
 }

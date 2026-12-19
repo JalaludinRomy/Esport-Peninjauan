@@ -72,17 +72,30 @@ export function SkPanitiaManager({
     target: Season,
     meta: { fileId: string; fileName: string; mimeType: DocumentMimeType },
   ) => {
+    const prevSeasons = queryClient.getQueryData<Season[]>(['seasons']);
+    queryClient.setQueryData<Season[]>(['seasons'], (prev = []) =>
+      prev.map((s) =>
+        s.id === target.id
+          ? {
+              ...s,
+              skFileId: meta.fileId,
+              skFileName: meta.fileName,
+              skMimeType: meta.mimeType,
+            }
+          : s,
+      ),
+    );
     try {
       await apiPatch(`/api/seasons/${encodeURIComponent(target.id)}`, {
         skFileId: meta.fileId,
         skFileName: meta.fileName,
         skMimeType: meta.mimeType,
       });
-      await queryClient.invalidateQueries({ queryKey: ['seasons'] });
       const msg = `SK Kepanitiaan "${meta.fileName}" berhasil ditautkan ke ${target.name}.`;
       onStatusMessage(msg);
       toast.success('SK Kepanitiaan tersimpan', `Dokumen "${meta.fileName}" ditautkan ke ${target.name}.`);
     } catch (err) {
+      if (prevSeasons) queryClient.setQueryData(['seasons'], prevSeasons);
       const msg = err instanceof Error ? err.message : 'Gagal menautkan dokumen SK.';
       onErrorMessage(msg);
       toast.error('Gagal menautkan SK', msg);
@@ -105,7 +118,11 @@ export function SkPanitiaManager({
 
     setCreatingComm(true);
     try {
-      await apiPost('/api/committee', {
+      const resp = await apiPost<{
+        id: string;
+        username: string;
+        user?: CommitteeUser;
+      }>('/api/committee', {
         username: cleanUsername || cleanEmail,
         email: cleanEmail || undefined,
         password: commPassword,
@@ -114,7 +131,14 @@ export function SkPanitiaManager({
         role: commRole,
         skReference: commSkRef.trim() || 'SK-EP-2026',
       });
-      await queryClient.invalidateQueries({ queryKey: ['committee_users'] });
+      if (resp.user) {
+        queryClient.setQueryData<CommitteeUser[]>(
+          ['committee_users'],
+          (prev = []) => [resp.user!, ...prev.filter((u) => u.id !== resp.user!.id)],
+        );
+      } else {
+        void queryClient.invalidateQueries({ queryKey: ['committee_users'] });
+      }
       setCommUsername('');
       setCommEmail('');
       setCommPassword('');
@@ -132,13 +156,17 @@ export function SkPanitiaManager({
   };
 
   const handleToggleCommitteeActive = async (id: string, nextActive: boolean) => {
+    const prevUsers = queryClient.getQueryData<CommitteeUser[]>(['committee_users']);
+    queryClient.setQueryData<CommitteeUser[]>(['committee_users'], (prev = []) =>
+      prev.map((u) => (u.id === id ? { ...u, active: nextActive } : u)),
+    );
     try {
       await apiPatch(`/api/committee/${encodeURIComponent(id)}`, {
         active: nextActive,
       });
-      await queryClient.invalidateQueries({ queryKey: ['committee_users'] });
       toast.info(nextActive ? 'Akun panitia diaktifkan' : 'Akun panitia dinonaktifkan');
     } catch (err) {
+      if (prevUsers) queryClient.setQueryData(['committee_users'], prevUsers);
       const msg = err instanceof Error ? err.message : 'Gagal mengubah status akun.';
       onErrorMessage(msg);
       toast.error('Gagal mengubah status akun', msg);
@@ -202,8 +230,25 @@ export function SkPanitiaManager({
           ['committee_users'],
           (prev = []) => prev.map((row) => (row.id === id ? resp.user! : row)),
         );
+      } else {
+        queryClient.setQueryData<CommitteeUser[]>(
+          ['committee_users'],
+          (prev = []) =>
+            prev.map((row) =>
+              row.id === id
+                ? {
+                    ...row,
+                    displayName: cleanName,
+                    username: cleanUser,
+                    email: cleanEmail,
+                    role: editRole,
+                    skReference: cleanSk,
+                    active: editActive,
+                  }
+                : row,
+            ),
+        );
       }
-      await queryClient.invalidateQueries({ queryKey: ['committee_users'] });
       setEditTargetId(null);
       setEditPassword('');
       const msg = `Akun ${cleanName} (${ROLE_LABELS[editRole]}) berhasil diperbarui.`;

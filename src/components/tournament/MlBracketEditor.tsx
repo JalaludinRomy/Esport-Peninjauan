@@ -49,9 +49,10 @@ export function MlBracketEditor({
   const [editTeamBId, setEditTeamBId] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const refreshBrackets = () => {
-    void queryClient.invalidateQueries({ queryKey: ['ml_brackets'] });
-    void queryClient.invalidateQueries({ queryKey: ['activity_feed'] });
+  const refreshBrackets = (targetSeasonId?: string | null) => {
+    const sid = targetSeasonId ?? seasonId;
+    void queryClient.invalidateQueries({ queryKey: ['ml_brackets', sid] });
+    void queryClient.invalidateQueries({ queryKey: ['activity_feed', sid] });
   };
 
   const syncResolvedSeason = (season?: Season | null) => {
@@ -59,18 +60,26 @@ export function MlBracketEditor({
     queryClient.setQueryData<Season[]>(['seasons'], (prev = []) =>
       prev.some((s) => s.id === season.id) ? prev : [season, ...prev],
     );
-    void queryClient.invalidateQueries({ queryKey: ['seasons'] });
   };
 
   const handleGenerateTemplate = async () => {
     setSaving(true);
     try {
-      const resp = await apiPost<{ ok: boolean; season?: Season | null }>(
-        '/api/ml-brackets/template',
-        { seasonId: seasonId || 'auto' },
-      );
+      const resp = await apiPost<{
+        ok: boolean;
+        season?: Season | null;
+        matches?: MlBracketMatch[];
+      }>('/api/ml-brackets/template', { seasonId: seasonId || 'auto' });
       syncResolvedSeason(resp.season);
-      refreshBrackets();
+      const targetSid = resp.season?.id ?? seasonId;
+      if (resp.matches && resp.matches.length > 0 && targetSid) {
+        queryClient.setQueryData<MlBracketMatch[]>(
+          ['ml_brackets', targetSid],
+          (prev = []) => [...prev, ...resp.matches!],
+        );
+      } else {
+        refreshBrackets(targetSid);
+      }
       toast.success('Template sket ML dibuat', 'Match Semi Final & Grand Final siap diisi.');
     } catch (err) {
       toast.error(
@@ -86,24 +95,33 @@ export function MlBracketEditor({
     e.preventDefault();
     setSaving(true);
     try {
-      const resp = await apiPost<{ id: string; season?: Season | null }>(
-        '/api/ml-brackets',
-        {
-          seasonId: seasonId || 'auto',
-          stage,
-          roundOrder,
-          slotIndex: matches.length,
-          matchLabel: matchLabel.trim() || 'Match MLBB',
-          bestOf,
-          scheduleTime: scheduleTime.trim() || 'Segera',
-          teamAId: teamAId || null,
-          teamBId: teamBId || null,
-          nextMatchId: nextMatchId || null,
-          nextSlot: nextMatchId ? nextSlot : null,
-        },
-      );
+      const resp = await apiPost<{
+        id: string;
+        season?: Season | null;
+        match?: MlBracketMatch;
+      }>('/api/ml-brackets', {
+        seasonId: seasonId || 'auto',
+        stage,
+        roundOrder,
+        slotIndex: matches.length,
+        matchLabel: matchLabel.trim() || 'Match MLBB',
+        bestOf,
+        scheduleTime: scheduleTime.trim() || 'Segera',
+        teamAId: teamAId || null,
+        teamBId: teamBId || null,
+        nextMatchId: nextMatchId || null,
+        nextSlot: nextMatchId ? nextSlot : null,
+      });
       syncResolvedSeason(resp.season);
-      refreshBrackets();
+      const targetSid = resp.season?.id ?? seasonId;
+      if (resp.match && targetSid) {
+        queryClient.setQueryData<MlBracketMatch[]>(
+          ['ml_brackets', targetSid],
+          (prev = []) => [...prev, resp.match!],
+        );
+      } else {
+        refreshBrackets(targetSid);
+      }
       setCreating(false);
       toast.success('Node sket ditambahkan', matchLabel.trim() || 'Match MLBB');
     } catch (err) {
@@ -193,7 +211,6 @@ export function MlBracketEditor({
           }),
       );
 
-      refreshBrackets();
       setEditingId(null);
       toast.success(
         'Skor bracket disimpan',
@@ -212,15 +229,16 @@ export function MlBracketEditor({
   };
 
   const handleDeleteMatch = async (matchId: string) => {
+    const key = ['ml_brackets', seasonId];
+    const prevMatches = queryClient.getQueryData<MlBracketMatch[]>(key);
+    queryClient.setQueryData<MlBracketMatch[]>(key, (prev = []) =>
+      prev.filter((row) => row.id !== matchId),
+    );
     try {
       await apiDelete(`/api/ml-brackets/${encodeURIComponent(matchId)}`);
-      queryClient.setQueryData<MlBracketMatch[]>(
-        ['ml_brackets', seasonId],
-        (prev = []) => prev.filter((row) => row.id !== matchId),
-      );
-      refreshBrackets();
       toast.info('Match bracket dihapus');
     } catch (err) {
+      if (prevMatches) queryClient.setQueryData(key, prevMatches);
       toast.error(
         'Gagal menghapus match',
         err instanceof Error ? err.message : undefined,

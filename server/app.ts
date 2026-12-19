@@ -1377,19 +1377,31 @@ export function createApiApp(): express.Express {
         const id =
           existing?.id ?? `acc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
-        await dbStore.upsertCommitteeAccount({
+        const createdUser = {
           id,
           username: resolvedUsername,
           email: resolvedEmail,
           displayName: (displayName || resolvedUsername.split('@')[0]).slice(0, 100),
-          passwordHash,
           role: role as CommitteeRole,
           skReference: skReference.slice(0, 120) || 'SK-EP-2026',
           active: true,
           assignedBy: req.authUser!.sub,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+        await dbStore.upsertCommitteeAccount({
+          id: createdUser.id,
+          username: createdUser.username,
+          email: createdUser.email,
+          displayName: createdUser.displayName,
+          passwordHash,
+          role: createdUser.role,
+          skReference: createdUser.skReference,
+          active: createdUser.active,
+          assignedBy: createdUser.assignedBy,
         });
 
-        res.status(201).json({ id, username: resolvedUsername });
+        res.status(201).json({ id, username: resolvedUsername, user: createdUser });
       } catch (err) {
         console.error('[POST /api/committee]', err);
         res.status(500).json({ error: 'Gagal menyimpan akun panitia.' });
@@ -1596,7 +1608,8 @@ export function createApiApp(): express.Express {
         }
 
         const id = `post_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-        await dbStore.createPost({
+        const nowIso = new Date().toISOString();
+        const createdPost = {
           id,
           seasonId,
           game: game as GameSlug | 'all',
@@ -1608,8 +1621,11 @@ export function createApiApp(): express.Express {
           pinned,
           authorName: req.authUser!.displayName,
           createdBy: req.authUser!.sub,
-        });
-        res.status(201).json({ id });
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+        await dbStore.createPost(createdPost);
+        res.status(201).json({ id, post: createdPost });
       } catch (err) {
         console.error('[POST /api/posts]', err);
         res.status(500).json({ error: 'Gagal mempublikasikan postingan.' });
@@ -2220,7 +2236,7 @@ export function createApiApp(): express.Express {
         ];
 
         await dbStore.insertMlBrackets(matches);
-        res.status(201).json({ ok: true, season: resolvedSeason });
+        res.status(201).json({ ok: true, season: resolvedSeason, matches });
       } catch (err) {
         console.error('[POST /api/ml-brackets/template]', err);
         res.status(500).json({ error: 'Gagal membuat template bracket.' });
@@ -2270,33 +2286,32 @@ export function createApiApp(): express.Express {
       const teamB = mlTeams.find((t) => t.id === teamBId);
       const id = `ml_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
-      await dbStore.insertMlBrackets([
-        {
-          id,
-          seasonId,
-          stage: stage as BracketStage,
-          roundOrder,
-          slotIndex,
-          matchLabel,
-          bestOf,
-          scheduleTime,
-          teamAId: teamA?.id ?? null,
-          teamAName: teamA?.name ?? 'TBD Tim A',
-          teamBId: teamB?.id ?? null,
-          teamBName: teamB?.name ?? 'TBD Tim B',
-          scoreA: 0,
-          scoreB: 0,
-          winnerId: null,
-          winnerName: null,
-          nextMatchId,
-          nextSlot: nextMatchId ? nextSlot : null,
-          status: 'WAITING',
-          mvpPlayerName: null,
-          updatedBy: req.authUser!.sub,
-        },
-      ]);
+      const createdMatch: MlBracketMatch = {
+        id,
+        seasonId,
+        stage: stage as BracketStage,
+        roundOrder,
+        slotIndex,
+        matchLabel,
+        bestOf,
+        scheduleTime,
+        teamAId: teamA?.id ?? null,
+        teamAName: teamA?.name ?? 'TBD Tim A',
+        teamBId: teamB?.id ?? null,
+        teamBName: teamB?.name ?? 'TBD Tim B',
+        scoreA: 0,
+        scoreB: 0,
+        winnerId: null,
+        winnerName: null,
+        nextMatchId,
+        nextSlot: nextMatchId ? nextSlot : null,
+        status: 'WAITING',
+        mvpPlayerName: null,
+        updatedBy: req.authUser!.sub,
+      };
+      await dbStore.insertMlBrackets([createdMatch]);
 
-      res.status(201).json({ id, season: resolvedSeason });
+      res.status(201).json({ id, season: resolvedSeason, match: createdMatch });
     } catch (err) {
       console.error('[POST /api/ml-brackets]', err);
       res.status(500).json({ error: 'Gagal menambahkan match bracket.' });
