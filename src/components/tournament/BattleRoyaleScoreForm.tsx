@@ -263,338 +263,354 @@ export function BattleRoyaleScoreForm({
     <div className="space-y-5">
       <TournamentScoringGuide game={game} />
 
-      <div className="space-y-6">
-        {/* Input Form */}
-        <form
-          onSubmit={handleSubmit}
-          className="bg-white dark:bg-[#121826] rounded-3xl p-6 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-5 min-w-0"
-        >
-          <div>
-            <h3 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
-              Input Skor {meta.unitLabel} — {meta.name}
-            </h3>
-            <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-              Poin otomatis dihitung dan langsung tayang real-time
-            </p>
-          </div>
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
+      {/* Input Form (Locked player kill scroll area) */}
+      <form
+        onSubmit={handleSubmit}
+        className="lg:col-span-2 bg-white dark:bg-[#121826] rounded-3xl p-6 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-4 min-w-0"
+      >
+        <div>
+          <h3 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
+            Input Skor {meta.unitLabel} — {meta.name}
+          </h3>
+          <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+            Poin otomatis dihitung dan langsung tayang real-time
+          </p>
+        </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-            <div className="space-y-4 min-w-0">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
-                    {meta.unitLabel} Ke-
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={50}
-                    value={matchNumber}
-                    onChange={(e) => {
-                      const nextMatch = Math.max(1, Number(e.target.value) || 1);
-                      setMatchNumber(nextMatch);
-                      const usedRanks = new Set(
-                        results
-                          .filter((r) => r.matchNumber === nextMatch)
-                          .map((r) => r.placement),
-                      );
-                      for (let rank = 1; rank <= 30; rank += 1) {
-                        if (!usedRanks.has(rank)) {
-                          setPlacement(rank);
-                          break;
-                        }
-                      }
-                    }}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] text-sm text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular outline-none border border-transparent focus:border-[#8652F0]"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
-                    Map
-                  </label>
-                  <select
-                    value={mapName}
-                    onChange={(e) => setMapName(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none border border-transparent focus:border-[#8652F0]"
-                  >
-                    {meta.maps.map((m) => (
-                      <option key={m} value={m}>
-                        {m}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div className="col-span-2 space-y-1">
-                  <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
-                    Pilih Tim
-                  </label>
-                  <select
-                    value={activeTeamId}
-                    onChange={(e) => {
-                      setSelectedTeamId(e.target.value);
-                      setKillInputs({});
-                    }}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none truncate border border-transparent focus:border-[#8652F0]"
-                  >
-                    {teams.length === 0 ? (
-                      <option value="">Belum ada tim terdaftar</option>
-                    ) : (
-                      teams.map((t) => {
-                        const done = submittedTeamIdsForMatch.has(t.id);
-                        return (
-                          <option key={t.id} value={t.id}>
-                            {done ? '✓ ' : ''}
-                            {t.name} ({t.shortTag}){done ? ' — Sudah Diinput' : ''}
-                          </option>
-                        );
-                      })
-                    )}
-                  </select>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
-                    Peringkat
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={20}
-                    value={placement}
-                    onChange={(e) => setPlacement(Number(e.target.value))}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] text-sm text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular font-bold outline-none border border-transparent focus:border-[#8652F0]"
-                  />
-                </div>
-              </div>
-
-              {isDuplicateForTeam && selectedTeam && (
-                <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-xs font-medium text-amber-800 dark:text-amber-300 flex items-start gap-2">
-                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>
-                    Tim <strong>{selectedTeam.name}</strong> sudah diinput pada{' '}
-                    <strong>
-                      {meta.unitLabel} #{Math.max(1, Math.floor(matchNumber))}
-                    </strong>
-                    . Ubah nomor match atau hapus entri lama di tabel di bawah untuk mengganti nilai.
-                  </span>
-                </div>
-              )}
-
-              {collisionTeamForPlacement && (
-                <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-xs font-medium text-amber-800 dark:text-amber-300 flex items-start justify-between gap-2">
-                  <div className="flex items-start gap-2">
-                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                    <span>
-                      Rank <strong>#{cleanPlacement}</strong> pada{' '}
-                      <strong>
-                        {meta.unitLabel} #{Math.max(1, Math.floor(matchNumber))}
-                      </strong>{' '}
-                      sudah diisi oleh <strong>{collisionTeamForPlacement}</strong>.
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setPlacement(nextAvailablePlacement)}
-                    className="px-2.5 py-1 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-bold shrink-0 cursor-pointer"
-                  >
-                    Pakai #{nextAvailablePlacement}
-                  </button>
-                </div>
-              )}
-
-              {takenPlacementsForMatch.size > 0 && (
-                <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] font-mono-tabular">
-                  Rank terisi ({meta.unitLabel} #{Math.max(1, Math.floor(matchNumber))}):{' '}
-                  {Array.from(takenPlacementsForMatch.entries())
-                    .sort((a, b) => a[0] - b[0])
-                    .map(([r]) => `#${r}`)
-                    .join(', ')}
-                </p>
-              )}
-
-              <div className="rounded-2xl ep-hero-gradient text-white p-4 flex items-center justify-between shadow-sm">
-                <div className="space-y-0.5 min-w-0">
-                  <p className="text-[11px] text-white/80">Perhitungan Poin Otomatis</p>
-                  <p className="text-xs font-mono-tabular truncate">
-                    Posisi {previewScore.placementPoints} + Kill {previewScore.killPoints}
-                    {previewScore.isWinner ? ` · ${meta.winLabel}!` : ''}
-                  </p>
-                </div>
-                <div className="text-right shrink-0">
-                  <p className="text-2xl font-display font-extrabold font-mono-tabular text-[#50F020]">
-                    {previewScore.totalPoints}
-                  </p>
-                  <p className="text-[10px] text-white/75">Total Poin</p>
-                </div>
-              </div>
-            </div>
-
-            {/* Per-player kill inputs with locked scroll container */}
-            <div className="space-y-3 min-w-0">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
-                  Jumlah Kill Per Pemain
-                </label>
-                <span className="text-xs font-mono-tabular text-[#EA580C] dark:text-[#FB923C] font-bold">
-                  Total Kill: {totalTeamKills}
-                </span>
-              </div>
-
-              <div className="h-[196px] min-h-[196px] max-h-[196px] overflow-y-auto space-y-2 pr-1">
-                {teamPlayers.length === 0 ? (
-                  [1, 2, 3, 4].map((slotNo) => (
-                    <div
-                      key={`empty-kill-slot-${slotNo}`}
-                      className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-dashed border-[#CBD5E1] dark:border-[#334155] opacity-70"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs font-bold text-[#64748B] dark:text-[#94A3B8] truncate">
-                          {slotNo === 1 ? 'Menunggu data roster tim' : `Slot Pemain #${slotNo}`}
-                        </p>
-                        <p className="text-[11px] text-[#94A3B8] truncate">Roster</p>
-                      </div>
-                      <span className="w-20 shrink-0 px-3 py-1.5 rounded-lg bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] text-right font-mono-tabular text-xs font-bold text-[#94A3B8]">
-                        0
-                      </span>
-                    </div>
-                  ))
-                ) : (
-                  teamPlayers.map((p) => (
-                    <div
-                      key={p.id}
-                      className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B]"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p
-                          title={p.nickname}
-                          className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
-                        >
-                          {p.nickname}
-                        </p>
-                        <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate">
-                          {p.roleInTeam}
-                        </p>
-                      </div>
-                      <input
-                        type="number"
-                        min={0}
-                        max={40}
-                        value={killInputs[p.id] ?? 0}
-                        onChange={(e) =>
-                          setKillInputs((prev) => ({
-                            ...prev,
-                            [p.id]: Math.max(0, Number(e.target.value)),
-                          }))
-                        }
-                        className="w-20 shrink-0 px-3 py-1.5 rounded-lg bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#334155] text-right font-mono-tabular text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#8652F0]"
-                      />
-                    </div>
-                  ))
-                )}
-              </div>
-
-              <button
-                type="submit"
-                disabled={
-                  saving ||
-                  !seasonId ||
-                  teams.length === 0 ||
-                  isDuplicateForTeam ||
-                  Boolean(collisionTeamForPlacement)
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+              {meta.unitLabel} Ke-
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={50}
+              value={matchNumber}
+              onChange={(e) => {
+                const nextMatch = Math.max(1, Number(e.target.value) || 1);
+                setMatchNumber(nextMatch);
+                const usedRanks = new Set(
+                  results
+                    .filter((r) => r.matchNumber === nextMatch)
+                    .map((r) => r.placement),
+                );
+                for (let rank = 1; rank <= 30; rank += 1) {
+                  if (!usedRanks.has(rank)) {
+                    setPlacement(rank);
+                    break;
+                  }
                 }
-                className={`w-full py-3 rounded-full text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer ${submitBtnClass}`}
-              >
-                {saving
-                  ? 'Menyimpan Skor...'
-                  : isDuplicateForTeam
-                    ? `Skor ${meta.unitLabel} #${Math.max(1, Math.floor(matchNumber))} Sudah Diinput`
-                    : collisionTeamForPlacement
-                      ? `Peringkat #${cleanPlacement} Sudah Terisi`
-                      : `Simpan Skor ${meta.unitLabel}`}
-              </button>
-            </div>
-          </div>
-        </form>
-
-        {/* Match Results Audit List */}
-        <div className="bg-white dark:bg-[#121826] rounded-3xl p-6 sm:p-7 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-5 min-w-0">
-          <div>
-            <h3 className="text-lg font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
-              Riwayat Skor {meta.unitLabel} ({sortedResults.length})
-            </h3>
-            <p className="text-xs sm:text-[13px] text-[#64748B] dark:text-[#94A3B8] mt-0.5">
-              Periksa atau hapus entri jika terjadi kesalahan pengisian.
-            </p>
+              }}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] text-sm text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular outline-none border border-transparent focus:border-[#8652F0]"
+            />
           </div>
 
-          <div className="min-h-[380px] max-h-[520px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#E6EAF2] dark:border-[#1F273B] bg-white dark:bg-[#121826]">
-            <table className="w-full min-w-[680px] text-left border-collapse text-[13px]">
-              <thead className="sticky top-0 z-10 bg-[#F4F6FA] dark:bg-[#1B2336] border-b border-[#E6EAF2] dark:border-[#1F273B]">
-                <tr className="text-xs font-semibold text-[#64748B] dark:text-[#94A3B8]">
-                  <th className="w-[18%] py-3.5 pl-5 pr-4">{meta.unitLabel}</th>
-                  <th className="py-3.5 px-4">Tim</th>
-                  <th className="w-[11%] py-3.5 px-4 text-right whitespace-nowrap">Peringkat</th>
-                  <th className="w-[10%] py-3.5 px-4 text-right whitespace-nowrap">Posisi</th>
-                  <th className="w-[10%] py-3.5 px-4 text-right whitespace-nowrap">Kill</th>
-                  <th className="w-[10%] py-3.5 px-4 text-right whitespace-nowrap">Total</th>
-                  <th className="w-[9%] py-3.5 pl-4 pr-5 text-center whitespace-nowrap">Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sortedResults.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={7}
-                      className="py-20 text-center text-sm text-[#94A3B8] dark:text-[#64748B]"
-                    >
-                      Belum ada skor {meta.shortName} yang tercatat.
-                    </td>
-                  </tr>
-                ) : (
-                  sortedResults.map((r) => (
-                    <tr
-                      key={r.id}
-                      className="border-b border-[#EEF2F6] dark:border-[#1F273B] hover:bg-[#F8FAFC] dark:hover:bg-[#1B2336]/60 transition-colors"
-                    >
-                      <td className="py-4 pl-5 pr-4 font-mono-tabular font-semibold text-[#12161F] dark:text-[#F1F5F9] whitespace-nowrap">
-                        #{r.matchNumber} · {r.mapName}
-                      </td>
-                      <td className="py-4 px-4 font-bold text-[#12161F] dark:text-[#F1F5F9]">
-                        {r.teamName}
-                      </td>
-                      <td className="py-4 px-4 text-right font-mono-tabular font-medium text-[#12161F] dark:text-[#E2E8F0] whitespace-nowrap">
-                        #{r.placement}
-                      </td>
-                      <td className="py-4 px-4 text-right font-mono-tabular text-[#64748B] dark:text-[#94A3B8] whitespace-nowrap">
-                        {r.placementPoints}
-                      </td>
-                      <td className="py-4 px-4 text-right font-mono-tabular text-[#EA580C] dark:text-[#FB923C] font-semibold whitespace-nowrap">
-                        {r.teamKills}
-                      </td>
-                      <td className="py-4 px-4 text-right font-mono-tabular font-extrabold text-[#8652F0] dark:text-[#20D8CF] whitespace-nowrap">
-                        {r.totalPoints}
-                      </td>
-                      <td className="py-4 pl-4 pr-5 text-center">
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteResult(r)}
-                          aria-label="Hapus hasil match"
-                          className="inline-flex items-center justify-center p-1.5 rounded-lg text-[#64748B] dark:text-[#94A3B8] hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/15 transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+              Map
+            </label>
+            <select
+              value={mapName}
+              onChange={(e) => setMapName(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none border border-transparent focus:border-[#8652F0]"
+            >
+              {meta.maps.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
+
+        <div className="grid grid-cols-3 gap-3">
+          <div className="col-span-2 space-y-1">
+            <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+              Pilih Tim
+            </label>
+            <select
+              value={activeTeamId}
+              onChange={(e) => {
+                setSelectedTeamId(e.target.value);
+                setKillInputs({});
+              }}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] text-sm text-[#12161F] dark:text-[#F1F5F9] outline-none truncate border border-transparent focus:border-[#8652F0]"
+            >
+              {teams.length === 0 ? (
+                <option value="">Belum ada tim terdaftar</option>
+              ) : (
+                teams.map((t) => {
+                  const done = submittedTeamIdsForMatch.has(t.id);
+                  return (
+                    <option key={t.id} value={t.id}>
+                      {done ? '✓ ' : ''}
+                      {t.name} ({t.shortTag}){done ? ' — Sudah Diinput' : ''}
+                    </option>
+                  );
+                })
+              )}
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+              Peringkat
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={20}
+              value={placement}
+              onChange={(e) => setPlacement(Number(e.target.value))}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] text-sm text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular font-bold outline-none border border-transparent focus:border-[#8652F0]"
+            />
+          </div>
+        </div>
+
+        {isDuplicateForTeam && selectedTeam && (
+          <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-xs font-medium text-amber-800 dark:text-amber-300 flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>
+              Tim <strong>{selectedTeam.name}</strong> sudah diinput pada{' '}
+              <strong>
+                {meta.unitLabel} #{Math.max(1, Math.floor(matchNumber))}
+              </strong>
+              . Ubah nomor match atau hapus entri lama di tabel sebelah kanan untuk mengganti nilai.
+            </span>
+          </div>
+        )}
+
+        {collisionTeamForPlacement && (
+          <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-xs font-medium text-amber-800 dark:text-amber-300 flex items-start justify-between gap-2">
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                Rank <strong>#{cleanPlacement}</strong> pada{' '}
+                <strong>
+                  {meta.unitLabel} #{Math.max(1, Math.floor(matchNumber))}
+                </strong>{' '}
+                sudah diisi oleh <strong>{collisionTeamForPlacement}</strong>.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPlacement(nextAvailablePlacement)}
+              className="px-2.5 py-1 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-bold shrink-0 cursor-pointer"
+            >
+              Pakai #{nextAvailablePlacement}
+            </button>
+          </div>
+        )}
+
+        {takenPlacementsForMatch.size > 0 && (
+          <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] font-mono-tabular">
+            Rank terisi ({meta.unitLabel} #{Math.max(1, Math.floor(matchNumber))}):{' '}
+            {Array.from(takenPlacementsForMatch.entries())
+              .sort((a, b) => a[0] - b[0])
+              .map(([r]) => `#${r}`)
+              .join(', ')}
+          </p>
+        )}
+
+        {/* Per-player kill inputs with locked scroll container */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+              Jumlah Kill Per Pemain
+            </label>
+            <span className="text-xs font-mono-tabular text-[#EA580C] dark:text-[#FB923C] font-bold">
+              Total Kill: {totalTeamKills}
+            </span>
+          </div>
+
+          <div className="h-[220px] min-h-[220px] max-h-[220px] overflow-y-auto space-y-2 pr-1">
+            {teamPlayers.length === 0 ? (
+              [1, 2, 3, 4].map((slotNo) => (
+                <div
+                  key={`empty-kill-slot-${slotNo}`}
+                  className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-dashed border-[#CBD5E1] dark:border-[#334155] opacity-70"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-[#64748B] dark:text-[#94A3B8] truncate">
+                      {slotNo === 1 ? 'Menunggu data roster tim' : `Slot Pemain #${slotNo}`}
+                    </p>
+                    <p className="text-[11px] text-[#94A3B8] truncate">Roster</p>
+                  </div>
+                  <span className="w-20 shrink-0 px-3 py-1.5 rounded-lg bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] text-right font-mono-tabular text-xs font-bold text-[#94A3B8]">
+                    0
+                  </span>
+                </div>
+              ))
+            ) : (
+              teamPlayers.map((p) => (
+                <div
+                  key={p.id}
+                  className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B]"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p
+                      title={p.nickname}
+                      className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                    >
+                      {p.nickname}
+                    </p>
+                    <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] truncate">
+                      {p.roleInTeam}
+                    </p>
+                  </div>
+                  <input
+                    type="number"
+                    min={0}
+                    max={40}
+                    value={killInputs[p.id] ?? 0}
+                    onChange={(e) =>
+                      setKillInputs((prev) => ({
+                        ...prev,
+                        [p.id]: Math.max(0, Number(e.target.value)),
+                      }))
+                    }
+                    className="w-20 shrink-0 px-3 py-1.5 rounded-lg bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#334155] text-right font-mono-tabular text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#8652F0]"
+                  />
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-2xl ep-hero-gradient text-white p-4 flex items-center justify-between shadow-sm">
+          <div className="space-y-0.5 min-w-0">
+            <p className="text-[11px] text-white/80">Perhitungan Poin Otomatis</p>
+            <p className="text-xs font-mono-tabular truncate">
+              Posisi {previewScore.placementPoints} + Kill {previewScore.killPoints}
+              {previewScore.isWinner ? ` · ${meta.winLabel}!` : ''}
+            </p>
+          </div>
+          <div className="text-right shrink-0">
+            <p className="text-2xl font-display font-extrabold font-mono-tabular text-[#50F020]">
+              {previewScore.totalPoints}
+            </p>
+            <p className="text-[10px] text-white/75">Total Poin</p>
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          disabled={
+            saving ||
+            !seasonId ||
+            teams.length === 0 ||
+            isDuplicateForTeam ||
+            Boolean(collisionTeamForPlacement)
+          }
+          className={`w-full py-3 rounded-full text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer ${submitBtnClass}`}
+        >
+          {saving
+            ? 'Menyimpan Skor...'
+            : isDuplicateForTeam
+              ? `Skor ${meta.unitLabel} #${Math.max(1, Math.floor(matchNumber))} Sudah Diinput`
+              : collisionTeamForPlacement
+                ? `Peringkat #${cleanPlacement} Sudah Terisi`
+                : `Simpan Skor ${meta.unitLabel}`}
+        </button>
+      </form>
+
+      {/* Match Results Audit List (Locked Table Dimensions) */}
+      <div className="lg:col-span-3 bg-white dark:bg-[#121826] rounded-3xl p-6 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-4 min-w-0">
+        <div>
+          <h3 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
+            Riwayat Skor {meta.unitLabel} ({sortedResults.length})
+          </h3>
+          <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+            Periksa atau hapus entri jika terjadi kesalahan pengisian.
+          </p>
+        </div>
+
+        <div className="h-[420px] min-h-[420px] max-h-[420px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#E6EAF2] dark:border-[#1F273B]">
+          <table className="w-full min-w-[640px] table-fixed text-left border-collapse text-xs">
+            <thead className="sticky top-0 z-10 bg-[#F4F5FA] dark:bg-[#1B2336] border-b border-[#E6EAF2] dark:border-[#1F273B]">
+              <tr className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                <th className="w-32 py-3 pl-4 pr-2">{meta.unitLabel}</th>
+                <th className="w-[180px] py-3 px-2">Tim</th>
+                <th className="w-20 py-3 px-2 text-right">Peringkat</th>
+                <th className="w-16 py-3 px-2 text-right">Posisi</th>
+                <th className="w-16 py-3 px-2 text-right">Kill</th>
+                <th className="w-20 py-3 px-2 text-right">Total</th>
+                <th className="w-16 py-3 pl-2 pr-4 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#EEF2F6] dark:divide-[#1F273B]">
+              {sortedResults.length === 0 ? (
+                Array.from({ length: 8 }).map((_, idx) => (
+                  <tr
+                    key={`empty-result-row-${idx}`}
+                    className="text-[#94A3B8] dark:text-[#64748B] opacity-75"
+                  >
+                    <td className="py-3 pl-4 pr-2 font-mono-tabular font-semibold truncate">
+                      #{idx + 1} · {meta.maps[0]}
+                    </td>
+                    <td className="py-3 px-2 font-semibold truncate">
+                      {idx === 0
+                        ? `Belum ada skor ${meta.shortName}`
+                        : `Slot Tim #${idx + 1}`}
+                    </td>
+                    <td className="py-3 px-2 text-right font-mono-tabular">—</td>
+                    <td className="py-3 px-2 text-right font-mono-tabular">0</td>
+                    <td className="py-3 px-2 text-right font-mono-tabular">0</td>
+                    <td className="py-3 px-2 text-right font-mono-tabular font-bold">
+                      0
+                    </td>
+                    <td className="py-3 pl-2 pr-4 text-right">—</td>
+                  </tr>
+                ))
+              ) : (
+                sortedResults.map((r) => (
+                  <tr
+                    key={r.id}
+                    className="hover:bg-[#F4F5FA] dark:hover:bg-[#1B2336]/70 transition-colors"
+                  >
+                    <td
+                      title={`#${r.matchNumber} · ${r.mapName}`}
+                      className="py-2.5 pl-4 pr-2 font-mono-tabular font-semibold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                    >
+                      #{r.matchNumber} · {r.mapName}
+                    </td>
+                    <td
+                      title={r.teamName}
+                      className="py-2.5 px-2 font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                    >
+                      {r.teamName}
+                    </td>
+                    <td className="py-2.5 px-2 text-right font-mono-tabular text-[#12161F] dark:text-[#E2E8F0]">
+                      #{r.placement}
+                    </td>
+                    <td className="py-2.5 px-2 text-right font-mono-tabular text-[#64748B] dark:text-[#94A3B8]">
+                      {r.placementPoints}
+                    </td>
+                    <td className="py-2.5 px-2 text-right font-mono-tabular text-[#EA580C] dark:text-[#FB923C] font-semibold">
+                      {r.teamKills}
+                    </td>
+                    <td className="py-2.5 px-2 text-right font-mono-tabular font-extrabold text-[#8652F0] dark:text-[#20D8CF]">
+                      {r.totalPoints}
+                    </td>
+                    <td className="py-2.5 pl-2 pr-4 text-right">
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteResult(r)}
+                        aria-label="Hapus hasil match"
+                        className="p-1.5 rounded-lg text-[#64748B] dark:text-[#94A3B8] hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/15 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
       </div>
     </div>
   );
