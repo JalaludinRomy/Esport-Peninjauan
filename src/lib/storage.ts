@@ -8,6 +8,7 @@ import {
   isGoogleDriveFileId,
   uploadBlobToGoogleDrive,
   uploadFileToGoogleDrive,
+  validateDriveFileMagicBytes,
   validateGoogleDriveFile,
   type DriveFolderType,
 } from './googleDrive.ts';
@@ -108,6 +109,20 @@ export async function uploadTournamentDocument(params: {
   );
   if (!validation.valid || !validation.mimeType) {
     throw new Error(validation.error ?? 'File tidak valid.');
+  }
+
+  if (
+    validation.mimeType === 'application/pdf' ||
+    validation.mimeType === 'image/jpeg' ||
+    validation.mimeType === 'image/png'
+  ) {
+    const magicCheck = await validateDriveFileMagicBytes(
+      params.file,
+      validation.mimeType,
+    );
+    if (!magicCheck.valid) {
+      throw new Error(magicCheck.error ?? 'Isi berkas tidak sesuai dengan formatnya.');
+    }
   }
 
   // Primary cloud upload: Google Drive when OAuth session is active

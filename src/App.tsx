@@ -6,7 +6,7 @@ import { logoutAuthSession } from './lib/api.ts';
 import { LOCKED_WEB_COPYRIGHT } from './lib/copyright.ts';
 import { sanitizeRealMediaUrl } from './lib/initials.ts';
 import { fetchCachedImageUrl } from './lib/storage.ts';
-import { ThemeProvider } from './lib/theme.tsx';
+import { ThemeProvider } from './context/ThemeContext.tsx';
 import { ToastProvider, useToast } from './lib/toast.tsx';
 import {
   useAuthSession,

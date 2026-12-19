@@ -36,7 +36,7 @@ export function MlMvpTable({ matches, players, teams }: MlMvpTableProps) {
   );
 
   return (
-    <div className="bg-white dark:bg-[#121826] rounded-3xl p-6 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] flex flex-col gap-4 min-w-0">
+    <div className="bg-white dark:bg-[#11182A] rounded-3xl p-6 border border-[#8652F0]/20 dark:border-[#20D8CF]/20 shadow-[0_6px_24px_rgba(134,82,240,0.05)] flex flex-col gap-4 min-w-0">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
           <GameLogo game="ml" size="lg" />
@@ -63,15 +63,15 @@ export function MlMvpTable({ matches, players, teams }: MlMvpTableProps) {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari pemain / tim ML..."
-            className="w-full pl-9 pr-3.5 py-2 rounded-full bg-[#F4F5FA] dark:bg-[#1B2336] border border-transparent focus:border-[#8652F0] focus:bg-white dark:focus:bg-[#121826] text-xs text-[#12161F] dark:text-[#F1F5F9] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] outline-none transition-colors"
+            className="w-full pl-9 pr-3.5 py-2 rounded-full bg-[#F4F5FA] dark:bg-[#18233C] border border-transparent focus:border-[#8652F0] focus:bg-white dark:focus:bg-[#11182A] text-xs text-[#12161F] dark:text-[#F1F5F9] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] outline-none transition-colors"
           />
         </div>
       </div>
 
-      <div className="h-[380px] min-h-[380px] max-h-[380px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#E6EAF2] dark:border-[#1F273B] relative">
+      <div className="h-[380px] min-h-[380px] max-h-[380px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#8652F0]/22 dark:border-[#20D8CF]/22 bg-white dark:bg-[#101726] relative">
         <table className="w-full min-w-[680px] table-fixed text-left border-collapse">
-          <thead className="sticky top-0 z-10 bg-[#F4F5FA] dark:bg-[#1B2336] border-b border-[#E6EAF2] dark:border-[#1F273B]">
-            <tr className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+          <thead className="sticky top-0 z-10 ep-table-head border-b border-[#8652F0]/25 dark:border-[#20D8CF]/25">
+            <tr className="text-[11px] font-semibold text-[#475569] dark:text-[#CBD5E1]">
               <th className="w-20 py-3 pl-4 pr-2">Peringkat</th>
               <th className="w-[210px] py-3 px-3">Pemain</th>
               <th className="w-[170px] py-3 px-3">Tim</th>
@@ -80,12 +80,14 @@ export function MlMvpTable({ matches, players, teams }: MlMvpTableProps) {
               <th className="w-36 py-3 pl-2 pr-4 text-right">Sorotan Match</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#EEF2F6] dark:divide-[#1F273B] text-xs">
+          <tbody className="divide-y divide-[#E6EAF2] dark:divide-[#1E2B45] text-xs">
             {filteredRows.length === 0 ? (
               Array.from({ length: 6 }).map((_, idx) => (
                 <tr
                   key={`empty-ml-mvp-${idx}`}
-                  className="text-[#94A3B8] dark:text-[#64748B]"
+                  className={`text-[#94A3B8] dark:text-[#64748B] ${
+                    idx % 2 === 1 ? 'bg-[#F4F6FC]/70 dark:bg-[#161F34]/55' : ''
+                  }`}
                 >
                   <td className="py-3 pl-4 pr-2 font-mono-tabular font-bold">
                     <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg text-[11px] bg-[#F4F5FA] dark:bg-[#1B2336] text-[#94A3B8] dark:text-[#64748B]">
@@ -120,13 +122,17 @@ export function MlMvpTable({ matches, players, teams }: MlMvpTableProps) {
                 </tr>
               ))
             ) : (
-              filteredRows.map((row) => {
+              filteredRows.map((row, idx) => {
                 const isWinner = row.mvpCount > 0;
                 const isTop3 = row.mvpRank <= 3;
                 return (
                   <tr
                     key={row.id}
-                    className="hover:bg-[#F4F5FA] dark:hover:bg-[#1B2336]/70 transition-colors"
+                    className={`${
+                      idx % 2 === 1
+                        ? 'bg-[#F4F6FC]/80 dark:bg-[#161F34]/75'
+                        : 'bg-white dark:bg-[#101726]'
+                    } hover:bg-[#8652F0]/8 dark:hover:bg-[#20D8CF]/10 transition-colors`}
                   >
                     <td className="py-3 pl-4 pr-2 font-mono-tabular font-bold">
                       <span
