@@ -201,6 +201,12 @@ export interface SiteSettings {
   mlLogoFileId?: string | null;
   ffLogoUrl?: string | null;
   ffLogoFileId?: string | null;
+  pubgmBannerUrl?: string | null;
+  pubgmBannerFileId?: string | null;
+  mlBannerUrl?: string | null;
+  mlBannerFileId?: string | null;
+  ffBannerUrl?: string | null;
+  ffBannerFileId?: string | null;
   whatsappUrl?: string | null;
   youtubeUrl?: string | null;
   tiktokUrl?: string | null;

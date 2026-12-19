@@ -79,6 +79,12 @@ const DEFAULT_SITE_SETTINGS: SiteSettings = {
   mlLogoFileId: null,
   ffLogoUrl: null,
   ffLogoFileId: null,
+  pubgmBannerUrl: null,
+  pubgmBannerFileId: null,
+  mlBannerUrl: null,
+  mlBannerFileId: null,
+  ffBannerUrl: null,
+  ffBannerFileId: null,
   whatsappUrl: null,
   youtubeUrl: null,
   tiktokUrl: null,
@@ -159,6 +165,12 @@ function mapSiteSettings(row: Record<string, unknown>): SiteSettings {
     mlLogoFileId: (row.ml_logo_file_id as string | null) ?? null,
     ffLogoUrl: (row.ff_logo_url as string | null) ?? null,
     ffLogoFileId: (row.ff_logo_file_id as string | null) ?? null,
+    pubgmBannerUrl: (row.pubgm_banner_url as string | null) ?? null,
+    pubgmBannerFileId: (row.pubgm_banner_file_id as string | null) ?? null,
+    mlBannerUrl: (row.ml_banner_url as string | null) ?? null,
+    mlBannerFileId: (row.ml_banner_file_id as string | null) ?? null,
+    ffBannerUrl: (row.ff_banner_url as string | null) ?? null,
+    ffBannerFileId: (row.ff_banner_file_id as string | null) ?? null,
     whatsappUrl: (row.whatsapp_url as string | null) ?? null,
     youtubeUrl: (row.youtube_url as string | null) ?? null,
     tiktokUrl: (row.tiktok_url as string | null) ?? null,
@@ -1695,6 +1707,44 @@ export const dbStore = {
           // Ignore fallback read errors
         }
       }
+      if (
+        !('pubgm_banner_url' in row) ||
+        !('ml_banner_url' in row) ||
+        !('ff_banner_url' in row)
+      ) {
+        try {
+          const { data: bannerDoc } = await supabase
+            .from('stored_documents')
+            .select('data_base64')
+            .eq('id', 'site_game_banners_default')
+            .maybeSingle();
+          if (bannerDoc?.data_base64) {
+            const parsed = JSON.parse(
+              Buffer.from(String(bannerDoc.data_base64), 'base64').toString('utf8'),
+            ) as Partial<SiteSettings>;
+            if (mapped.pubgmBannerUrl === null && parsed.pubgmBannerUrl !== undefined) {
+              mapped.pubgmBannerUrl = parsed.pubgmBannerUrl ?? null;
+            }
+            if (mapped.pubgmBannerFileId === null && parsed.pubgmBannerFileId !== undefined) {
+              mapped.pubgmBannerFileId = parsed.pubgmBannerFileId ?? null;
+            }
+            if (mapped.mlBannerUrl === null && parsed.mlBannerUrl !== undefined) {
+              mapped.mlBannerUrl = parsed.mlBannerUrl ?? null;
+            }
+            if (mapped.mlBannerFileId === null && parsed.mlBannerFileId !== undefined) {
+              mapped.mlBannerFileId = parsed.mlBannerFileId ?? null;
+            }
+            if (mapped.ffBannerUrl === null && parsed.ffBannerUrl !== undefined) {
+              mapped.ffBannerUrl = parsed.ffBannerUrl ?? null;
+            }
+            if (mapped.ffBannerFileId === null && parsed.ffBannerFileId !== undefined) {
+              mapped.ffBannerFileId = parsed.ffBannerFileId ?? null;
+            }
+          }
+        } catch {
+          // Ignore fallback read errors
+        }
+      }
       mem.siteSettings = mapped;
       siteSettingsCache = { value: mapped, expiresAt: now + CACHE_TTL_MS };
       return mapped;
@@ -1757,6 +1807,33 @@ export const dbStore = {
           mime_type: 'application/pdf',
           file_size: Buffer.byteLength(socialJson, 'utf8'),
           data_base64: socialB64,
+          uploaded_by: full.updatedBy,
+          created_at: now,
+        });
+      } catch {
+        // Non-fatal fallback
+      }
+
+      // Persist per-game featured banner images in stored_documents so no SQL schema changes are needed
+      try {
+        const bannersJson = JSON.stringify({
+          pubgmBannerUrl: full.pubgmBannerUrl ?? null,
+          pubgmBannerFileId: full.pubgmBannerFileId ?? null,
+          mlBannerUrl: full.mlBannerUrl ?? null,
+          mlBannerFileId: full.mlBannerFileId ?? null,
+          ffBannerUrl: full.ffBannerUrl ?? null,
+          ffBannerFileId: full.ffBannerFileId ?? null,
+        });
+        const bannersB64 = Buffer.from(bannersJson, 'utf8').toString('base64');
+        await supabase.from('stored_documents').upsert({
+          id: 'site_game_banners_default',
+          category: 'brand_logo',
+          game: 'all',
+          season_id: 'default',
+          file_name: 'game-banners.json',
+          mime_type: 'application/pdf',
+          file_size: Buffer.byteLength(bannersJson, 'utf8'),
+          data_base64: bannersB64,
           uploaded_by: full.updatedBy,
           created_at: now,
         });
@@ -2334,6 +2411,12 @@ export const dbStore = {
           mlLogoFileId: payload.siteSettings.mlLogoFileId ?? null,
           ffLogoUrl: payload.siteSettings.ffLogoUrl ?? null,
           ffLogoFileId: payload.siteSettings.ffLogoFileId ?? null,
+          pubgmBannerUrl: payload.siteSettings.pubgmBannerUrl ?? null,
+          pubgmBannerFileId: payload.siteSettings.pubgmBannerFileId ?? null,
+          mlBannerUrl: payload.siteSettings.mlBannerUrl ?? null,
+          mlBannerFileId: payload.siteSettings.mlBannerFileId ?? null,
+          ffBannerUrl: payload.siteSettings.ffBannerUrl ?? null,
+          ffBannerFileId: payload.siteSettings.ffBannerFileId ?? null,
           whatsappUrl: payload.siteSettings.whatsappUrl ?? null,
           youtubeUrl: payload.siteSettings.youtubeUrl ?? null,
           tiktokUrl: payload.siteSettings.tiktokUrl ?? null,

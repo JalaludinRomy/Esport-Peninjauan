@@ -20,7 +20,7 @@ import {
   ShieldAlert,
   Upload,
 } from 'lucide-react';
-import type { DocumentMimeType, SiteSettings } from '../../types/database.ts';
+import type { DocumentMimeType, GameSlug, SiteSettings } from '../../types/database.ts';
 import {
   apiGet,
   apiPatch,
@@ -28,6 +28,7 @@ import {
   setAuthSession,
   type AuthUserProfile,
 } from '../../lib/api.ts';
+import { GAME_META } from '../../lib/assets.ts';
 import { sanitizeRealMediaUrl } from '../../lib/initials.ts';
 import {
   isGoogleDriveFileId,
@@ -43,7 +44,8 @@ import { SUPABASE_SCHEMA_SQL } from '../../lib/schemaSql.ts';
 import { useToast } from '../../lib/toast.tsx';
 import { useAuthSession, useSiteSettingsRealtime } from '../../lib/tournamentHooks.ts';
 import { FileUploader } from '../shared/FileUploader.tsx';
-import { WebBrandLogo } from '../shared/GameLogo.tsx';
+import { useResolvedBannerMedia } from '../shared/FeaturedGameBannerArtwork.tsx';
+import { GameLogo, WebBrandLogo } from '../shared/GameLogo.tsx';
 
 interface DbSummaryResponse {
   mode: 'supabase' | 'memory';
@@ -106,6 +108,26 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
   const [youtubeUrl, setYoutubeUrl] = useState('');
   const [tiktokUrl, setTiktokUrl] = useState('');
   const [facebookUrl, setFacebookUrl] = useState('');
+
+  // Per-game featured tournament card banner state
+  const [pubgmBannerUrl, setPubgmBannerUrl] = useState('');
+  const [pubgmBannerFileId, setPubgmBannerFileId] = useState<string | null>(null);
+  const [pubgmBannerFileName, setPubgmBannerFileName] = useState<string | null>(null);
+  const [pubgmBannerMime, setPubgmBannerMime] = useState<DocumentMimeType | null>(null);
+
+  const [mlBannerUrl, setMlBannerUrl] = useState('');
+  const [mlBannerFileId, setMlBannerFileId] = useState<string | null>(null);
+  const [mlBannerFileName, setMlBannerFileName] = useState<string | null>(null);
+  const [mlBannerMime, setMlBannerMime] = useState<DocumentMimeType | null>(null);
+
+  const [ffBannerUrl, setFfBannerUrl] = useState('');
+  const [ffBannerFileId, setFfBannerFileId] = useState<string | null>(null);
+  const [ffBannerFileName, setFfBannerFileName] = useState<string | null>(null);
+  const [ffBannerMime, setFfBannerMime] = useState<DocumentMimeType | null>(null);
+
+  const pubgmBannerPreview = useResolvedBannerMedia(pubgmBannerUrl, pubgmBannerFileId);
+  const mlBannerPreview = useResolvedBannerMedia(mlBannerUrl, mlBannerFileId);
+  const ffBannerPreview = useResolvedBannerMedia(ffBannerUrl, ffBannerFileId);
 
   const [savingSettings, setSavingSettings] = useState(false);
 
@@ -336,6 +358,12 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
       webLogoFileId: settings.webLogoFileId,
       faviconUrl: settings.faviconUrl,
       faviconFileId: settings.faviconFileId,
+      pubgmBannerUrl: settings.pubgmBannerUrl ?? null,
+      pubgmBannerFileId: settings.pubgmBannerFileId ?? null,
+      mlBannerUrl: settings.mlBannerUrl ?? null,
+      mlBannerFileId: settings.mlBannerFileId ?? null,
+      ffBannerUrl: settings.ffBannerUrl ?? null,
+      ffBannerFileId: settings.ffBannerFileId ?? null,
       whatsappUrl: settings.whatsappUrl ?? null,
       youtubeUrl: settings.youtubeUrl ?? null,
       tiktokUrl: settings.tiktokUrl ?? null,
@@ -348,6 +376,12 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
     setWebLogoFileId(settings.webLogoFileId ?? null);
     setFaviconUrl(sanitizeRealMediaUrl(settings.faviconUrl) ?? '');
     setFaviconFileId(settings.faviconFileId ?? null);
+    setPubgmBannerUrl(sanitizeRealMediaUrl(settings.pubgmBannerUrl) ?? '');
+    setPubgmBannerFileId(settings.pubgmBannerFileId ?? null);
+    setMlBannerUrl(sanitizeRealMediaUrl(settings.mlBannerUrl) ?? '');
+    setMlBannerFileId(settings.mlBannerFileId ?? null);
+    setFfBannerUrl(sanitizeRealMediaUrl(settings.ffBannerUrl) ?? '');
+    setFfBannerFileId(settings.ffBannerFileId ?? null);
     setWhatsappUrl(settings.whatsappUrl ?? '');
     setYoutubeUrl(settings.youtubeUrl ?? '');
     setTiktokUrl(settings.tiktokUrl ?? '');
@@ -361,6 +395,12 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
       webLogoFileId: string | null;
       faviconUrl: string | null;
       faviconFileId: string | null;
+      pubgmBannerUrl: string | null;
+      pubgmBannerFileId: string | null;
+      mlBannerUrl: string | null;
+      mlBannerFileId: string | null;
+      ffBannerUrl: string | null;
+      ffBannerFileId: string | null;
       whatsappUrl: string | null;
       youtubeUrl: string | null;
       tiktokUrl: string | null;
@@ -388,6 +428,35 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
             ? null
             : faviconUrl.trim() || null;
 
+      const nextPubgmBannerFileId =
+        overrides.pubgmBannerFileId !== undefined
+          ? overrides.pubgmBannerFileId
+          : pubgmBannerFileId;
+      const nextPubgmBannerUrl =
+        overrides.pubgmBannerUrl !== undefined
+          ? overrides.pubgmBannerUrl
+          : nextPubgmBannerFileId
+            ? null
+            : pubgmBannerUrl.trim() || null;
+
+      const nextMlBannerFileId =
+        overrides.mlBannerFileId !== undefined ? overrides.mlBannerFileId : mlBannerFileId;
+      const nextMlBannerUrl =
+        overrides.mlBannerUrl !== undefined
+          ? overrides.mlBannerUrl
+          : nextMlBannerFileId
+            ? null
+            : mlBannerUrl.trim() || null;
+
+      const nextFfBannerFileId =
+        overrides.ffBannerFileId !== undefined ? overrides.ffBannerFileId : ffBannerFileId;
+      const nextFfBannerUrl =
+        overrides.ffBannerUrl !== undefined
+          ? overrides.ffBannerUrl
+          : nextFfBannerFileId
+            ? null
+            : ffBannerUrl.trim() || null;
+
       const nextWhatsapp =
         overrides.whatsappUrl !== undefined ? overrides.whatsappUrl : whatsappUrl.trim() || null;
       const nextYoutube =
@@ -403,6 +472,12 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
         webLogoFileId: nextWebFileId,
         faviconUrl: nextFavUrl,
         faviconFileId: nextFavFileId,
+        pubgmBannerUrl: nextPubgmBannerUrl,
+        pubgmBannerFileId: nextPubgmBannerFileId,
+        mlBannerUrl: nextMlBannerUrl,
+        mlBannerFileId: nextMlBannerFileId,
+        ffBannerUrl: nextFfBannerUrl,
+        ffBannerFileId: nextFfBannerFileId,
         whatsappUrl: nextWhatsapp,
         youtubeUrl: nextYoutube,
         tiktokUrl: nextTiktok,
@@ -1056,6 +1131,185 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
               placeholder="Atau tempel URL gambar Logo Falcon / Favicon..."
               className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#8652F0]"
             />
+          </div>
+        </div>
+
+        {/* Banner Kartu Turnamen Utama per Game */}
+        <div className="p-5 rounded-2xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-[#8652F0]/15 dark:bg-[#8652F0]/25 text-[#8652F0] dark:text-[#C4B5FD] flex items-center justify-center shrink-0">
+                <ImageIcon className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9]">
+                  Gambar Banner Kartu Turnamen (Beranda &amp; Dashboard)
+                </h3>
+                <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+                  Ganti latar visual kartu turnamen utama sebelah kiri untuk masing-masing game. Kosongkan jika ingin memakai gradient default.
+                </p>
+              </div>
+            </div>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] text-[10px] font-bold text-[#8652F0] dark:text-[#20D8CF] shrink-0 self-start sm:self-center">
+              Rekomendasi: 1200 × 750 px (16:10) • Min. 800 × 500 px • JPG/PNG/WebP Maks. 1 MB
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            {([
+              {
+                game: 'pubgm' as GameSlug,
+                url: pubgmBannerUrl,
+                setUrl: setPubgmBannerUrl,
+                fileId: pubgmBannerFileId,
+                setFileId: setPubgmBannerFileId,
+                fileName: pubgmBannerFileName,
+                setFileName: setPubgmBannerFileName,
+                mime: pubgmBannerMime,
+                setMime: setPubgmBannerMime,
+                preview: pubgmBannerPreview,
+                urlKey: 'pubgmBannerUrl' as const,
+                fileIdKey: 'pubgmBannerFileId' as const,
+              },
+              {
+                game: 'ml' as GameSlug,
+                url: mlBannerUrl,
+                setUrl: setMlBannerUrl,
+                fileId: mlBannerFileId,
+                setFileId: setMlBannerFileId,
+                fileName: mlBannerFileName,
+                setFileName: setMlBannerFileName,
+                mime: mlBannerMime,
+                setMime: setMlBannerMime,
+                preview: mlBannerPreview,
+                urlKey: 'mlBannerUrl' as const,
+                fileIdKey: 'mlBannerFileId' as const,
+              },
+              {
+                game: 'ff' as GameSlug,
+                url: ffBannerUrl,
+                setUrl: setFfBannerUrl,
+                fileId: ffBannerFileId,
+                setFileId: setFfBannerFileId,
+                fileName: ffBannerFileName,
+                setFileName: setFfBannerFileName,
+                mime: ffBannerMime,
+                setMime: setFfBannerMime,
+                preview: ffBannerPreview,
+                urlKey: 'ffBannerUrl' as const,
+                fileIdKey: 'ffBannerFileId' as const,
+              },
+            ]).map((item) => {
+              const hasBanner = Boolean(item.preview || item.fileId || item.url.trim());
+              return (
+                <div
+                  key={item.game}
+                  className="rounded-2xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] p-3.5 space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <GameLogo game={item.game} size="sm" />
+                      <span className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
+                        {GAME_META[item.game].name}
+                      </span>
+                    </div>
+                    {hasBanner && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          item.setUrl('');
+                          item.setFileId(null);
+                          item.setFileName(null);
+                          item.setMime(null);
+                          void persistSettingsPayload(
+                            { [item.urlKey]: null, [item.fileIdKey]: null },
+                            `Banner ${GAME_META[item.game].shortName} dikembalikan ke default.`,
+                          );
+                        }}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 cursor-pointer shrink-0"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        Reset
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Live 16:10 Preview */}
+                  <div className="relative aspect-[16/10] w-full rounded-xl overflow-hidden ep-hero-gradient border border-[#E6EAF2] dark:border-[#1F273B] flex items-center justify-center">
+                    {item.preview ? (
+                      <>
+                        <img
+                          src={item.preview}
+                          alt={`Preview Banner ${GAME_META[item.game].name}`}
+                          referrerPolicy="no-referrer"
+                          className="absolute inset-0 w-full h-full object-cover"
+                        />
+                        <div
+                          aria-hidden="true"
+                          className="absolute inset-0 bg-gradient-to-t from-[#0B1020]/70 via-transparent to-[#0B1020]/30"
+                        />
+                      </>
+                    ) : (
+                      <div className="flex flex-col items-center gap-1.5 text-white/85 relative z-10">
+                        <GameLogo game={item.game} size="lg" />
+                        <span className="text-[10px] font-semibold">
+                          Gradient Default (1200 × 750 px)
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  <FileUploader
+                    label={`Unggah Banner ${GAME_META[item.game].shortName}`}
+                    helperText="Rasio 16:10 (1200×750 px) • .png/.jpg/.webp (Maks. 1 MB)"
+                    category="brand_logo"
+                    folderType="web_logo"
+                    game={item.game}
+                    seasonId={seasonId}
+                    imageOnly
+                    allowPng
+                    currentFileId={item.fileId}
+                    currentFileName={
+                      item.fileName ?? (item.fileId ? `banner-${item.game}.jpg` : null)
+                    }
+                    currentMimeType={item.mime ?? 'image/jpeg'}
+                    onUploaded={(meta) => {
+                      item.setFileId(meta.fileId);
+                      item.setFileName(meta.fileName);
+                      item.setMime(meta.mimeType);
+                      item.setUrl('');
+                      void persistSettingsPayload(
+                        { [item.fileIdKey]: meta.fileId, [item.urlKey]: null },
+                        `Banner ${GAME_META[item.game].name} berhasil disimpan & diterapkan!`,
+                      );
+                    }}
+                    onClear={() => {
+                      item.setFileId(null);
+                      item.setFileName(null);
+                      item.setMime(null);
+                      void persistSettingsPayload(
+                        { [item.fileIdKey]: null, [item.urlKey]: null },
+                        `Banner ${GAME_META[item.game].name} dihapus.`,
+                      );
+                    }}
+                  />
+
+                  <input
+                    type="url"
+                    value={item.url}
+                    onChange={(e) => {
+                      item.setUrl(e.target.value);
+                      if (e.target.value.trim()) {
+                        item.setFileId(null);
+                        item.setFileName(null);
+                      }
+                    }}
+                    placeholder={`Atau tempel URL banner ${GAME_META[item.game].shortName}...`}
+                    className="w-full px-3 py-2 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] text-[11px] text-[#12161F] dark:text-[#F1F5F9] outline-none focus:border-[#8652F0]"
+                  />
+                </div>
+              );
+            })}
           </div>
         </div>
 

@@ -214,6 +214,28 @@ async function resolveSafeCanvasImage(
   }
 }
 
+async function loadOfficialSvgImage(dataUrl: string): Promise<HTMLImageElement | null> {
+  // Strictly allow only locally generated SVG data URLs from getOfficialGameLogoDataUrl
+  if (!dataUrl.startsWith('data:image/svg+xml;')) return null;
+  try {
+    return await new Promise<HTMLImageElement | null>((resolve) => {
+      const img = new Image();
+      const timer = setTimeout(() => resolve(null), 2000);
+      img.onload = () => {
+        clearTimeout(timer);
+        resolve(img);
+      };
+      img.onerror = () => {
+        clearTimeout(timer);
+        resolve(null);
+      };
+      img.src = dataUrl;
+    });
+  } catch {
+    return null;
+  }
+}
+
 function drawCircularOrRoundedImage(
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement,
@@ -504,6 +526,14 @@ function drawBackdrop(
   drawHalftoneDots(ctx, 14, height - 470, 5, 14, 15, 3.8, palette.dotColor, 'left-to-right');
 }
 
+// Exact SVG paths matching web footer (src/App.tsx)
+const FOOTER_SOCIAL_PATHS = {
+  wa: 'M12 2a10 10 0 0 0-8.54 15.22L2 22l4.94-1.39A10 10 0 1 0 12 2Zm5.13 14.12c-.22.61-1.27 1.17-1.76 1.24-.45.07-1.02.1-1.64-.1a14.8 14.8 0 0 1-1.5-.55c-2.64-1.14-4.37-3.82-4.5-4-.13-.18-1.08-1.44-1.08-2.74s.68-1.94.92-2.21c.24-.27.53-.34.7-.34h.5c.16 0 .38-.06.6.46.22.53.75 1.83.82 1.96.07.13.11.29.02.47-.09.18-.13.29-.27.45-.13.16-.28.35-.4.47-.13.13-.27.28-.12.55.15.27.68 1.12 1.46 1.81 1 .89 1.85 1.17 2.12 1.3.27.13.42.11.58-.07.16-.18.67-.78.85-1.05.18-.27.36-.22.6-.13.24.09 1.56.74 1.83.87.27.13.44.2.5.31.07.11.07.64-.15 1.25Z',
+  yt: 'M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31.3 31.3 0 0 0 0 12a31.3 31.3 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31.3 31.3 0 0 0 24 12a31.3 31.3 0 0 0-.5-5.8ZM9.6 15.6V8.4L15.9 12l-6.3 3.6Z',
+  tt: 'M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1Z',
+  fb: 'M13.5 22v-8h2.7l.4-3h-3.1V9.1c0-.9.3-1.5 1.6-1.5h1.6V4.9c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.4-4 4.1V11H7.7v3h2.6v8h3.2Z',
+} as const;
+
 function drawSocialBadge(
   ctx: CanvasRenderingContext2D,
   platform: 'wa' | 'yt' | 'tt' | 'fb',
@@ -512,56 +542,45 @@ function drawSocialBadge(
   radius = 15,
 ) {
   ctx.save();
+  const size = radius * 2;
+  const x = cx - radius;
+  const y = cy - radius;
+  const boxRadius = Math.round(size * 0.34);
+
   if (platform === 'wa') {
-    ctx.fillStyle = '#22C55E';
+    // Matches web footer Ikuti Kami gradient pill (from-[#00B878] to-[#50F020])
+    const waGrad = ctx.createLinearGradient(x, y, x + size, y + size);
+    waGrad.addColorStop(0, '#00B878');
+    waGrad.addColorStop(1, '#50F020');
+    ctx.fillStyle = waGrad;
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    ctx.fill();
-    // Simple phone-speech icon
-    ctx.strokeStyle = '#FFFFFF';
-    ctx.lineWidth = 2.1;
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius * 0.56, 0.35 * Math.PI, 2.05 * Math.PI);
-    ctx.stroke();
-    ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath();
-    ctx.arc(cx - 2, cy - 2, 2.2, 0, Math.PI * 2);
-    ctx.arc(cx + 2.5, cy + 2.5, 2.2, 0, Math.PI * 2);
     ctx.fill();
   } else if (platform === 'yt') {
-    drawRoundedRect(ctx, cx - radius, cy - radius * 0.72, radius * 2, radius * 1.44, 6);
-    ctx.fillStyle = '#EF4444';
-    ctx.fill();
-    ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath();
-    ctx.moveTo(cx - 4, cy - 5.5);
-    ctx.lineTo(cx - 4, cy + 5.5);
-    ctx.lineTo(cx + 6, cy);
-    ctx.closePath();
+    drawRoundedRect(ctx, x, y, size, size, boxRadius);
+    ctx.fillStyle = '#FF0000';
     ctx.fill();
   } else if (platform === 'tt') {
-    ctx.fillStyle = '#0F172A';
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    drawRoundedRect(ctx, x, y, size, size, boxRadius);
+    ctx.fillStyle = '#0F1117';
     ctx.fill();
-    ctx.strokeStyle = '#20D8CF';
-    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+    ctx.lineWidth = 1.25;
     ctx.stroke();
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '900 15px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('♪', cx + 0.5, cy + 1);
   } else {
-    ctx.fillStyle = '#2563EB';
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    drawRoundedRect(ctx, x, y, size, size, boxRadius);
+    ctx.fillStyle = '#1877F2';
     ctx.fill();
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '900 18px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('f', cx + 0.5, cy + 1.5);
+  }
+
+  // Render exact 24x24 SVG glyph path centered inside badge
+  const iconSize = size * 0.54;
+  const scale = iconSize / 24;
+  ctx.translate(cx - iconSize / 2, cy - iconSize / 2);
+  ctx.scale(scale, scale);
+  ctx.fillStyle = '#FFFFFF';
+  if (typeof Path2D !== 'undefined') {
+    ctx.fill(new Path2D(FOOTER_SOCIAL_PATHS[platform]));
   }
   ctx.restore();
 }
@@ -594,7 +613,7 @@ export async function renderTournamentPoster(
       input.siteSettings?.webLogoUrl,
       input.siteSettings?.webLogoFileId,
     ),
-    resolveSafeCanvasImage(getOfficialGameLogoDataUrl(game)),
+    loadOfficialSvgImage(getOfficialGameLogoDataUrl(game)),
   ]);
 
   // 2. Top Header Strip (EP Logo + Esport Peninjauan + Season | Game Pill)
@@ -642,7 +661,14 @@ export async function renderTournamentPoster(
   ctx.stroke();
 
   if (gameImg) {
-    drawCircularOrRoundedImage(ctx, gameImg, badgeX + 12, badgeY + 11, 36, 36, 10);
+    if (game === 'ff') {
+      drawRoundedRect(ctx, badgeX + 11, badgeY + 10, 38, 38, 10);
+      ctx.fillStyle = '#0B0D12';
+      ctx.fill();
+      ctx.drawImage(gameImg, badgeX + 14, badgeY + 13, 32, 32);
+    } else {
+      drawCircularOrRoundedImage(ctx, gameImg, badgeX + 11, badgeY + 10, 38, 38, 10);
+    }
   } else {
     drawInitialEmblem(
       ctx,

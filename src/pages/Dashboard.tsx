@@ -78,6 +78,7 @@ import type {
 } from '../components/layout/NavbarPill.tsx';
 import { AdminSettingsPanel } from '../components/admin/AdminSettingsPanel.tsx';
 import { SkPanitiaManager } from '../components/admin/SkPanitiaManager.tsx';
+import { FeaturedGameBannerArtwork } from '../components/shared/FeaturedGameBannerArtwork.tsx';
 import { FilePreviewModal } from '../components/shared/FilePreviewModal.tsx';
 import { FileUploader } from '../components/shared/FileUploader.tsx';
 import { GameLogo } from '../components/shared/GameLogo.tsx';
@@ -1265,42 +1266,13 @@ export function Dashboard({
                 <div className="xl:col-span-8 space-y-5">
                   {/* Featured Active Season Hero Card matching Master Design */}
                   <div className="bg-white dark:bg-[#121826] rounded-3xl p-4 sm:p-5 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
-                    {/* Left Artwork Card */}
-                    <div className="md:col-span-5 ep-hero-gradient rounded-2xl p-5 text-white relative overflow-hidden min-h-[212px] flex flex-col justify-between">
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute -right-8 -top-8 w-36 h-36 rounded-full bg-[#8652F0]/35 blur-xl"
-                      />
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute -left-8 -bottom-10 w-36 h-36 rounded-full bg-[#20D8CF]/25 blur-xl"
-                      />
-
-                      <div className="flex items-center justify-between gap-2 relative z-10">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 text-[10px] font-bold tracking-wide uppercase backdrop-blur-xs">
-                          <GameLogo game={bentoGame} size="xs" className="rounded" />
-                          <span>{GAME_META[bentoGame].shortName}</span>
-                        </span>
-                        <span className="px-2.5 py-1 rounded-full bg-[#50F020]/20 text-[#50F020] text-[10px] font-extrabold">
-                          {bentoSeason ? `SEASON ${bentoSeason.seasonNumber}` : 'EP ARENA'}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-center py-3 relative z-10">
-                        <div className="p-3 rounded-2xl bg-white/10 border border-white/20 backdrop-blur-xs shadow-inner">
-                          <GameLogo game={bentoGame} size="xl" />
-                        </div>
-                      </div>
-
-                      <div className="space-y-0.5 relative z-10 text-center">
-                        <p className="text-base font-display font-extrabold leading-tight">
-                          {GAME_META[bentoGame].name}
-                        </p>
-                        <p className="text-[11px] text-white/80 truncate">
-                          {bentoSeason ? bentoSeason.name : 'Esport Peninjauan Arena'}
-                        </p>
-                      </div>
-                    </div>
+                    {/* Left Artwork Card (Customizable per game in Admin Settings) */}
+                    <FeaturedGameBannerArtwork
+                      game={bentoGame}
+                      season={bentoSeason}
+                      settings={siteSettings}
+                      minHeightClass="min-h-[212px]"
+                    />
 
                     {/* Right Season Metadata, Quota Progress Across Games & CTA */}
                     <div className="md:col-span-7 space-y-3.5">

@@ -9,7 +9,6 @@ import {
   ChevronDown,
   Crosshair,
   FileText,
-  GitBranch,
   Image as ImageIcon,
   Megaphone,
   Pin,
@@ -39,6 +38,7 @@ import {
 } from '../lib/tournamentHooks.ts';
 import type { PublicFocusSection } from '../components/layout/NavbarPill.tsx';
 import { RightActivitySidebar } from '../components/layout/RightActivitySidebar.tsx';
+import { FeaturedGameBannerArtwork } from '../components/shared/FeaturedGameBannerArtwork.tsx';
 import { FilePreviewModal } from '../components/shared/FilePreviewModal.tsx';
 import { GameLogo } from '../components/shared/GameLogo.tsx';
 import { PlayerAvatar } from '../components/shared/PlayerAvatar.tsx';
@@ -1071,41 +1071,13 @@ export function PublicHome({
             <div className="xl:col-span-8 space-y-5">
               {/* Featured Active Tournament Card matching Master Design */}
               <div className="bg-white dark:bg-[#121826] rounded-3xl p-4 sm:p-5 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
-                {/* Artwork Thumbnail Card */}
-                <div className="md:col-span-5 ep-hero-gradient rounded-2xl p-5 text-white relative overflow-hidden min-h-[196px] flex flex-col justify-between">
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -right-8 -top-8 w-36 h-36 rounded-full bg-[#8652F0]/35 blur-xl"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -left-8 -bottom-10 w-36 h-36 rounded-full bg-[#20D8CF]/25 blur-xl"
-                  />
-                  <div className="flex items-center justify-between gap-2 relative z-10">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 text-[10px] font-bold tracking-wide uppercase backdrop-blur-xs">
-                      <GameLogo game={activeGame} size="xs" className="rounded" />
-                      <span>{gameMeta.shortName}</span>
-                    </span>
-                    <span className="px-2.5 py-1 rounded-full bg-[#50F020]/20 text-[#50F020] text-[10px] font-extrabold">
-                      {currentSeason ? `SEASON ${currentSeason.seasonNumber}` : 'EP ARENA'}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-center py-3 relative z-10">
-                    <div className="p-3 rounded-2xl bg-white/10 border border-white/20 backdrop-blur-xs shadow-inner">
-                      <GameLogo game={activeGame} size="xl" />
-                    </div>
-                  </div>
-
-                  <div className="space-y-0.5 relative z-10 text-center">
-                    <p className="text-base font-display font-extrabold leading-tight">
-                      {gameMeta.name}
-                    </p>
-                    <p className="text-[11px] text-white/80 truncate">
-                      {currentSeason ? currentSeason.name : 'Esport Peninjauan Arena'}
-                    </p>
-                  </div>
-                </div>
+                {/* Artwork Thumbnail Card (Customizable per game in Admin Settings) */}
+                <FeaturedGameBannerArtwork
+                  game={activeGame}
+                  season={currentSeason}
+                  settings={siteSettings}
+                  minHeightClass="min-h-[196px]"
+                />
 
                 {/* Metadata & Progress + EP Gradient CTA */}
                 <div className="md:col-span-7 space-y-3.5">
@@ -1327,24 +1299,19 @@ export function PublicHome({
                   </div>
                 </div>
 
-                {/* Mini Bracket & MVP Card matching Master Design */}
+                {/* Sorotan MVP Card (Seragam untuk PUBG Mobile, Mobile Legends, dan Free Fire) */}
                 <div className="lg:col-span-5 bg-white dark:bg-[#121826] rounded-3xl p-5 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] flex flex-col justify-between gap-3">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <GitBranch className="w-4 h-4 text-[#8652F0] shrink-0" />
+                      <Award className="w-4 h-4 text-[#8652F0] shrink-0" />
                       <h3 className="text-sm font-display font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
-                        {activeGame === 'ml' ? 'Bracket Turnamen' : 'Sorotan MVP'}
+                        Sorotan MVP
                       </h3>
                     </div>
                     {onSelectPublicFocus && (
                       <button
                         type="button"
-                        onClick={() =>
-                          onSelectPublicFocus(
-                            activeGame === 'ml' ? 'bracket' : 'mvp',
-                            activeGame,
-                          )
-                        }
+                        onClick={() => onSelectPublicFocus('mvp', activeGame)}
                         className="text-xs font-bold text-[#8652F0] dark:text-[#20D8CF] hover:underline shrink-0 cursor-pointer"
                       >
                         Lihat Semua →
@@ -1353,38 +1320,63 @@ export function PublicHome({
                   </div>
 
                   {activeGame === 'ml' ? (
-                    <div className="flex-1 flex items-center justify-between gap-3 rounded-2xl bg-[#F4F5FA] dark:bg-[#1B2336] p-3.5 border border-[#E6EAF2] dark:border-[#1F273B]">
-                      <div className="space-y-2 flex-1 min-w-0">
-                        {(mlMatches.length > 0
-                          ? mlMatches.slice(0, 2)
-                          : [
-                              { id: 's1', teamAName: 'TBD #1', teamBName: 'TBD #2' },
-                              { id: 's2', teamAName: 'TBD #3', teamBName: 'TBD #4' },
-                            ]
-                        ).map((slot) => (
-                          <div key={slot.id} className="space-y-1">
-                            <div className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] text-[11px] font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
-                              {slot.teamAName}
+                    <div className="flex-1 flex flex-col justify-between gap-2">
+                      {mlMvpRows.length === 0 ? (
+                        [1, 2, 3].map((slotNo) => (
+                          <div
+                            key={slotNo}
+                            className="p-2.5 rounded-2xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-dashed border-[#CBD5E1] dark:border-[#2C354A] flex items-center justify-between gap-2 opacity-75"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="w-7 h-7 rounded-xl bg-[#E6EAF2] dark:bg-[#121826] text-[10px] font-bold font-mono-tabular text-[#64748B] flex items-center justify-center">
+                                #{slotNo}
+                              </span>
+                              <span className="text-xs font-semibold text-[#64748B] dark:text-[#94A3B8] truncate">
+                                Slot MVP #{slotNo}
+                              </span>
                             </div>
-                            <div className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] text-[11px] font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
-                              {slot.teamBName}
-                            </div>
+                            <span className="text-[11px] font-mono-tabular text-[#94A3B8]">
+                              0 MVP
+                            </span>
                           </div>
-                        ))}
-                      </div>
-                      <div className="flex flex-col items-center justify-center gap-1.5 shrink-0 px-2">
-                        <div className="w-12 h-12 rounded-2xl bg-[#FEF3C7] dark:bg-[#F2A900]/20 text-[#D97706] flex items-center justify-center">
-                          <Trophy className="w-6 h-6" />
-                        </div>
-                        <span className="px-3 py-1 rounded-lg bg-gradient-to-r from-[#8652F0] to-[#6B42E8] text-white text-[10px] font-extrabold tracking-wide">
-                          FINAL
-                        </span>
-                        {mlMvpRows[0] && mlMvpRows[0].mvpCount > 0 && (
-                          <span className="px-2 py-0.5 rounded-full bg-[#00B878]/15 text-[#008A5B] dark:text-[#34D399] text-[10px] font-bold truncate max-w-[110px]">
-                            MVP: {mlMvpRows[0].nickname}
-                          </span>
-                        )}
-                      </div>
+                        ))
+                      ) : (
+                        mlMvpRows.slice(0, 3).map((pl, idx) => (
+                          <div
+                            key={pl.id}
+                            className="p-2.5 rounded-2xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] flex items-center justify-between gap-2"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                className={`w-6 h-6 rounded-lg text-[10px] font-extrabold font-mono-tabular flex items-center justify-center shrink-0 ${
+                                  idx === 0
+                                    ? 'bg-[#00B878] text-white'
+                                    : 'bg-[#8652F0]/15 text-[#8652F0] dark:text-[#C4B5FD]'
+                                }`}
+                              >
+                                #{idx + 1}
+                              </span>
+                              <PlayerAvatar
+                                nickname={pl.nickname}
+                                photoUrl={pl.photoUrl}
+                                photoFileId={pl.photoFileId}
+                                size="sm"
+                              />
+                              <div className="min-w-0">
+                                <p className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
+                                  {pl.nickname}
+                                </p>
+                                <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8] truncate">
+                                  {pl.teamName}
+                                </p>
+                              </div>
+                            </div>
+                            <span className="text-xs font-mono-tabular font-bold text-[#00B878] shrink-0">
+                              {pl.mvpCount} MVP
+                            </span>
+                          </div>
+                        ))
+                      )}
                     </div>
                   ) : (
                     <div className="flex-1 flex flex-col justify-between gap-2">

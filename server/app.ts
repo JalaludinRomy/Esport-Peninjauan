@@ -1078,6 +1078,18 @@ export function createApiApp(): express.Express {
           mlLogoFileId: null,
           ffLogoUrl: null,
           ffLogoFileId: null,
+          pubgmBannerUrl: req.body?.pubgmBannerFileId
+            ? null
+            : safeMediaUrl(req.body?.pubgmBannerUrl),
+          pubgmBannerFileId: cleanId(req.body?.pubgmBannerFileId) || null,
+          mlBannerUrl: req.body?.mlBannerFileId
+            ? null
+            : safeMediaUrl(req.body?.mlBannerUrl),
+          mlBannerFileId: cleanId(req.body?.mlBannerFileId) || null,
+          ffBannerUrl: req.body?.ffBannerFileId
+            ? null
+            : safeMediaUrl(req.body?.ffBannerUrl),
+          ffBannerFileId: cleanId(req.body?.ffBannerFileId) || null,
           whatsappUrl: safeSocialUrl(req.body?.whatsappUrl),
           youtubeUrl: safeSocialUrl(req.body?.youtubeUrl),
           tiktokUrl: safeSocialUrl(req.body?.tiktokUrl),
