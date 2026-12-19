@@ -320,58 +320,6 @@ export function validateGoogleDriveFile(
   return { valid: true, mimeType };
 }
 
-/**
- * Verifies binary magic bytes so renamed non-PDF/non-image files cannot bypass MIME/extension checks.
- */
-export async function validateDriveFileMagicBytes(
-  file: File,
-  expectedMime: AllowedDriveMimeType,
-): Promise<{ valid: boolean; error?: string }> {
-  try {
-    const header = new Uint8Array(await file.slice(0, 8).arrayBuffer());
-    if (expectedMime === 'application/pdf') {
-      // %PDF-
-      const isPdfSig =
-        header.length >= 5 &&
-        header[0] === 0x25 &&
-        header[1] === 0x50 &&
-        header[2] === 0x44 &&
-        header[3] === 0x46 &&
-        header[4] === 0x2d;
-      return isPdfSig
-        ? { valid: true }
-        : { valid: false, error: 'Isi berkas bukan dokumen PDF yang valid.' };
-    }
-    if (expectedMime === 'image/png') {
-      // 89 50 4E 47 0D 0A 1A 0A
-      const isPngSig =
-        header.length >= 8 &&
-        header[0] === 0x89 &&
-        header[1] === 0x50 &&
-        header[2] === 0x4e &&
-        header[3] === 0x47 &&
-        header[4] === 0x0d &&
-        header[5] === 0x0a &&
-        header[6] === 0x1a &&
-        header[7] === 0x0a;
-      return isPngSig
-        ? { valid: true }
-        : { valid: false, error: 'Isi berkas bukan gambar PNG yang valid.' };
-    }
-    // JPEG: FF D8 FF
-    const isJpgSig =
-      header.length >= 3 &&
-      header[0] === 0xff &&
-      header[1] === 0xd8 &&
-      header[2] === 0xff;
-    return isJpgSig
-      ? { valid: true }
-      : { valid: false, error: 'Isi berkas bukan gambar JPEG yang valid.' };
-  } catch {
-    return { valid: false, error: 'Gagal memverifikasi header berkas.' };
-  }
-}
-
 export function isGoogleDriveFileId(fileId: string | null | undefined): boolean {
   return Boolean(fileId && fileId.startsWith('gdrive_'));
 }
@@ -1022,11 +970,6 @@ export async function uploadFileToGoogleDrive(
   });
   if (!validation.valid || !validation.mimeType) {
     throw new Error(validation.error ?? 'Berkas tidak valid.');
-  }
-
-  const magicCheck = await validateDriveFileMagicBytes(file, validation.mimeType);
-  if (!magicCheck.valid) {
-    throw new Error(magicCheck.error ?? 'Header berkas tidak valid.');
   }
 
   if (!hasActiveGoogleDriveToken() || !memoryAccessToken) {

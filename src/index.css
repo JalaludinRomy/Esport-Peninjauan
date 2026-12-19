@@ -7,34 +7,21 @@
     --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
     --ep-purple: #8652F0;
     --ep-cyan: #20D8CF;
-    --ep-emerald: #00B878;
     --ep-green: #00B878;
     --ep-lime: #50F020;
-    --ep-canvas: #F2F4FB;
+    --ep-canvas: #F4F5FA;
     --ep-surface: #FFFFFF;
-    --ep-card-border: rgba(134, 82, 240, 0.18);
-    --ep-table-header: #EEF1FA;
-    --ep-table-zebra: rgba(244, 246, 252, 0.85);
-    --ep-table-hover: rgba(134, 82, 240, 0.06);
   }
 
   body {
     font-family: var(--font-sans);
-    background-color: var(--ep-canvas);
-    background-image:
-      radial-gradient(ellipse 65% 45% at 0% 0%, rgba(134, 82, 240, 0.07), transparent 60%),
-      radial-gradient(ellipse 55% 40% at 100% 0%, rgba(32, 216, 207, 0.07), transparent 55%),
-      radial-gradient(ellipse 50% 40% at 50% 100%, rgba(0, 184, 120, 0.05), transparent 60%);
+    background-color: #F4F5FA;
     color: #12161F;
     transition: background-color 150ms ease, color 150ms ease;
   }
 
   html.dark body {
-    background-color: #0A0F1E;
-    background-image:
-      radial-gradient(ellipse 65% 45% at 0% 0%, rgba(134, 82, 240, 0.14), transparent 60%),
-      radial-gradient(ellipse 55% 40% at 100% 0%, rgba(32, 216, 207, 0.10), transparent 55%),
-      radial-gradient(ellipse 50% 40% at 50% 100%, rgba(0, 184, 120, 0.08), transparent 60%);
+    background-color: #0B0F1A;
     color: #F1F5F9;
   }
 
@@ -47,45 +34,6 @@
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum" 1, "zero" 0;
   }
-}
-
-/* EP Logo Table Header & Pagination Surfaces */
-.ep-table-head {
-  background: linear-gradient(
-    95deg,
-    rgba(134, 82, 240, 0.11) 0%,
-    rgba(32, 216, 207, 0.10) 52%,
-    rgba(0, 184, 120, 0.11) 100%
-  );
-  background-color: #EEF1FA;
-}
-
-html.dark .ep-table-head {
-  background: linear-gradient(
-    95deg,
-    rgba(134, 82, 240, 0.28) 0%,
-    rgba(22, 52, 64, 0.92) 52%,
-    rgba(0, 184, 120, 0.24) 100%
-  );
-  background-color: #18233C;
-}
-
-.ep-pagination-bar {
-  background: linear-gradient(
-    95deg,
-    rgba(134, 82, 240, 0.06) 0%,
-    rgba(32, 216, 207, 0.06) 55%,
-    rgba(0, 184, 120, 0.06) 100%
-  );
-}
-
-html.dark .ep-pagination-bar {
-  background: linear-gradient(
-    95deg,
-    rgba(134, 82, 240, 0.14) 0%,
-    rgba(32, 216, 207, 0.10) 55%,
-    rgba(0, 184, 120, 0.12) 100%
-  );
 }
 
 /* Official Esport Peninjauan Brand Gradients */
