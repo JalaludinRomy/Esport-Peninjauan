@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Gamepad2, Loader2, Trophy, Users } from 'lucide-react';
 import type { GameSlug } from './types/database.ts';
 import { logoutAuthSession } from './lib/api.ts';
+import { LOCKED_WEB_COPYRIGHT } from './lib/copyright.ts';
 import { sanitizeRealMediaUrl } from './lib/initials.ts';
 import { fetchCachedImageUrl } from './lib/storage.ts';
 import { ThemeProvider } from './lib/theme.tsx';
@@ -538,6 +539,16 @@ function EsportPeninjauanShell() {
                     </div>
                   );
                 })()}
+              </div>
+
+              <div
+                data-locked-copyright="true"
+                aria-label={LOCKED_WEB_COPYRIGHT.display}
+                className="w-full max-w-[1380px] mx-auto pt-2.5 text-center select-none"
+              >
+                <p className="text-[11px] font-semibold tracking-wide text-[#64748B] dark:text-[#94A3B8]">
+                  {LOCKED_WEB_COPYRIGHT.display}
+                </p>
               </div>
             </footer>
           )}

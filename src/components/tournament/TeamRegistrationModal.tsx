@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Camera, Loader2, Plus, RotateCcw, Trash2, Upload, UserPlus, X } from 'lucide-react';
 import type {
@@ -56,50 +56,43 @@ export function TeamRegistrationModal({
     fileName: string;
     mimeType: DocumentMimeType;
   } | null>(null);
-  const [roster, setRoster] = useState<RosterDraft[]>([
-    {
+  const isMl = game === 'ml';
+  const minPlayers = isMl ? 5 : 1;
+  const maxPlayers = 5;
+
+  const buildDefaultRoster = (targetGame: GameSlug): RosterDraft[] => {
+    const roles = GAME_META[targetGame].roles;
+    const count = targetGame === 'ml' ? 5 : 4;
+    return Array.from({ length: count }, (_, idx) => ({
       nickname: '',
       inGameId: '',
-      roleInTeam: defaultRole,
+      roleInTeam: roles[idx] ?? roles[0] ?? 'Player',
       photoUrl: null,
       photoFileId: null,
-    },
-    {
-      nickname: '',
-      inGameId: '',
-      roleInTeam: GAME_META[game].roles[1] ?? defaultRole,
-      photoUrl: null,
-      photoFileId: null,
-    },
-    {
-      nickname: '',
-      inGameId: '',
-      roleInTeam: GAME_META[game].roles[2] ?? defaultRole,
-      photoUrl: null,
-      photoFileId: null,
-    },
-    {
-      nickname: '',
-      inGameId: '',
-      roleInTeam: GAME_META[game].roles[3] ?? defaultRole,
-      photoUrl: null,
-      photoFileId: null,
-    },
-  ]);
+    }));
+  };
+
+  const [roster, setRoster] = useState<RosterDraft[]>(() => buildDefaultRoster(game));
   const [uploadingPhotoIdx, setUploadingPhotoIdx] = useState<number | null>(null);
   const [uploadingTeamLogo, setUploadingTeamLogo] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    if (open) {
+      setRoster(buildDefaultRoster(game));
+    }
+  }, [open, game]);
+
   if (!open) return null;
 
   const addPlayerRow = () => {
-    if (roster.length >= 5) return;
+    if (roster.length >= maxPlayers) return;
     setRoster([
       ...roster,
       {
         nickname: '',
         inGameId: '',
-        roleInTeam: defaultRole,
+        roleInTeam: GAME_META[game].roles[roster.length] ?? defaultRole,
         photoUrl: null,
         photoFileId: null,
       },
@@ -107,7 +100,7 @@ export function TeamRegistrationModal({
   };
 
   const removePlayerRow = (idx: number) => {
-    if (roster.length <= 1) return;
+    if (roster.length <= minPlayers) return;
     setRoster(roster.filter((_, i) => i !== idx));
   };
 
@@ -191,6 +184,14 @@ export function TeamRegistrationModal({
       return;
     }
 
+    if (isMl && validPlayers.length !== 5) {
+      toast.error(
+        'Roster Mobile Legends Belum Lengkap',
+        'Untuk Mobile Legends, satu tim wajib memiliki tepat 5 pemain roster.',
+      );
+      return;
+    }
+
     if (validPlayers.length === 0) {
       toast.error('Data Belum Lengkap', 'Isi minimal satu pemain dengan nama panggilan yang sah.');
       return;
@@ -250,6 +251,7 @@ export function TeamRegistrationModal({
       setName('');
       setShortTag('');
       setDocMeta(null);
+      setRoster(buildDefaultRoster(game));
       toast.success('Tim Terdaftar', `${cleanName} (${cleanTag}) ditambahkan ke ${GAME_META[game].name}.`);
       onClose();
     } catch (err) {
@@ -273,7 +275,9 @@ export function TeamRegistrationModal({
               Daftar Tim & Roster — {GAME_META[game].name}
             </h3>
             <p className="text-xs text-[#64748B] dark:text-[#94A3B8] truncate">
-              Maksimal 5 pemain per tim lengkap dengan foto player & dokumen verifikasi (PDF/JPEG/PNG via Google Drive)
+              {isMl
+                ? 'Wajib 5 pemain per tim (Jungler, Gold, EXP, Mid, Roamer) lengkap dengan foto & dokumen verifikasi'
+                : 'Maksimal 5 pemain per tim lengkap dengan foto player & dokumen verifikasi (PDF/JPEG/PNG via Google Drive)'}
             </p>
           </div>
           <button
@@ -418,9 +422,9 @@ export function TeamRegistrationModal({
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
-                Anggota Roster & Foto Player ({roster.length}/5 Pemain)
+                Anggota Roster &amp; Foto Player ({roster.length}/5 Pemain{isMl ? ' — Wajib 5 Pemain' : ''})
               </label>
-              {roster.length < 5 && (
+              {roster.length < maxPlayers && (
                 <button
                   type="button"
                   onClick={addPlayerRow}
@@ -481,7 +485,7 @@ export function TeamRegistrationModal({
                     </select>
                     <button
                       type="button"
-                      disabled={roster.length <= 1}
+                      disabled={roster.length <= minPlayers}
                       onClick={() => removePlayerRow(idx)}
                       className="col-span-2 sm:col-span-1 flex items-center justify-center p-1.5 text-[#64748B] dark:text-[#94A3B8] hover:text-red-600 disabled:opacity-30 cursor-pointer"
                     >

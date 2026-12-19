@@ -1833,6 +1833,13 @@ export function createApiApp(): express.Express {
         return;
       }
 
+      if (game === 'ml' && validRoster.length !== 5) {
+        res.status(400).json({
+          error: 'Untuk Mobile Legends, satu tim wajib memiliki tepat 5 pemain roster.',
+        });
+        return;
+      }
+
       const players = validRoster.map(
         (
           p: {

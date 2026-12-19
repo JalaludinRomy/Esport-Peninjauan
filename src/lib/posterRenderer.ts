@@ -8,6 +8,10 @@ import type {
   TeamStandingRow,
 } from '../types/database.ts';
 import { GAME_META } from './assets.ts';
+import {
+  getGoogleDriveLegacyThumbnailUrl,
+  isGoogleDriveFileId,
+} from './googleDrive.ts';
 import { getInitials, sanitizeRealMediaUrl } from './initials.ts';
 import { rankMlMvpPlayers, rankMvpPlayers } from './scoring.ts';
 import { fetchCachedImageUrl } from './storage.ts';
@@ -182,36 +186,90 @@ function extractSocialHandle(rawUrl: string | null | undefined, fallback: string
   }
 }
 
+function loadCorsImage(url: string, timeoutMs = 2800): Promise<HTMLImageElement | null> {
+  return new Promise<HTMLImageElement | null>((resolve) => {
+    const img = new Image();
+    if (!url.startsWith('data:') && !url.startsWith('blob:')) {
+      img.crossOrigin = 'anonymous';
+    }
+    const timer = setTimeout(() => resolve(null), timeoutMs);
+    img.onload = () => {
+      clearTimeout(timer);
+      resolve(img);
+    };
+    img.onerror = () => {
+      clearTimeout(timer);
+      resolve(null);
+    };
+    img.src = url;
+  });
+}
+
 async function resolveSafeCanvasImage(
   directUrl?: string | null,
   fileId?: string | null,
 ): Promise<HTMLImageElement | null> {
   try {
-    let url = sanitizeRealMediaUrl(directUrl);
-    if (!url && fileId) {
-      url = await fetchCachedImageUrl(fileId);
-    }
-    if (!url || url.startsWith('svg:')) return null;
+    const candidates: string[] = [];
+    const safeDirect = sanitizeRealMediaUrl(directUrl);
+    if (safeDirect) candidates.push(safeDirect);
 
-    return await new Promise<HTMLImageElement | null>((resolve) => {
-      const img = new Image();
-      if (!url!.startsWith('data:') && !url!.startsWith('blob:')) {
-        img.crossOrigin = 'anonymous';
+    if (fileId) {
+      try {
+        const cached = await fetchCachedImageUrl(fileId);
+        if (cached && !candidates.includes(cached)) candidates.push(cached);
+      } catch {
+        // Continue to Drive fallback if applicable
       }
-      const timer = setTimeout(() => resolve(null), 2200);
-      img.onload = () => {
-        clearTimeout(timer);
-        resolve(img);
-      };
-      img.onerror = () => {
-        clearTimeout(timer);
-        resolve(null);
-      };
-      img.src = url!;
-    });
+      if (isGoogleDriveFileId(fileId)) {
+        const legacy = getGoogleDriveLegacyThumbnailUrl(fileId);
+        if (legacy && !candidates.includes(legacy)) candidates.push(legacy);
+      }
+    }
+
+    for (const url of candidates) {
+      if (!url || url.startsWith('svg:')) continue;
+      const loaded = await loadCorsImage(url);
+      if (loaded) return loaded;
+    }
+
+    return null;
   } catch {
     return null;
   }
+}
+
+function getPosterWebsiteHost(): string {
+  if (typeof window !== 'undefined' && window.location.hostname) {
+    const host = window.location.hostname.trim();
+    if (host && host !== 'localhost' && host !== '127.0.0.1') {
+      return host;
+    }
+  }
+  return 'esport-peninjauan.vercel.app';
+}
+
+function drawGlobeIcon(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  color: string,
+) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.25;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, r * 0.48, r, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx - r, cy);
+  ctx.lineTo(cx + r, cy);
+  ctx.stroke();
+  ctx.restore();
 }
 
 async function loadOfficialSvgImage(dataUrl: string): Promise<HTMLImageElement | null> {
@@ -616,8 +674,14 @@ export async function renderTournamentPoster(
     loadOfficialSvgImage(getOfficialGameLogoDataUrl(game)),
   ]);
 
-  // 2. Top Header Strip (EP Logo + Esport Peninjauan + Season | Game Pill)
+  // 2. Top Header Strip (Web Brand Logo + Esport Peninjauan + Season | Game Pill)
   if (brandImg) {
+    drawRoundedRect(ctx, padX, headerY, 70, 70, 18);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(230, 234, 242, 0.95)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
     drawCircularOrRoundedImage(ctx, brandImg, padX, headerY, 70, 70, 18);
   } else {
     drawFuturisticEpMonogram(ctx, padX - 4, headerY + 2, 1.05);
@@ -794,7 +858,7 @@ export async function renderTournamentPoster(
   const spotlightH = 114;
   const tableY = spotlightY + spotlightH + 26;
   const footerMarginX = 18;
-  const footerHeight = 76;
+  const footerHeight = 84;
   const footerY = height - footerHeight - 14;
   const contentBottom = footerY - 38;
   const tableH = contentBottom - tableY;
@@ -1509,17 +1573,35 @@ export async function renderTournamentPoster(
   ctx.fill();
   ctx.restore();
 
-  // Left EP Monogram + Site Name + Update Resmi Date
+  // Left Web Brand Logo (exact match with web header/footer) + Site Name + Website URL + Update Date
+  const footerLogoSize = 52;
+  const footerLogoY = footerY + (footerHeight - footerLogoSize) / 2;
   if (brandImg) {
-    drawCircularOrRoundedImage(ctx, brandImg, footerMarginX + 22, footerY + 14, 48, 48, 12);
+    drawRoundedRect(ctx, footerMarginX + 18, footerLogoY, footerLogoSize, footerLogoSize, 14);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    drawCircularOrRoundedImage(
+      ctx,
+      brandImg,
+      footerMarginX + 18,
+      footerLogoY,
+      footerLogoSize,
+      footerLogoSize,
+      14,
+    );
+    drawRoundedRect(ctx, footerMarginX + 18, footerLogoY, footerLogoSize, footerLogoSize, 14);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
   } else {
-    drawFuturisticEpMonogram(ctx, footerMarginX + 22, footerY + 16, 0.72, true);
+    drawFuturisticEpMonogram(ctx, footerMarginX + 18, footerY + 20, 0.72, true);
   }
 
-  const divLeftX = footerMarginX + 114;
+  const divLeftX = footerMarginX + (brandImg ? 86 : 112);
   ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-  ctx.fillRect(divLeftX, footerY + 16, 1.5, 44);
+  ctx.fillRect(divLeftX, footerY + 16, 1.5, footerHeight - 32);
 
+  const webHost = getPosterWebsiteHost();
   const dateStr = new Date().toLocaleDateString('id-ID', {
     day: '2-digit',
     month: 'long',
@@ -1528,12 +1610,17 @@ export async function renderTournamentPoster(
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 18px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText(truncateText(ctx, siteName, 200), divLeftX + 16, footerY + 17);
+  ctx.font = '800 17px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText(truncateText(ctx, siteName, 224), divLeftX + 14, footerY + 13);
 
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-  ctx.font = '600 13px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText(`Update Resmi ${dateStr}`, divLeftX + 16, footerY + 43);
+  drawGlobeIcon(ctx, divLeftX + 20, footerY + 43, 5.5, '#A7F3D0');
+  ctx.fillStyle = '#ECFDF5';
+  ctx.font = '700 12px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText(truncateText(ctx, webHost, 206), divLeftX + 30, footerY + 37);
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+  ctx.font = '500 11px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillText(`Update Resmi ${dateStr}`, divLeftX + 14, footerY + 58);
 
   // Right Social Badges (WhatsApp, YouTube, TikTok, Facebook from siteSettings)
   const socialItems: Array<{ platform: 'wa' | 'yt' | 'tt' | 'fb'; label: string }> = [
@@ -1555,7 +1642,7 @@ export async function renderTournamentPoster(
     },
   ];
 
-  const socialAreaStartX = divLeftX + 225;
+  const socialAreaStartX = divLeftX + 242;
   const socialAreaEndX = footerMarginX + footW - 18;
   const slotWidth = Math.floor((socialAreaEndX - socialAreaStartX) / socialItems.length);
   const footMidY = footerY + footerHeight / 2;
@@ -1563,17 +1650,17 @@ export async function renderTournamentPoster(
   socialItems.forEach((item, idx) => {
     const slotX = socialAreaStartX + idx * slotWidth;
     ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-    ctx.fillRect(slotX, footerY + 21, 1.2, 34);
+    ctx.fillRect(slotX, footerY + 23, 1.2, footerHeight - 46);
 
-    drawSocialBadge(ctx, item.platform, slotX + 26, footMidY, 14);
+    drawSocialBadge(ctx, item.platform, slotX + 24, footMidY, 13.5);
 
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = '600 13px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.font = '600 12.5px "Plus Jakarta Sans", system-ui, sans-serif';
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
     ctx.fillText(
-      truncateText(ctx, item.label, slotWidth - 48),
-      slotX + 46,
+      truncateText(ctx, item.label, slotWidth - 46),
+      slotX + 43,
       footMidY + 1,
     );
   });
