@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Trash2 } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import type {
   ActivityFeedItem,
   MatchPlayerLog,
@@ -12,6 +12,7 @@ import { apiDelete, apiPost } from '../../lib/api.ts';
 import { GAME_META } from '../../lib/assets.ts';
 import { calculateMatchTotalPoints } from '../../lib/scoring.ts';
 import { useToast } from '../../lib/toast.tsx';
+import { MatchHistoryPagedTable } from '../scoring/MatchHistoryPagedTable.tsx';
 import { TournamentScoringGuide } from './TournamentScoringGuide.tsx';
 
 interface BattleRoyaleScoreFormProps {
@@ -40,6 +41,25 @@ export function BattleRoyaleScoreForm({
   const [placement, setPlacement] = useState<number>(1);
   const [killInputs, setKillInputs] = useState<Record<string, number>>({});
   const [saving, setSaving] = useState(false);
+  const [refreshingHistory, setRefreshingHistory] = useState(false);
+
+  const syncMatchSelection = (nextMatchRaw: number, preferredMap?: string) => {
+    const nextMatch = Math.max(1, Math.min(99, Math.floor(nextMatchRaw || 1)));
+    setMatchNumber(nextMatch);
+    const matchEntries = results.filter((r) => r.matchNumber === nextMatch);
+    if (preferredMap) {
+      setMapName(preferredMap);
+    } else if (matchEntries[0]?.mapName) {
+      setMapName(matchEntries[0].mapName);
+    }
+    const usedRanks = new Set(matchEntries.map((r) => r.placement));
+    for (let rank = 1; rank <= 30; rank += 1) {
+      if (!usedRanks.has(rank)) {
+        setPlacement(rank);
+        break;
+      }
+    }
+  };
 
   const activeTeamId = selectedTeamId || teams[0]?.id || '';
   const selectedTeam = teams.find((t) => t.id === activeTeamId);
@@ -250,14 +270,24 @@ export function BattleRoyaleScoreForm({
     }
   };
 
-  const sortedResults = [...results].sort(
-    (a, b) => b.matchNumber - a.matchNumber || a.placement - b.placement,
-  );
+  const handleRefreshHistory = async () => {
+    setRefreshingHistory(true);
+    try {
+      await Promise.all([
+        queryClient.refetchQueries({ queryKey: ['match_results', seasonId, game] }),
+        queryClient.refetchQueries({ queryKey: ['match_player_logs', seasonId, game] }),
+        queryClient.refetchQueries({ queryKey: ['players', seasonId, game] }),
+      ]);
+      toast.info('Data Diperbarui', `Riwayat skor ${meta.shortName} telah disegarkan dari Supabase.`);
+    } catch {
+      toast.error('Gagal Memuat Ulang', 'Periksa koneksi internet Anda lalu coba kembali.');
+    } finally {
+      setRefreshingHistory(false);
+    }
+  };
 
-  const isPubgm = game === 'pubgm';
-  const submitBtnClass = isPubgm
-    ? 'bg-[#181A1F] hover:bg-[#12161F] text-[#F2A900] border border-[#F2A900]/40'
-    : 'bg-[#EA580C] hover:bg-[#C2410C] text-white';
+  const submitBtnClass =
+    'ep-btn-gradient text-white shadow-sm hover:brightness-105';
 
   return (
     <div className="space-y-5">
@@ -267,14 +297,14 @@ export function BattleRoyaleScoreForm({
       {/* Input Form (Locked player kill scroll area) */}
       <form
         onSubmit={handleSubmit}
-        className="lg:col-span-2 bg-white dark:bg-[#121826] rounded-3xl p-6 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-4 min-w-0"
+        className="lg:col-span-2 bg-white dark:bg-[#11182A] rounded-3xl p-5 sm:p-6 border border-[#8652F0]/20 dark:border-[#20D8CF]/20 shadow-[0_8px_28px_rgba(134,82,240,0.06)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.28)] space-y-4 min-w-0"
       >
         <div>
           <h3 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
             Input Skor {meta.unitLabel} — {meta.name}
           </h3>
           <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-            Poin otomatis dihitung dan langsung tayang real-time
+            Poin otomatis dihitung dan sinkron langsung dengan tabel kanan.
           </p>
         </div>
 
@@ -286,24 +316,10 @@ export function BattleRoyaleScoreForm({
             <input
               type="number"
               min={1}
-              max={50}
+              max={99}
               value={matchNumber}
-              onChange={(e) => {
-                const nextMatch = Math.max(1, Number(e.target.value) || 1);
-                setMatchNumber(nextMatch);
-                const usedRanks = new Set(
-                  results
-                    .filter((r) => r.matchNumber === nextMatch)
-                    .map((r) => r.placement),
-                );
-                for (let rank = 1; rank <= 30; rank += 1) {
-                  if (!usedRanks.has(rank)) {
-                    setPlacement(rank);
-                    break;
-                  }
-                }
-              }}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] text-sm text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular outline-none border border-transparent focus:border-[#8652F0]"
+              onChange={(e) => syncMatchSelection(Number(e.target.value))}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5FA] dark:bg-[#18233C] text-sm text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular outline-none border border-[#8652F0]/15 dark:border-[#20D8CF]/15 focus:border-[#8652F0]"
             />
           </div>
 
@@ -516,101 +532,18 @@ export function BattleRoyaleScoreForm({
         </button>
       </form>
 
-      {/* Match Results Audit List (Locked Table Dimensions) */}
-      <div className="lg:col-span-3 bg-white dark:bg-[#121826] rounded-3xl p-6 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-4 min-w-0">
-        <div>
-          <h3 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
-            Riwayat Skor {meta.unitLabel} ({sortedResults.length})
-          </h3>
-          <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-            Periksa atau hapus entri jika terjadi kesalahan pengisian.
-          </p>
-        </div>
-
-        <div className="h-[420px] min-h-[420px] max-h-[420px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#E6EAF2] dark:border-[#1F273B]">
-          <table className="w-full min-w-[640px] table-fixed text-left border-collapse text-xs">
-            <thead className="sticky top-0 z-10 bg-[#F4F5FA] dark:bg-[#1B2336] border-b border-[#E6EAF2] dark:border-[#1F273B]">
-              <tr className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
-                <th className="w-32 py-3 pl-4 pr-2">{meta.unitLabel}</th>
-                <th className="w-[180px] py-3 px-2">Tim</th>
-                <th className="w-20 py-3 px-2 text-right">Peringkat</th>
-                <th className="w-16 py-3 px-2 text-right">Posisi</th>
-                <th className="w-16 py-3 px-2 text-right">Kill</th>
-                <th className="w-20 py-3 px-2 text-right">Total</th>
-                <th className="w-16 py-3 pl-2 pr-4 text-right">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#EEF2F6] dark:divide-[#1F273B]">
-              {sortedResults.length === 0 ? (
-                Array.from({ length: 8 }).map((_, idx) => (
-                  <tr
-                    key={`empty-result-row-${idx}`}
-                    className="text-[#94A3B8] dark:text-[#64748B] opacity-75"
-                  >
-                    <td className="py-3 pl-4 pr-2 font-mono-tabular font-semibold truncate">
-                      #{idx + 1} · {meta.maps[0]}
-                    </td>
-                    <td className="py-3 px-2 font-semibold truncate">
-                      {idx === 0
-                        ? `Belum ada skor ${meta.shortName}`
-                        : `Slot Tim #${idx + 1}`}
-                    </td>
-                    <td className="py-3 px-2 text-right font-mono-tabular">—</td>
-                    <td className="py-3 px-2 text-right font-mono-tabular">0</td>
-                    <td className="py-3 px-2 text-right font-mono-tabular">0</td>
-                    <td className="py-3 px-2 text-right font-mono-tabular font-bold">
-                      0
-                    </td>
-                    <td className="py-3 pl-2 pr-4 text-right">—</td>
-                  </tr>
-                ))
-              ) : (
-                sortedResults.map((r) => (
-                  <tr
-                    key={r.id}
-                    className="hover:bg-[#F4F5FA] dark:hover:bg-[#1B2336]/70 transition-colors"
-                  >
-                    <td
-                      title={`#${r.matchNumber} · ${r.mapName}`}
-                      className="py-2.5 pl-4 pr-2 font-mono-tabular font-semibold text-[#12161F] dark:text-[#F1F5F9] truncate"
-                    >
-                      #{r.matchNumber} · {r.mapName}
-                    </td>
-                    <td
-                      title={r.teamName}
-                      className="py-2.5 px-2 font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
-                    >
-                      {r.teamName}
-                    </td>
-                    <td className="py-2.5 px-2 text-right font-mono-tabular text-[#12161F] dark:text-[#E2E8F0]">
-                      #{r.placement}
-                    </td>
-                    <td className="py-2.5 px-2 text-right font-mono-tabular text-[#64748B] dark:text-[#94A3B8]">
-                      {r.placementPoints}
-                    </td>
-                    <td className="py-2.5 px-2 text-right font-mono-tabular text-[#EA580C] dark:text-[#FB923C] font-semibold">
-                      {r.teamKills}
-                    </td>
-                    <td className="py-2.5 px-2 text-right font-mono-tabular font-extrabold text-[#8652F0] dark:text-[#20D8CF]">
-                      {r.totalPoints}
-                    </td>
-                    <td className="py-2.5 pl-2 pr-4 text-right">
-                      <button
-                        type="button"
-                        onClick={() => void handleDeleteResult(r)}
-                        aria-label="Hapus hasil match"
-                        className="p-1.5 rounded-lg text-[#64748B] dark:text-[#94A3B8] hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/15 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      {/* Right Panel: Strictly Isolated Per-Match Paged History Table */}
+      <MatchHistoryPagedTable
+        unitLabel={meta.unitLabel}
+        shortGameName={meta.shortName}
+        results={results}
+        activeMatchNumber={matchNumber}
+        activeMapFallback={mapName}
+        onSelectMatchNumber={syncMatchSelection}
+        onDeleteResult={(r) => void handleDeleteResult(r)}
+        onRefresh={() => void handleRefreshHistory()}
+        refreshing={refreshingHistory}
+      />
       </div>
     </div>
   );
