@@ -537,7 +537,7 @@ export function PublicHome({
                       ? `Jadwal & Info Turnamen — ${gameMeta.name}`
                       : publicFocus === 'dokumen'
                         ? 'Dokumen & SK Kepanitiaan Resmi'
-                        : `Selamat Datang di ${siteSettings?.siteName ?? 'Esport Peninjauan'} 👋`}
+                        : `Selamat Datang di ${siteSettings?.siteName ?? 'Esport Peninjauan'} `}
           </h1>
           <p className="text-xs sm:text-sm text-[#64748B] dark:text-[#94A3B8]">
             {currentSeason
