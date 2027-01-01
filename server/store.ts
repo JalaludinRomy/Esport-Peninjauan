@@ -1005,6 +1005,73 @@ export const dbStore = {
     return { team: createdTeam, players: createdPlayers, feedItem: createdFeed };
   },
 
+  async updateTeam(
+    teamId: string,
+    patch: {
+      status?: 'VERIFIED' | 'PENDING';
+      docFileId?: string | null;
+      docFileName?: string | null;
+      docMimeType?: 'application/pdf' | 'image/jpeg' | 'image/png' | null;
+    },
+  ): Promise<Team | null> {
+    const now = new Date().toISOString();
+    if (supabase) {
+      const updates: Record<string, unknown> = { updated_at: now };
+      if (patch.status !== undefined) updates.status = patch.status;
+      if (patch.docFileId !== undefined) updates.doc_file_id = patch.docFileId;
+      if (patch.docFileName !== undefined) updates.doc_file_name = patch.docFileName;
+      if (patch.docMimeType !== undefined) updates.doc_mime_type = patch.docMimeType;
+
+      const { data, error } = await supabase
+        .from('teams')
+        .update(updates)
+        .eq('id', teamId)
+        .select('*')
+        .maybeSingle();
+      assertOk(error, 'teams.update');
+      return data ? mapTeam(data as Record<string, unknown>) : null;
+    }
+
+    const existing = mem.teams.get(teamId);
+    if (!existing) return null;
+    const next: Team = {
+      ...existing,
+      ...(patch.status !== undefined ? { status: patch.status } : {}),
+      ...(patch.docFileId !== undefined ? { docFileId: patch.docFileId } : {}),
+      ...(patch.docFileName !== undefined ? { docFileName: patch.docFileName } : {}),
+      ...(patch.docMimeType !== undefined ? { docMimeType: patch.docMimeType } : {}),
+      updatedAt: now,
+    };
+    mem.teams.set(teamId, next);
+    return next;
+  },
+
+  async bulkVerifyTeams(teamIds: string[]): Promise<string[]> {
+    const uniqueIds = Array.from(new Set(teamIds.filter(Boolean)));
+    if (uniqueIds.length === 0) return [];
+    const now = new Date().toISOString();
+
+    if (supabase) {
+      const { data, error } = await supabase
+        .from('teams')
+        .update({ status: 'VERIFIED', updated_at: now })
+        .in('id', uniqueIds)
+        .select('id');
+      assertOk(error, 'teams.bulkVerify');
+      return (data ?? []).map((row) => String((row as { id: unknown }).id));
+    }
+
+    const updated: string[] = [];
+    for (const id of uniqueIds) {
+      const existing = mem.teams.get(id);
+      if (existing) {
+        mem.teams.set(id, { ...existing, status: 'VERIFIED', updatedAt: now });
+        updated.push(id);
+      }
+    }
+    return updated;
+  },
+
   async deleteTeam(teamId: string): Promise<void> {
     if (supabase) {
       const { error } = await supabase.from('teams').delete().eq('id', teamId);

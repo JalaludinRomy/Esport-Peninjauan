@@ -1931,6 +1931,166 @@ export function createApiApp(): express.Express {
     }
   });
 
+  app.post(
+    '/api/teams/bulk-approve',
+    requireAuth,
+    async (req: AuthedRequest, res: Response) => {
+      try {
+        const rawIds: unknown[] = Array.isArray(req.body?.teamIds) ? req.body.teamIds : [];
+        const sanitizedIds: string[] = Array.from(
+          new Set(
+            rawIds
+              .slice(0, 200)
+              .map((v) => cleanId(v))
+              .filter((v): v is string => Boolean(v)),
+          ),
+        );
+
+        if (sanitizedIds.length === 0) {
+          res.status(400).json({ error: 'Pilih minimal satu tim yang memiliki berkas valid.' });
+          return;
+        }
+
+        const loaded = await Promise.all(sanitizedIds.map((id) => dbStore.getTeam(id)));
+        const approvableIds: string[] = [];
+        let skippedCount = 0;
+
+        for (const team of loaded) {
+          if (!team) {
+            skippedCount += 1;
+            continue;
+          }
+          if (!canManageGame(req.authUser!.role, team.game)) {
+            res.status(403).json({
+              error: `Tidak memiliki izin memverifikasi tim divisi ${GAME_META[team.game].shortName}.`,
+            });
+            return;
+          }
+          if (!team.docFileId) {
+            skippedCount += 1;
+            continue;
+          }
+          approvableIds.push(team.id);
+        }
+
+        if (approvableIds.length === 0) {
+          res.status(400).json({
+            error: 'Tidak ada tim terpilih yang memiliki lampiran berkas PDF/JPEG/PNG valid.',
+          });
+          return;
+        }
+
+        const approvedIds = await dbStore.bulkVerifyTeams(approvableIds);
+        const firstApproved = loaded.find((t) => t && approvedIds.includes(t.id));
+        if (firstApproved) {
+          void dbStore
+            .addActivityFeed({
+              id: `feed_bulk_verify_${Date.now()}`,
+              seasonId: firstApproved.seasonId,
+              game: firstApproved.game,
+              title: `Verifikasi Massal: ${approvedIds.length} Tim`,
+              subtitle: `${GAME_META[firstApproved.game].name} · Berkas terverifikasi oleh panitia`,
+              teamName: `${approvedIds.length} Tim`,
+              crestUrl: 'svg:sage',
+              status: 'DONE',
+              actorRoleLabel: roleLabel(req.authUser!.role),
+              createdBy: req.authUser!.sub,
+            })
+            .catch(() => {});
+        }
+
+        res.json({
+          approvedIds,
+          skippedCount,
+        });
+      } catch (err) {
+        console.error('[POST /api/teams/bulk-approve]', err);
+        res.status(500).json({ error: 'Gagal memverifikasi tim secara massal.' });
+      }
+    },
+  );
+
+  app.patch('/api/teams/:id', requireAuth, async (req: AuthedRequest, res: Response) => {
+    const id = cleanId(req.params.id);
+    if (!id) {
+      res.status(400).json({ error: 'ID tim tidak valid.' });
+      return;
+    }
+    try {
+      const existing = await dbStore.getTeam(id);
+      if (!existing) {
+        res.status(404).json({ error: 'Tim tidak ditemukan.' });
+        return;
+      }
+      if (!canManageGame(req.authUser!.role, existing.game)) {
+        res.status(403).json({ error: 'Tidak memiliki izin memperbarui tim divisi ini.' });
+        return;
+      }
+
+      const patch: {
+        status?: 'VERIFIED' | 'PENDING';
+        docFileId?: string | null;
+        docFileName?: string | null;
+        docMimeType?: 'application/pdf' | 'image/jpeg' | 'image/png' | null;
+      } = {};
+
+      if (req.body?.status !== undefined) {
+        if (req.body.status !== 'VERIFIED' && req.body.status !== 'PENDING') {
+          res.status(400).json({ error: 'Status verifikasi tim tidak valid.' });
+          return;
+        }
+        patch.status = req.body.status;
+      }
+
+      if (req.body?.docFileId !== undefined) {
+        const nextDocId = req.body.docFileId ? cleanId(req.body.docFileId) : null;
+        if (req.body.docFileId && !nextDocId) {
+          res.status(400).json({ error: 'ID berkas tidak valid.' });
+          return;
+        }
+        patch.docFileId = nextDocId || null;
+      }
+
+      if (req.body?.docFileName !== undefined) {
+        patch.docFileName = req.body.docFileName
+          ? String(req.body.docFileName).trim().slice(0, 200)
+          : null;
+      }
+
+      if (req.body?.docMimeType !== undefined) {
+        const mime = req.body.docMimeType;
+        if (
+          mime !== null &&
+          mime !== 'application/pdf' &&
+          mime !== 'image/jpeg' &&
+          mime !== 'image/png'
+        ) {
+          res.status(400).json({
+            error: 'Format berkas tidak valid. Hanya PDF, JPEG, dan PNG yang diizinkan.',
+          });
+          return;
+        }
+        patch.docMimeType = mime;
+      }
+
+      if (Object.keys(patch).length === 0) {
+        res.status(400).json({ error: 'Tidak ada perubahan data tim yang dikirim.' });
+        return;
+      }
+
+      const updated = await dbStore.updateTeam(id, patch);
+      if (!updated) {
+        res.status(404).json({ error: 'Tim tidak ditemukan.' });
+        return;
+      }
+
+      res.json({ team: updated });
+    } catch (err) {
+      console.error('[PATCH /api/teams/:id]', err);
+      res.status(500).json({ error: 'Gagal memperbarui data tim.' });
+    }
+  });
+
   app.delete('/api/teams/:id', requireAuth, async (req: AuthedRequest, res: Response) => {
     const id = cleanId(req.params.id);
     if (!id) {

@@ -326,6 +326,7 @@ function EsportPeninjauanShell() {
             isAuthorized={authSession.isAuthorized}
             user={authSession.user}
             siteName={siteName}
+            supabaseConfigured={authSession.supabaseConfigured}
             mobileOpen={mobileSidebarOpen}
             onCloseMobile={() => setMobileSidebarOpen(false)}
             onSelectPublicFocus={handleSelectPublicFocus}

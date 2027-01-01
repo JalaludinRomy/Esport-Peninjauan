@@ -46,7 +46,7 @@ export function LeaderboardTable({
   return (
     <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 items-stretch">
       {/* Main Team Standings Table (Locked Dimensions for Bento Grid Stability) */}
-      <div className="xl:col-span-2 bg-white dark:bg-[#121826] rounded-3xl p-6 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] flex flex-col gap-4 min-w-0">
+      <div className="xl:col-span-2 bg-white dark:bg-[#101829] rounded-3xl p-6 border border-[#8652F0]/25 dark:border-[#20D8CF]/28 shadow-[0_8px_28px_rgba(18,22,31,0.06)] flex flex-col gap-4 min-w-0">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <GameLogo game={game} size="lg" />
@@ -73,10 +73,10 @@ export function LeaderboardTable({
         </div>
 
         {/* Fixed-height, table-fixed container with sticky header */}
-        <div className="h-[420px] min-h-[420px] max-h-[420px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#E6EAF2] dark:border-[#1F273B] relative">
+        <div className="h-[420px] min-h-[420px] max-h-[420px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#8652F0]/25 dark:border-[#20D8CF]/28 relative">
           <table className="w-full min-w-[660px] table-fixed text-left border-collapse">
-            <thead className="sticky top-0 z-10 bg-[#F4F5FA] dark:bg-[#1B2336] border-b border-[#E6EAF2] dark:border-[#1F273B]">
-              <tr className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+            <thead className="sticky top-0 z-10 ep-table-head border-b border-[#8652F0]/25 dark:border-[#20D8CF]/28">
+              <tr className="text-[11px] font-bold text-[#334155] dark:text-[#E2E8F0]">
                 <th className="w-20 py-3 pl-4 pr-2">Peringkat</th>
                 <th className="w-[220px] py-3 px-3">Tim</th>
                 <th className="w-16 py-3 px-2 text-right">Match</th>
@@ -86,7 +86,7 @@ export function LeaderboardTable({
                 <th className="w-24 py-3 pl-2 pr-4 text-right">Total Poin</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EEF2F6] dark:divide-[#1F273B] text-xs">
+            <tbody className="divide-y divide-[#8652F0]/12 dark:divide-[#20D8CF]/14 text-xs">
               {filteredStandings.length === 0 ? (
                 Array.from({ length: 8 }).map((_, idx) => (
                   <tr
@@ -125,12 +125,16 @@ export function LeaderboardTable({
                   </tr>
                 ))
               ) : (
-                filteredStandings.map((row) => {
+                filteredStandings.map((row, idx) => {
                   const isTop3 = row.rank <= 3;
                   return (
                     <tr
                       key={row.teamId}
-                      className="hover:bg-[#F4F5FA] dark:hover:bg-[#1B2336]/70 transition-colors"
+                      className={`transition-colors hover:bg-[#8652F0]/10 dark:hover:bg-[#20D8CF]/12 ${
+                        idx % 2 === 1
+                          ? 'bg-[#8652F0]/[0.035] dark:bg-[#20D8CF]/[0.04]'
+                          : 'bg-white dark:bg-transparent'
+                      }`}
                     >
                       <td className="py-3 pl-4 pr-2 font-mono-tabular font-bold">
                         <span
@@ -196,7 +200,7 @@ export function LeaderboardTable({
       </div>
 
       {/* Top MVP / Kill Individu Card (Locked Height) */}
-      <div className="bg-white dark:bg-[#121826] rounded-3xl p-6 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] flex flex-col gap-4 min-w-0">
+      <div className="bg-white dark:bg-[#101829] rounded-3xl p-6 border border-[#8652F0]/25 dark:border-[#20D8CF]/28 shadow-[0_8px_28px_rgba(18,22,31,0.06)] flex flex-col gap-4 min-w-0">
         <div className="flex items-center justify-between gap-2 shrink-0">
           <div className="min-w-0">
             <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">

@@ -49,39 +49,41 @@
 .ep-table-head {
   background: linear-gradient(
     95deg,
-    rgba(134, 82, 240, 0.11) 0%,
-    rgba(32, 216, 207, 0.10) 52%,
-    rgba(0, 184, 120, 0.11) 100%
+    rgba(134, 82, 240, 0.16) 0%,
+    rgba(32, 216, 207, 0.14) 52%,
+    rgba(0, 184, 120, 0.16) 100%
   );
-  background-color: #EEF1FA;
+  background-color: #E7ECFA;
 }
 
 html.dark .ep-table-head {
   background: linear-gradient(
     95deg,
-    rgba(134, 82, 240, 0.28) 0%,
-    rgba(22, 52, 64, 0.92) 52%,
-    rgba(0, 184, 120, 0.24) 100%
+    rgba(134, 82, 240, 0.34) 0%,
+    rgba(18, 56, 70, 0.94) 52%,
+    rgba(0, 184, 120, 0.30) 100%
   );
-  background-color: #18233C;
+  background-color: #162440;
 }
 
 .ep-pagination-bar {
   background: linear-gradient(
     95deg,
-    rgba(134, 82, 240, 0.06) 0%,
-    rgba(32, 216, 207, 0.06) 55%,
-    rgba(0, 184, 120, 0.06) 100%
+    rgba(134, 82, 240, 0.10) 0%,
+    rgba(32, 216, 207, 0.09) 55%,
+    rgba(0, 184, 120, 0.10) 100%
   );
+  background-color: #F4F6FD;
 }
 
 html.dark .ep-pagination-bar {
   background: linear-gradient(
     95deg,
-    rgba(134, 82, 240, 0.14) 0%,
-    rgba(32, 216, 207, 0.10) 55%,
-    rgba(0, 184, 120, 0.12) 100%
+    rgba(134, 82, 240, 0.22) 0%,
+    rgba(32, 216, 207, 0.14) 55%,
+    rgba(0, 184, 120, 0.18) 100%
   );
+  background-color: #111C31;
 }
 
 /* Official Esport Peninjauan Brand Gradients */

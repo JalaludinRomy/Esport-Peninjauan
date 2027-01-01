@@ -5,8 +5,8 @@ import {
   ArrowUpRight,
   Award,
   BarChart3,
+  Calculator,
   Calendar,
-  Camera,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -15,7 +15,6 @@ import {
   Crosshair,
   Database,
   Edit3,
-  Eye,
   FileCheck2,
   FileText,
   GitBranch,
@@ -41,6 +40,7 @@ import type {
   Post,
   PostCategory,
   Season,
+  Team,
 } from '../types/database.ts';
 import { apiDelete, apiPatch, apiPost } from '../lib/api.ts';
 import {
@@ -92,6 +92,7 @@ import { MlBracketView } from '../components/tournament/MlBracketView.tsx';
 import { MlMvpTable } from '../components/tournament/MlMvpTable.tsx';
 import { PosterStudioModal } from '../components/tournament/PosterStudioModal.tsx';
 import { TeamRegistrationModal } from '../components/tournament/TeamRegistrationModal.tsx';
+import { TeamRosterDirectory } from '../components/teams/TeamRosterDirectory.tsx';
 
 interface DashboardProps {
   authSession: AuthSessionState;
@@ -525,6 +526,8 @@ export function Dashboard({
   const [updatingPlayerPhotoId, setUpdatingPlayerPhotoId] = useState<string | null>(
     null,
   );
+  const [uploadingTeamDocId, setUploadingTeamDocId] = useState<string | null>(null);
+  const [bulkApproving, setBulkApproving] = useState(false);
 
   useEffect(() => {
     if (!navIntent || navIntent.seq === lastHandledIntentSeqRef.current) return;
@@ -902,10 +905,10 @@ export function Dashboard({
   const handleDeleteTeam = async (teamId: string) => {
     const tKey = ['teams', targetSeason?.id ?? null, selectedGame];
     const pKey = ['players', targetSeason?.id ?? null, selectedGame];
-    const prevTeams = queryClient.getQueryData<{ id: string }[]>(tKey);
+    const prevTeams = queryClient.getQueryData<Team[]>(tKey);
     const prevPlayers = queryClient.getQueryData<Player[]>(pKey);
 
-    queryClient.setQueryData(tKey, (prev: { id: string }[] = []) =>
+    queryClient.setQueryData<Team[]>(tKey, (prev = []) =>
       prev.filter((t) => t.id !== teamId),
     );
     queryClient.setQueryData<Player[]>(pKey, (prev = []) =>
@@ -920,6 +923,115 @@ export function Dashboard({
       if (prevPlayers) queryClient.setQueryData(pKey, prevPlayers);
       const msg = err instanceof Error ? err.message : 'Gagal menghapus tim.';
       toast.error(msg);
+    }
+  };
+
+  const handleToggleTeamStatus = async (
+    team: Team,
+    nextStatus: 'VERIFIED' | 'PENDING',
+  ) => {
+    const tKey = ['teams', targetSeason?.id ?? null, selectedGame];
+    const prevTeams = queryClient.getQueryData<Team[]>(tKey);
+    queryClient.setQueryData<Team[]>(tKey, (prev = []) =>
+      prev.map((t) => (t.id === team.id ? { ...t, status: nextStatus } : t)),
+    );
+    try {
+      await apiPatch(`/api/teams/${encodeURIComponent(team.id)}`, {
+        status: nextStatus,
+      });
+      toast.success(
+        nextStatus === 'VERIFIED'
+          ? `Tim ${team.name} berhasil diverifikasi.`
+          : `Status tim ${team.name} dikembalikan ke Menunggu Cek.`,
+      );
+    } catch (err) {
+      if (prevTeams) queryClient.setQueryData(tKey, prevTeams);
+      const msg = err instanceof Error ? err.message : 'Gagal memperbarui status tim.';
+      toast.error(msg);
+    }
+  };
+
+  const handleReuploadTeamDoc = async (team: Team, file: File | undefined) => {
+    if (!file) return;
+    const resolvedSeasonId = targetSeason?.id || team.seasonId || `${team.game}_season_1`;
+    setUploadingTeamDocId(team.id);
+    try {
+      const uploaded = await uploadTournamentDocument({
+        file,
+        category: 'team_doc',
+        game: team.game,
+        seasonId: resolvedSeasonId,
+      });
+      const mimeType: 'application/pdf' | 'image/jpeg' | 'image/png' =
+        uploaded.mimeType === 'application/pdf'
+          ? 'application/pdf'
+          : uploaded.mimeType === 'image/png'
+            ? 'image/png'
+            : 'image/jpeg';
+
+      const res = await apiPatch<{ team: Team }>(
+        `/api/teams/${encodeURIComponent(team.id)}`,
+        {
+          docFileId: uploaded.fileId,
+          docFileName: uploaded.fileName,
+          docMimeType: mimeType,
+          status: 'PENDING',
+        },
+      );
+
+      const tKey = ['teams', targetSeason?.id ?? null, selectedGame];
+      queryClient.setQueryData<Team[]>(tKey, (prev = []) =>
+        prev.map((t) =>
+          t.id === team.id
+            ? {
+                ...t,
+                ...(res?.team ?? {}),
+                docFileId: uploaded.fileId,
+                docFileName: uploaded.fileName,
+                docMimeType: mimeType,
+                status: 'PENDING',
+              }
+            : t,
+        ),
+      );
+      const destLabel =
+        uploaded.source === 'google_drive' ? 'Google Drive' : 'Penyimpanan Web';
+      toast.success(`Berkas tim ${team.name} diunggah ke ${destLabel}.`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal mengunggah berkas tim.';
+      toast.error(msg);
+    } finally {
+      setUploadingTeamDocId(null);
+    }
+  };
+
+  const handleBulkApproveTeams = async (teamIds: string[]) => {
+    if (teamIds.length === 0) return;
+    setBulkApproving(true);
+    const tKey = ['teams', targetSeason?.id ?? null, selectedGame];
+    const prevTeams = queryClient.getQueryData<Team[]>(tKey);
+    try {
+      const res = await apiPost<{ approvedIds: string[]; skippedCount: number }>(
+        '/api/teams/bulk-approve',
+        { teamIds },
+      );
+      const approvedSet = new Set(res.approvedIds ?? []);
+      queryClient.setQueryData<Team[]>(tKey, (prev = []) =>
+        prev.map((t) =>
+          approvedSet.has(t.id) ? { ...t, status: 'VERIFIED' } : t,
+        ),
+      );
+      toast.success(
+        `${approvedSet.size} tim dengan berkas valid berhasil diverifikasi.${
+          res.skippedCount > 0 ? ` (${res.skippedCount} dilewati)` : ''
+        }`,
+      );
+    } catch (err) {
+      if (prevTeams) queryClient.setQueryData(tKey, prevTeams);
+      const msg = err instanceof Error ? err.message : 'Gagal melakukan verifikasi massal.';
+      toast.error(msg);
+    } finally {
+      setBulkApproving(false);
     }
   };
 
@@ -2676,15 +2788,15 @@ export function Dashboard({
               </div>
             </div>
 
-            {/* 4 Clean Sub-Tabs: Daftar | Input Nilai | Klasemen | MVP */}
-            <div className="pt-3 border-t border-[#E6EAF2] dark:border-[#1F273B] flex items-center gap-2 flex-wrap">
+            {/* 4 Clean Sub-Tabs: Daftar | Scoring | Klasemen | MVP */}
+            <div className="pt-3 border-t border-[#8652F0]/20 dark:border-[#20D8CF]/22 flex items-center gap-2 flex-wrap">
               <button
                 type="button"
                 onClick={() => selectGameSubTab('daftar')}
                 className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
                   gameSubTab === 'daftar'
                     ? GAME_THEME[selectedGame].activePill
-                    : 'bg-[#F4F5FA] dark:bg-[#1B2336] text-[#64748B] dark:text-[#94A3B8] hover:text-[#12161F] dark:hover:text-[#F1F5F9]'
+                    : 'bg-[#F4F5FA] dark:bg-[#1B263F] border border-[#8652F0]/18 dark:border-[#20D8CF]/20 text-[#475569] dark:text-[#CBD5E1] hover:text-[#12161F] dark:hover:text-[#F1F5F9]'
                 }`}
               >
                 <ClipboardList className="w-3.5 h-3.5" />
@@ -2697,11 +2809,11 @@ export function Dashboard({
                 className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
                   gameSubTab === 'input'
                     ? GAME_THEME[selectedGame].activePill
-                    : 'bg-[#F4F5FA] dark:bg-[#1B2336] text-[#64748B] dark:text-[#94A3B8] hover:text-[#12161F] dark:hover:text-[#F1F5F9]'
+                    : 'bg-[#F4F5FA] dark:bg-[#1B263F] border border-[#8652F0]/18 dark:border-[#20D8CF]/20 text-[#475569] dark:text-[#CBD5E1] hover:text-[#12161F] dark:hover:text-[#F1F5F9]'
                 }`}
               >
-                <Edit3 className="w-3.5 h-3.5" />
-                <span>Input Nilai</span>
+                <Calculator className="w-3.5 h-3.5" />
+                <span>Scoring</span>
               </button>
 
               <button
@@ -2759,210 +2871,27 @@ export function Dashboard({
             </div>
           )}
 
-          {/* SUB-TAB 1: DAFTAR TIM & BERKAS */}
+          {/* SUB-TAB 1: DAFTAR TIM & BERKAS (Filter, Pagination, Bulk Approve, CSV) */}
           {gameSubTab === 'daftar' && (
-            <div className="bg-white dark:bg-[#121826] rounded-3xl p-6 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
-                    Daftar Tim Terdaftar — {GAME_META[selectedGame].name} ({teams.length})
-                  </h2>
-                  <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                    Roster pemain, unggah foto player, dan verifikasi berkas pendaftaran (PDF / JPEG / PNG)
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setRegModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full ep-btn-gradient text-white text-xs font-bold cursor-pointer shadow-xs"
-                  >
-                    <Plus className="w-3.5 h-3.5 text-[#50F020]" />
-                    Tambah Tim
-                  </button>
-                  <Users className="w-5 h-5 text-[#8652F0] dark:text-[#C4B5FD]" />
-                </div>
-              </div>
-
-              {teams.length === 0 ? (
-                <div className="h-[440px] min-h-[440px] max-h-[440px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#E6EAF2] dark:border-[#1F273B]">
-                  <table className="w-full min-w-[680px] table-fixed text-left border-collapse text-xs">
-                    <thead className="sticky top-0 z-10 bg-[#F4F5FA] dark:bg-[#1B2336] border-b border-[#E6EAF2] dark:border-[#1F273B]">
-                      <tr className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
-                        <th className="w-14 py-3 pl-4 pr-2">No</th>
-                        <th className="w-56 py-3 px-2">Nama Tim</th>
-                        <th className="w-24 py-3 px-2">Tag</th>
-                        <th className="py-3 px-2">Roster Pemain &amp; Foto</th>
-                        <th className="w-36 py-3 px-2">Berkas</th>
-                        <th className="w-28 py-3 pl-2 pr-4 text-right">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#EEF2F6] dark:divide-[#243242]">
-                      {[1, 2, 3, 4, 5, 6, 7].map((slotIdx) => (
-                        <tr key={`empty-team-${slotIdx}`} className="opacity-70">
-                          <td className="py-3.5 pl-4 pr-2 font-mono-tabular font-bold text-[#94A3B8]">
-                            #{slotIdx}
-                          </td>
-                          <td className="py-3.5 px-2 font-semibold text-[#64748B] dark:text-[#94A3B8] truncate">
-                            {slotIdx === 1
-                              ? `Belum ada tim ${GAME_META[selectedGame].shortName}`
-                              : `Slot Tim #${slotIdx}`}
-                          </td>
-                          <td className="py-3.5 px-2 font-mono-tabular text-[#94A3B8]">
-                            —
-                          </td>
-                          <td className="py-3.5 px-2 text-[#94A3B8] truncate">
-                            {slotIdx === 1
-                              ? 'Daftarkan tim untuk mengisi roster & foto pemain'
-                              : 'Menunggu pendaftaran roster'}
-                          </td>
-                          <td className="py-3.5 px-2 text-[#94A3B8]">—</td>
-                          <td className="py-3.5 pl-2 pr-4 text-right text-[#94A3B8]">
-                            Kosong
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 content-start h-[440px] min-h-[440px] max-h-[440px] overflow-y-auto pr-1">
-                  {teams.map((t) => {
-                    const teamPlayers = players.filter((p) => p.teamId === t.id);
-                    const docFormatLabel =
-                      t.docMimeType === 'application/pdf'
-                        ? 'PDF'
-                        : t.docMimeType === 'image/png'
-                          ? 'PNG'
-                          : 'JPG';
-                    return (
-                      <div
-                        key={t.id}
-                        className="p-4 rounded-2xl border border-[#E6EAF2] dark:border-[#1F273B] bg-[#F4F5FA] dark:bg-[#1B2336] flex flex-col justify-between gap-3"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-3 min-w-0">
-                            <TeamAvatar
-                              name={t.name}
-                              shortTag={t.shortTag}
-                              crestUrl={t.crestUrl}
-                              size="md"
-                            />
-                            <div className="min-w-0">
-                              <p
-                                title={t.name}
-                                className="text-sm font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
-                              >
-                                {t.name}
-                              </p>
-                              <p className="text-[11px] font-mono-tabular text-[#64748B] dark:text-[#94A3B8] truncate">
-                                {t.shortTag} · {t.status}
-                              </p>
-                            </div>
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() => void handleDeleteTeam(t.id)}
-                            aria-label="Hapus tim"
-                            className="p-1.5 rounded-lg text-[#64748B] dark:text-[#94A3B8] hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/15 cursor-pointer shrink-0"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-
-                        {/* Player Roster with Photo & Quick Photo Update */}
-                        <div className="space-y-1.5 max-h-[200px] overflow-y-auto pr-0.5">
-                          {teamPlayers.length > 0 ? (
-                            teamPlayers.map((pl) => (
-                              <div
-                                key={pl.id}
-                                className="flex items-center justify-between gap-2 bg-white dark:bg-[#121826] px-2.5 py-1.5 rounded-xl border border-[#E6EAF2] dark:border-[#1F273B]"
-                              >
-                                <div className="flex items-center gap-2 min-w-0">
-                                  <PlayerAvatar
-                                    nickname={pl.nickname}
-                                    photoUrl={pl.photoUrl}
-                                    photoFileId={pl.photoFileId}
-                                    size="sm"
-                                  />
-                                  <div className="min-w-0">
-                                    <p
-                                      title={pl.nickname}
-                                      className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
-                                    >
-                                      {pl.nickname}
-                                    </p>
-                                    <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8] truncate">
-                                      {pl.roleInTeam}
-                                    </p>
-                                  </div>
-                                </div>
-
-                                <label
-                                  title="Ganti Foto Player (.jpg / .jpeg / .png)"
-                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[#F4F5FA] dark:bg-[#1B2336] hover:bg-[#8652F0]/15 dark:hover:bg-[#8652F0]/25 text-[10px] font-semibold text-[#8652F0] dark:text-[#C4B5FD] shrink-0 cursor-pointer"
-                                >
-                                  <Camera className="w-3 h-3" />
-                                  <span>
-                                    {updatingPlayerPhotoId === pl.id
-                                      ? '...'
-                                      : 'Foto'}
-                                  </span>
-                                  <input
-                                    type="file"
-                                    accept=".png,.jpg,.jpeg,image/png,image/jpeg"
-                                    className="hidden"
-                                    onChange={(e) =>
-                                      void handleUpdatePlayerPhoto(
-                                        pl,
-                                        e.target.files?.[0],
-                                      )
-                                    }
-                                  />
-                                </label>
-                              </div>
-                            ))
-                          ) : (
-                            <div className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                              <span className="font-semibold text-[#12161F] dark:text-[#F1F5F9]">
-                                Roster:{' '}
-                              </span>
-                              {t.playerNames.join(', ')}
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="flex items-center justify-between pt-1.5 border-t border-[#E6EAF2] dark:border-[#1F273B]">
-                          {t.docFileId ? (
-                            <button
-                              type="button"
-                              onClick={() => setPreviewFileId(t.docFileId!)}
-                              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#8652F0] dark:text-[#C4B5FD] hover:underline cursor-pointer"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                              Pratinjau Berkas ({docFormatLabel})
-                            </button>
-                          ) : (
-                            <span className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-                              Tanpa lampiran berkas
-                            </span>
-                          )}
-                          {isGoogleDriveFileId(t.docFileId) && (
-                            <span className="text-[10px] font-bold text-[#00B878] dark:text-[#50F020]">
-                              Drive
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+            <TeamRosterDirectory
+              game={selectedGame}
+              seasonName={targetSeason?.name ?? `${GAME_META[selectedGame].name} — Season 1`}
+              teams={teams}
+              players={players}
+              updatingPlayerPhotoId={updatingPlayerPhotoId}
+              uploadingTeamDocId={uploadingTeamDocId}
+              bulkApproving={bulkApproving}
+              onOpenRegisterModal={() => setRegModalOpen(true)}
+              onDeleteTeam={handleDeleteTeam}
+              onUpdatePlayerPhoto={handleUpdatePlayerPhoto}
+              onPreviewFile={setPreviewFileId}
+              onToggleTeamStatus={handleToggleTeamStatus}
+              onReuploadTeamDoc={handleReuploadTeamDoc}
+              onBulkApproveTeams={handleBulkApproveTeams}
+            />
           )}
 
-          {/* SUB-TAB 2: INPUT NILAI (Always render table/bracket layout even if empty) */}
+          {/* SUB-TAB 2: SCORING (Disatukan dari Input Nilai) */}
           {gameSubTab === 'input' && (
             <div>
               {selectedGame === 'ml' ? (

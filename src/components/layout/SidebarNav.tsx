@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  ArrowRight,
   Award,
   BarChart3,
   Calculator,
@@ -8,6 +7,7 @@ import {
   ChevronDown,
   ChevronRight,
   ClipboardCheck,
+  Database,
   FolderOpen,
   Gamepad2,
   GitBranch,
@@ -16,12 +16,10 @@ import {
   LogOut,
   Megaphone,
   Settings,
-  ShieldCheck,
   Trophy,
   UserCheck,
   Users,
   X,
-  Zap,
 } from 'lucide-react';
 import type { GameSlug } from '../../types/database.ts';
 import type { AuthUserProfile } from '../../lib/api.ts';
@@ -64,6 +62,7 @@ interface SidebarNavProps {
   isAuthorized: boolean;
   user: AuthUserProfile | null;
   siteName?: string;
+  supabaseConfigured?: boolean;
   mobileOpen: boolean;
   onCloseMobile: () => void;
   onSelectPublicFocus: (focus: PublicFocusSection, targetGame?: GameSlug) => void;
@@ -97,6 +96,7 @@ export function SidebarNav({
   isAuthorized,
   user,
   siteName = 'Esport Peninjauan',
+  supabaseConfigured = false,
   mobileOpen,
   onCloseMobile,
   onSelectPublicFocus,
@@ -153,10 +153,10 @@ export function SidebarNav({
   const activeKey = resolveActiveKey();
 
   const itemClass = (active: boolean) =>
-    `w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-[13px] font-semibold transition-all duration-150 cursor-pointer ${
+    `w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-[13px] font-semibold transition-all duration-150 cursor-pointer border ${
       active
-        ? 'bg-gradient-to-r from-[#8652F0] to-[#6B42E8] text-white shadow-[0_6px_16px_rgba(134,82,240,0.28)]'
-        : 'text-[#334155] dark:text-[#CBD5E1] hover:bg-[#F4F5FA] dark:hover:bg-[#1B2336] hover:text-[#12161F] dark:hover:text-white'
+        ? 'bg-gradient-to-r from-[#8652F0] via-[#6B42E8] to-[#009A72] text-white border-transparent shadow-[0_6px_16px_rgba(134,82,240,0.32)]'
+        : 'border-transparent text-[#334155] dark:text-[#CBD5E1] hover:bg-[#8652F0]/8 dark:hover:bg-[#1B263F] hover:border-[#8652F0]/20 dark:hover:border-[#20D8CF]/25 hover:text-[#12161F] dark:hover:text-white'
     }`;
 
   const iconClass = (active: boolean) =>
@@ -220,8 +220,30 @@ export function SidebarNav({
               </span>
             </button>
 
-            {/* 2. Game (Expandable PUBGM / ML / FF scoped to permissions) */}
-            <div>
+            {/* 2. Ringkasan Game Aktif (Desktop) — switcher utama ada di Topbar */}
+            <div className="hidden lg:flex items-center justify-between gap-2 px-3 py-2 my-1 rounded-xl bg-gradient-to-r from-[#8652F0]/10 via-[#20D8CF]/8 to-[#00B878]/10 dark:from-[#8652F0]/20 dark:via-[#20D8CF]/12 dark:to-[#00B878]/18 border border-[#8652F0]/25 dark:border-[#20D8CF]/30">
+              <span className="flex items-center gap-2 min-w-0">
+                <GameLogo game={activeGameAllowed} size="xs" className="rounded shrink-0" />
+                <span className="min-w-0">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-[#6B35D9] dark:text-[#C4B5FD] leading-tight">
+                    Cabang Aktif
+                  </span>
+                  <span className="block text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate leading-tight">
+                    {activeGameAllowed === 'pubgm'
+                      ? 'PUBG Mobile'
+                      : activeGameAllowed === 'ml'
+                        ? 'Mobile Legends'
+                        : 'Free Fire'}
+                  </span>
+                </span>
+              </span>
+              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-white/80 dark:bg-[#0F172A]/80 text-[#008A5B] dark:text-[#4ADE80] border border-[#00B878]/25 shrink-0">
+                Topbar
+              </span>
+            </div>
+
+            {/* 2b. Switcher Game (khusus Mobile Drawer) */}
+            <div className="lg:hidden">
               <button
                 type="button"
                 onClick={() => setGamesExpanded((v) => !v)}
@@ -229,7 +251,7 @@ export function SidebarNav({
               >
                 <span className="flex items-center gap-2.5 min-w-0">
                   <Gamepad2 className={iconClass(false)} />
-                  <span className="truncate">Game</span>
+                  <span className="truncate">Cabang Game</span>
                 </span>
                 {gamesExpanded ? (
                   <ChevronDown className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" />
@@ -239,7 +261,7 @@ export function SidebarNav({
               </button>
 
               {gamesExpanded && (
-                <div className="mt-1 ml-3 pl-3 border-l border-[#E6EAF2] dark:border-[#1F273B] space-y-1">
+                <div className="mt-1 ml-3 pl-3 border-l border-[#8652F0]/25 dark:border-[#20D8CF]/30 space-y-1">
                   {(['pubgm', 'ml', 'ff'] as GameSlug[])
                     .filter((g) => allowedGames.includes(g))
                     .map((g) => {
@@ -254,7 +276,7 @@ export function SidebarNav({
                           }
                           className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
                             isThisGame
-                              ? 'bg-[#8652F0]/12 dark:bg-[#8652F0]/22 text-[#6B35D9] dark:text-[#DDD6FE]'
+                              ? 'bg-[#8652F0]/15 dark:bg-[#8652F0]/25 text-[#6B35D9] dark:text-[#DDD6FE]'
                               : 'text-[#64748B] dark:text-[#94A3B8] hover:bg-[#F4F5FA] dark:hover:bg-[#1B2336]'
                           }`}
                         >
@@ -327,24 +349,7 @@ export function SidebarNav({
               </span>
             </button>
 
-            {/* 6. Jadwal & Pertandingan */}
-            <button
-              type="button"
-              onClick={() =>
-                handleDashNav(activeGameAllowed, {
-                  game: activeGameAllowed,
-                  gameSubTab: 'input',
-                })
-              }
-              className={itemClass(false)}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <Calendar className={iconClass(false)} />
-                <span className="truncate">Jadwal &amp; Pertandingan</span>
-              </span>
-            </button>
-
-            {/* 7. Scoring */}
+            {/* 6. Scoring (Disatukan dari Input Nilai) */}
             <button
               type="button"
               onClick={() =>
@@ -632,52 +637,38 @@ export function SidebarNav({
         )}
       </div>
 
-      {/* Bottom Promo Card matching Master Design Reference */}
-      <div className="space-y-2.5 pt-2 shrink-0">
-        <div className="relative overflow-hidden rounded-2xl p-4 text-white bg-gradient-to-br from-[#34237D] via-[#5D41D8] to-[#009A72] shadow-[0_10px_24px_rgba(93,65,216,0.22)]">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <p className="text-xs font-display font-extrabold leading-snug">
-                {siteName}
-              </p>
-              <p className="text-[11px] text-white/85 mt-0.5 leading-snug">
-                One Platform. Multiple Games.
-              </p>
-            </div>
-            <div className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center text-[#50F020] shrink-0">
-              <Trophy className="w-4 h-4" />
-            </div>
+      {/* Ringkasan Footer Sidebar: Versi & Status Koneksi Supabase */}
+      <div className="pt-3 mt-2 border-t border-[#8652F0]/20 dark:border-[#20D8CF]/25 shrink-0 space-y-2">
+        <div className="rounded-xl px-3 py-2.5 bg-gradient-to-r from-[#8652F0]/8 via-[#20D8CF]/8 to-[#00B878]/8 dark:from-[#8652F0]/18 dark:via-[#20D8CF]/10 dark:to-[#00B878]/16 border border-[#8652F0]/20 dark:border-[#20D8CF]/25">
+          <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-[#12161F] dark:text-[#F1F5F9]">
+            <span className="inline-flex items-center gap-1.5 min-w-0">
+              <Database className="w-3.5 h-3.5 text-[#8652F0] dark:text-[#20D8CF] shrink-0" />
+              <span className="truncate">Esport Peninjauan</span>
+            </span>
+            <span className="font-mono-tabular text-[10px] px-1.5 py-0.5 rounded-md bg-white/90 dark:bg-[#0F172A] text-[#6B35D9] dark:text-[#C4B5FD] border border-[#8652F0]/25 shrink-0">
+              v2.4.0
+            </span>
           </div>
-
-          {isAuthorized && (
-            <button
-              type="button"
-              onClick={() => {
-                if (currentView === 'public') {
-                  onDispatchDashboard('overview', { overviewTab: 'bento' });
-                } else {
-                  onNavigate('public');
-                }
-                onCloseMobile();
-              }}
-              className="mt-3 w-full py-2 px-3 rounded-xl bg-gradient-to-r from-[#00B878] to-[#2FD85A] hover:brightness-105 text-white text-[11px] font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-sm"
+          <div className="mt-1.5 flex items-center gap-1.5 text-[10px] font-semibold">
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                supabaseConfigured
+                  ? 'bg-[#00B878] shadow-[0_0_6px_rgba(0,184,120,0.65)]'
+                  : 'bg-amber-500'
+              }`}
+              aria-hidden="true"
+            />
+            <span
+              className={
+                supabaseConfigured
+                  ? 'text-[#007A50] dark:text-[#4ADE80]'
+                  : 'text-amber-700 dark:text-amber-300'
+              }
             >
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>
-                {currentView === 'public' ? 'Buka Dashboard' : 'Portal Publik'}
-              </span>
-              <ArrowRight className="w-3 h-3" />
-            </button>
-          )}
+              {supabaseConfigured ? 'Supabase Terhubung' : 'Mode Penyimpanan Lokal'}
+            </span>
+          </div>
         </div>
-
-        <p className="px-2 text-[10px] font-medium text-[#64748B] dark:text-[#94A3B8] flex items-center justify-between">
-          <span className="inline-flex items-center gap-1">
-            <Zap className="w-3 h-3 text-[#50F020]" />
-            EP System
-          </span>
-          <span>Powered by Supabase</span>
-        </p>
       </div>
     </div>
   );
@@ -687,7 +678,7 @@ export function SidebarNav({
       {/* Desktop Persistent Sidebar (240px width matching Master Design) */}
       <aside
         aria-label="Sidebar Navigasi EP"
-        className="hidden lg:flex flex-col w-60 shrink-0 bg-white dark:bg-[#121826] border-r border-[#E6EAF2] dark:border-[#1F273B] px-3 py-4"
+        className="hidden lg:flex flex-col w-60 shrink-0 bg-white/95 dark:bg-[#101727] border-r border-[#8652F0]/20 dark:border-[#20D8CF]/22 px-3 py-4"
       >
         <div className="sticky top-[74px] max-h-[calc(100vh-5.25rem)] overflow-y-auto pr-0.5 flex flex-col justify-between h-full">
           {navContent}

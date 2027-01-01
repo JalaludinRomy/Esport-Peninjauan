@@ -1,0 +1,785 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Camera,
+  CheckCircle2,
+  CheckSquare,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  Clock3,
+  Download,
+  Eye,
+  FileWarning,
+  MoreHorizontal,
+  Plus,
+  Search,
+  Trash2,
+  Upload,
+  Users,
+} from 'lucide-react';
+import type { GameSlug, Player, Team } from '../../types/database.ts';
+import { GAME_META } from '../../lib/assets.ts';
+import { isGoogleDriveFileId } from '../../lib/googleDrive.ts';
+import { PlayerAvatar } from '../shared/PlayerAvatar.tsx';
+import { TeamAvatar } from '../shared/TeamAvatar.tsx';
+
+type DocFilterKey = 'ALL' | 'VERIFIED' | 'PENDING_FILE' | 'NO_FILE';
+const PAGE_SIZE_OPTIONS = [10, 20, 50, 100] as const;
+
+interface TeamRosterDirectoryProps {
+  game: GameSlug;
+  seasonName: string;
+  teams: Team[];
+  players: Player[];
+  updatingPlayerPhotoId: string | null;
+  uploadingTeamDocId: string | null;
+  bulkApproving: boolean;
+  onOpenRegisterModal: () => void;
+  onDeleteTeam: (teamId: string) => void | Promise<void>;
+  onUpdatePlayerPhoto: (player: Player, file: File | undefined) => void | Promise<void>;
+  onPreviewFile: (fileId: string) => void;
+  onToggleTeamStatus: (team: Team, nextStatus: 'VERIFIED' | 'PENDING') => void | Promise<void>;
+  onReuploadTeamDoc: (team: Team, file: File | undefined) => void | Promise<void>;
+  onBulkApproveTeams: (teamIds: string[]) => void | Promise<void>;
+}
+
+/** Neutralizes spreadsheet formula injection before RFC-4180 CSV quoting. */
+function escapeCsvCell(value: unknown): string {
+  const raw = String(value ?? '');
+  const neutralized = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${neutralized.replace(/"/g, '""')}"`;
+}
+
+function getTeamDocState(team: Team): Exclude<DocFilterKey, 'ALL'> {
+  if (!team.docFileId) return 'NO_FILE';
+  if (team.status === 'VERIFIED') return 'VERIFIED';
+  return 'PENDING_FILE';
+}
+
+function getDocFormatLabel(team: Team): string {
+  if (team.docMimeType === 'application/pdf') return 'PDF';
+  if (team.docMimeType === 'image/png') return 'PNG';
+  return 'JPG';
+}
+
+function getTargetRosterSize(game: GameSlug): number {
+  return game === 'ml' ? 5 : 4;
+}
+
+export function TeamRosterDirectory({
+  game,
+  seasonName,
+  teams,
+  players,
+  updatingPlayerPhotoId,
+  uploadingTeamDocId,
+  bulkApproving,
+  onOpenRegisterModal,
+  onDeleteTeam,
+  onUpdatePlayerPhoto,
+  onPreviewFile,
+  onToggleTeamStatus,
+  onReuploadTeamDoc,
+  onBulkApproveTeams,
+}: TeamRosterDirectoryProps) {
+  const [search, setSearch] = useState('');
+  const [docFilter, setDocFilter] = useState<DocFilterKey>('ALL');
+  const [page, setPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState<number>(10);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [openMenuTeamId, setOpenMenuTeamId] = useState<string | null>(null);
+
+  const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const menuContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const targetRosterSize = getTargetRosterSize(game);
+
+  const playersByTeam = useMemo(() => {
+    const map = new Map<string, Player[]>();
+    for (const p of players) {
+      const list = map.get(p.teamId);
+      if (list) list.push(p);
+      else map.set(p.teamId, [p]);
+    }
+    return map;
+  }, [players]);
+
+  const counts = useMemo(() => {
+    let verified = 0;
+    let pendingFile = 0;
+    let noFile = 0;
+    for (const t of teams) {
+      const state = getTeamDocState(t);
+      if (state === 'VERIFIED') verified += 1;
+      else if (state === 'PENDING_FILE') pendingFile += 1;
+      else noFile += 1;
+    }
+    return { all: teams.length, verified, pendingFile, noFile };
+  }, [teams]);
+
+  const filteredTeams = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return teams.filter((t) => {
+      const state = getTeamDocState(t);
+      if (docFilter !== 'ALL' && state !== docFilter) return false;
+      if (!q) return true;
+      if (
+        t.name.toLowerCase().includes(q) ||
+        t.shortTag.toLowerCase().includes(q)
+      ) {
+        return true;
+      }
+      const roster = playersByTeam.get(t.id) ?? [];
+      if (roster.some((p) => p.nickname.toLowerCase().includes(q) || p.inGameId.toLowerCase().includes(q))) {
+        return true;
+      }
+      return t.playerNames.some((n) => n.toLowerCase().includes(q));
+    });
+  }, [teams, docFilter, search, playersByTeam]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredTeams.length / rowsPerPage));
+  const safePage = Math.min(page, totalPages);
+
+  useEffect(() => {
+    setPage(1);
+  }, [game, docFilter, search, rowsPerPage]);
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
+
+  // Keep selectedIds pruned to teams that are still eligible pending-with-file
+  useEffect(() => {
+    setSelectedIds((prev) =>
+      prev.filter((id) => {
+        const found = teams.find((t) => t.id === id);
+        return Boolean(found && found.docFileId && found.status !== 'VERIFIED');
+      }),
+    );
+  }, [teams]);
+
+  // Close dropdown menu when clicking outside
+  useEffect(() => {
+    if (!openMenuTeamId) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (
+        menuContainerRef.current &&
+        !menuContainerRef.current.contains(e.target as Node)
+      ) {
+        setOpenMenuTeamId(null);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [openMenuTeamId]);
+
+  const pagedTeams = useMemo(() => {
+    const start = (safePage - 1) * rowsPerPage;
+    return filteredTeams.slice(start, start + rowsPerPage);
+  }, [filteredTeams, safePage, rowsPerPage]);
+
+  const approvableAllIds = useMemo(
+    () =>
+      teams
+        .filter((t) => Boolean(t.docFileId) && t.status !== 'VERIFIED')
+        .map((t) => t.id),
+    [teams],
+  );
+
+  const effectiveBulkIds =
+    selectedIds.length > 0 ? selectedIds : approvableAllIds;
+
+  const toggleSelection = (teamId: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(teamId)
+        ? prev.filter((id) => id !== teamId)
+        : [...prev, teamId],
+    );
+  };
+
+  const handleTriggerUpload = (teamId: string) => {
+    fileInputRefs.current[teamId]?.click();
+  };
+
+  const handleExportCsv = () => {
+    const headers = [
+      'No',
+      'Nama Tim',
+      'Tag',
+      'Cabang Game',
+      'Season',
+      'Status Verifikasi',
+      'Status Berkas',
+      'Nama Berkas',
+      'Format',
+      'Jumlah Pemain',
+      'Daftar Roster (IGN - Role - ID)',
+      'Total Kill',
+    ];
+    const rows = filteredTeams.map((t, idx) => {
+      const roster = playersByTeam.get(t.id) ?? [];
+      const docState = getTeamDocState(t);
+      const docLabel =
+        docState === 'VERIFIED'
+          ? 'Terverifikasi'
+          : docState === 'PENDING_FILE'
+            ? 'Menunggu Cek'
+            : 'Belum Upload';
+      const rosterSummary =
+        roster.length > 0
+          ? roster
+              .map(
+                (p) =>
+                  `${p.nickname} (${p.roleInTeam}${p.inGameId ? `, ID: ${p.inGameId}` : ''})`,
+              )
+              .join(' | ')
+          : t.playerNames.join(' | ');
+      const totalKills = roster.reduce((sum, p) => sum + (p.totalKills || 0), 0);
+
+      return [
+        idx + 1,
+        t.name,
+        t.shortTag,
+        GAME_META[t.game].name,
+        seasonName,
+        t.status,
+        docLabel,
+        t.docFileName ?? '',
+        t.docFileId ? getDocFormatLabel(t) : '',
+        roster.length > 0 ? roster.length : t.playerNames.length,
+        rosterSummary,
+        totalKills,
+      ]
+        .map(escapeCsvCell)
+        .join(',');
+    });
+
+    const csv = ['\uFEFF' + headers.map(escapeCsvCell).join(','), ...rows].join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const safeSlug = seasonName.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40) || 'season';
+    link.href = url;
+    link.download = `roster-${game}-${safeSlug}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div
+      ref={menuContainerRef}
+      className="bg-white dark:bg-[#101829] rounded-3xl p-5 sm:p-6 border border-[#8652F0]/25 dark:border-[#20D8CF]/28 shadow-[0_8px_28px_rgba(18,22,31,0.06)] dark:shadow-[0_10px_30px_rgba(0,0,0,0.32)] flex flex-col gap-4"
+    >
+      {/* Header Row */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#8652F0]/18 via-[#20D8CF]/16 to-[#00B878]/18 border border-[#8652F0]/30 dark:border-[#20D8CF]/35 flex items-center justify-center shrink-0">
+            <Users className="w-5 h-5 text-[#6B35D9] dark:text-[#20D8CF]" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
+              Daftar Tim &amp; Roster — {GAME_META[game].name} ({teams.length})
+            </h2>
+            <p className="text-xs text-[#475569] dark:text-[#94A3B8]">
+              {seasonName} · Kelengkapan roster ({targetRosterSize} inti), verifikasi berkas PDF/JPEG/PNG via Google Drive
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            disabled={bulkApproving || effectiveBulkIds.length === 0}
+            onClick={() => void onBulkApproveTeams(effectiveBulkIds)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#00B878] hover:bg-[#009E67] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+          >
+            <CheckSquare className="w-3.5 h-3.5" />
+            <span>
+              {bulkApproving
+                ? 'Memverifikasi...'
+                : selectedIds.length > 0
+                  ? `Setujui Terpilih (${selectedIds.length})`
+                  : `Bulk Approve (${approvableAllIds.length})`}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            disabled={filteredTeams.length === 0}
+            onClick={handleExportCsv}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-[#162136] hover:bg-[#8652F0]/10 dark:hover:bg-[#20D8CF]/15 disabled:opacity-50 disabled:cursor-not-allowed text-[#12161F] dark:text-[#E2E8F0] border border-[#8652F0]/30 dark:border-[#20D8CF]/35 text-xs font-bold transition-colors cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5 text-[#8652F0] dark:text-[#20D8CF]" />
+            <span>Ekspor CSV</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenRegisterModal}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl ep-btn-gradient text-white text-xs font-bold cursor-pointer shadow-xs"
+          >
+            <Plus className="w-3.5 h-3.5 text-[#50F020]" />
+            <span>Tambah Tim</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Search & Status Filter Toolbar */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-3 rounded-2xl bg-gradient-to-r from-[#8652F0]/6 via-[#20D8CF]/6 to-[#00B878]/6 dark:from-[#8652F0]/14 dark:via-[#20D8CF]/10 dark:to-[#00B878]/12 border border-[#8652F0]/22 dark:border-[#20D8CF]/25">
+        <div className="relative flex-1 max-w-md">
+          <Search className="w-3.5 h-3.5 text-[#6B35D9] dark:text-[#20D8CF] absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Cari nama tim, tag, atau IGN pemain..."
+            className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-white dark:bg-[#0D1424] border border-[#8652F0]/25 dark:border-[#20D8CF]/30 focus:border-[#8652F0] dark:focus:border-[#20D8CF] text-xs text-[#12161F] dark:text-[#F1F5F9] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] outline-none transition-colors"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              { key: 'ALL', label: `Semua (${counts.all})` },
+              { key: 'VERIFIED', label: `Terverifikasi (${counts.verified})` },
+              { key: 'PENDING_FILE', label: `Menunggu Cek (${counts.pendingFile})` },
+              { key: 'NO_FILE', label: `Belum Upload (${counts.noFile})` },
+            ] as const
+          ).map((f) => {
+            const active = docFilter === f.key;
+            return (
+              <button
+                key={f.key}
+                type="button"
+                onClick={() => setDocFilter(f.key)}
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer border ${
+                  active
+                    ? 'bg-gradient-to-r from-[#8652F0] to-[#00B878] text-white border-transparent shadow-xs'
+                    : 'bg-white dark:bg-[#0D1424] text-[#334155] dark:text-[#CBD5E1] border-[#8652F0]/22 dark:border-[#20D8CF]/25 hover:border-[#8652F0]/50 dark:hover:border-[#20D8CF]/50'
+                }`}
+              >
+                {f.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Locked-Height Content Area */}
+      {filteredTeams.length === 0 ? (
+        <div className="h-[460px] min-h-[460px] max-h-[460px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#8652F0]/25 dark:border-[#20D8CF]/28">
+          <table className="w-full min-w-[680px] table-fixed text-left border-collapse text-xs">
+            <thead className="sticky top-0 z-10 ep-table-head border-b border-[#8652F0]/25 dark:border-[#20D8CF]/28">
+              <tr className="text-[11px] font-bold text-[#334155] dark:text-[#E2E8F0]">
+                <th className="w-14 py-3 pl-4 pr-2">No</th>
+                <th className="w-56 py-3 px-2">Nama Tim</th>
+                <th className="w-24 py-3 px-2">Tag</th>
+                <th className="py-3 px-2">Roster Pemain &amp; Foto</th>
+                <th className="w-36 py-3 px-2">Berkas</th>
+                <th className="w-28 py-3 pl-2 pr-4 text-right">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#8652F0]/12 dark:divide-[#20D8CF]/14">
+              {[1, 2, 3, 4, 5, 6, 7].map((slotIdx) => (
+                <tr
+                  key={`empty-team-${slotIdx}`}
+                  className={
+                    slotIdx % 2 === 0
+                      ? 'bg-[#8652F0]/[0.03] dark:bg-[#20D8CF]/[0.04]'
+                      : 'bg-white dark:bg-[#0F172A]/60'
+                  }
+                >
+                  <td className="py-3.5 pl-4 pr-2 font-mono-tabular font-bold text-[#64748B] dark:text-[#94A3B8]">
+                    #{slotIdx}
+                  </td>
+                  <td className="py-3.5 px-2 font-semibold text-[#64748B] dark:text-[#94A3B8] truncate">
+                    {slotIdx === 1
+                      ? teams.length === 0
+                        ? `Belum ada tim ${GAME_META[game].shortName}`
+                        : 'Tidak ada tim yang cocok dengan filter'
+                      : `Slot Tim #${slotIdx}`}
+                  </td>
+                  <td className="py-3.5 px-2 font-mono-tabular text-[#94A3B8]">—</td>
+                  <td className="py-3.5 px-2 text-[#64748B] dark:text-[#94A3B8] truncate">
+                    {slotIdx === 1
+                      ? teams.length === 0
+                        ? 'Daftarkan tim untuk mengisi roster & foto pemain'
+                        : 'Coba ubah kata kunci pencarian atau filter status'
+                      : 'Menunggu pendaftaran roster'}
+                  </td>
+                  <td className="py-3.5 px-2 text-[#94A3B8]">—</td>
+                  <td className="py-3.5 pl-2 pr-4 text-right text-[#94A3B8]">Kosong</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 content-start h-[460px] min-h-[460px] max-h-[460px] overflow-y-auto pr-1">
+          {pagedTeams.map((t) => {
+            const teamPlayers = playersByTeam.get(t.id) ?? [];
+            const rosterCount = teamPlayers.length > 0 ? teamPlayers.length : t.playerNames.length;
+            const reserveCount = Math.max(0, rosterCount - targetRosterSize);
+            const rosterComplete = rosterCount >= targetRosterSize;
+            const docState = getTeamDocState(t);
+            const docFormatLabel = getDocFormatLabel(t);
+            const isSelectable = Boolean(t.docFileId) && t.status !== 'VERIFIED';
+            const isSelected = selectedIds.includes(t.id);
+            const isMenuOpen = openMenuTeamId === t.id;
+            const isUploadingDoc = uploadingTeamDocId === t.id;
+
+            return (
+              <div
+                key={t.id}
+                className={`relative p-4 rounded-2xl border transition-all flex flex-col justify-between gap-3 ${
+                  isSelected
+                    ? 'border-[#00B878] bg-[#ECFDF5]/60 dark:bg-[#00B878]/12 shadow-[0_0_0_1px_rgba(0,184,120,0.4)]'
+                    : 'border-[#8652F0]/22 dark:border-[#20D8CF]/24 bg-[#F7F8FD] dark:bg-[#152036] hover:border-[#8652F0]/45 dark:hover:border-[#20D8CF]/45'
+                }`}
+              >
+                {/* Hidden Re-upload File Input (strict PDF/JPEG/PNG) */}
+                <input
+                  ref={(el) => {
+                    fileInputRefs.current[t.id] = el;
+                  }}
+                  type="file"
+                  accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = '';
+                    void onReuploadTeamDoc(t, f);
+                  }}
+                />
+
+                {/* Card Top Header: Checkbox + Avatar + Single ... Action Menu */}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    {isSelectable && (
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => toggleSelection(t.id)}
+                        aria-label={`Pilih tim ${t.name} untuk verifikasi massal`}
+                        className="mt-1.5 w-4 h-4 accent-[#00B878] rounded cursor-pointer shrink-0"
+                      />
+                    )}
+                    <TeamAvatar
+                      name={t.name}
+                      shortTag={t.shortTag}
+                      crestUrl={t.crestUrl}
+                      size="md"
+                    />
+                    <div className="min-w-0">
+                      <p
+                        title={t.name}
+                        className="text-sm font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                      >
+                        {t.name}
+                      </p>
+                      <div className="flex items-center flex-wrap gap-1.5 mt-0.5">
+                        <span className="text-[10px] font-mono-tabular font-bold px-1.5 py-0.5 rounded bg-[#8652F0]/12 dark:bg-[#8652F0]/25 text-[#6B35D9] dark:text-[#C4B5FD]">
+                          {t.shortTag}
+                        </span>
+                        <span
+                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${
+                            rosterComplete
+                              ? 'bg-[#00B878]/12 dark:bg-[#00B878]/22 text-[#007A50] dark:text-[#4ADE80] border-[#00B878]/30'
+                              : 'bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-500/35'
+                          }`}
+                        >
+                          {Math.min(rosterCount, targetRosterSize)}/{targetRosterSize} Inti
+                          {reserveCount > 0 ? ` +${reserveCount} Cad` : ''}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Single Consolidated Action Menu (...) */}
+                  <div className="relative shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOpenMenuTeamId((prev) => (prev === t.id ? null : t.id))
+                      }
+                      aria-label={`Menu aksi tim ${t.name}`}
+                      className="w-8 h-8 rounded-xl bg-white dark:bg-[#0D1424] border border-[#8652F0]/22 dark:border-[#20D8CF]/25 text-[#475569] dark:text-[#CBD5E1] hover:text-[#6B35D9] dark:hover:text-[#20D8CF] flex items-center justify-center cursor-pointer transition-colors"
+                    >
+                      <MoreHorizontal className="w-4 h-4" />
+                    </button>
+
+                    {isMenuOpen && (
+                      <div className="absolute right-0 top-9 z-30 w-48 rounded-2xl bg-white dark:bg-[#0D1424] border border-[#8652F0]/30 dark:border-[#20D8CF]/35 shadow-xl p-1.5 space-y-0.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpenMenuTeamId(null);
+                            void onToggleTeamStatus(
+                              t,
+                              t.status === 'VERIFIED' ? 'PENDING' : 'VERIFIED',
+                            );
+                          }}
+                          className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] hover:bg-[#00B878]/12 dark:hover:bg-[#00B878]/20 cursor-pointer text-left"
+                        >
+                          {t.status === 'VERIFIED' ? (
+                            <>
+                              <Clock3 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                              <span>Tandai Menunggu Cek</span>
+                            </>
+                          ) : (
+                            <>
+                              <CheckCircle2 className="w-3.5 h-3.5 text-[#00B878] dark:text-[#4ADE80] shrink-0" />
+                              <span>Setujui Verifikasi</span>
+                            </>
+                          )}
+                        </button>
+
+                        {t.docFileId && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMenuTeamId(null);
+                              onPreviewFile(t.docFileId!);
+                            }}
+                            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] hover:bg-[#8652F0]/12 dark:hover:bg-[#8652F0]/25 cursor-pointer text-left"
+                          >
+                            <Eye className="w-3.5 h-3.5 text-[#8652F0] dark:text-[#C4B5FD] shrink-0" />
+                            <span>Pratinjau Berkas ({docFormatLabel})</span>
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpenMenuTeamId(null);
+                            handleTriggerUpload(t.id);
+                          }}
+                          className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] hover:bg-[#20D8CF]/15 dark:hover:bg-[#20D8CF]/20 cursor-pointer text-left"
+                        >
+                          <Upload className="w-3.5 h-3.5 text-[#0891B2] dark:text-[#20D8CF] shrink-0" />
+                          <span>{t.docFileId ? 'Unggah Ulang Berkas' : 'Unggah Berkas'}</span>
+                        </button>
+
+                        <div className="my-1 border-t border-[#E6EAF2] dark:border-[#1F273B]" />
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpenMenuTeamId(null);
+                            void onDeleteTeam(t.id);
+                          }}
+                          className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/15 cursor-pointer text-left"
+                        >
+                          <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>Hapus Tim</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Player Roster List with Quick Photo Update */}
+                <div className="space-y-1.5 max-h-[195px] overflow-y-auto pr-0.5">
+                  {teamPlayers.length > 0 ? (
+                    teamPlayers.map((pl) => (
+                      <div
+                        key={pl.id}
+                        className="flex items-center justify-between gap-2 bg-white dark:bg-[#0D1424] px-2.5 py-1.5 rounded-xl border border-[#8652F0]/15 dark:border-[#20D8CF]/18"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <PlayerAvatar
+                            nickname={pl.nickname}
+                            photoUrl={pl.photoUrl}
+                            photoFileId={pl.photoFileId}
+                            size="sm"
+                          />
+                          <div className="min-w-0">
+                            <p
+                              title={pl.nickname}
+                              className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                            >
+                              {pl.nickname}
+                            </p>
+                            <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8] truncate">
+                              {pl.roleInTeam}
+                            </p>
+                          </div>
+                        </div>
+
+                        <label
+                          title="Ganti Foto Player (.jpg / .jpeg / .png)"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#8652F0]/10 dark:bg-[#8652F0]/22 hover:bg-[#8652F0]/20 dark:hover:bg-[#8652F0]/35 text-[10px] font-bold text-[#6B35D9] dark:text-[#C4B5FD] shrink-0 cursor-pointer"
+                        >
+                          <Camera className="w-3 h-3" />
+                          <span>{updatingPlayerPhotoId === pl.id ? '...' : 'Foto'}</span>
+                          <input
+                            type="file"
+                            accept=".png,.jpg,.jpeg,image/png,image/jpeg"
+                            className="hidden"
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              e.target.value = '';
+                              void onUpdatePlayerPhoto(pl, f);
+                            }}
+                          />
+                        </label>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="text-xs text-[#475569] dark:text-[#94A3B8] bg-white dark:bg-[#0D1424] rounded-xl p-2.5 border border-[#8652F0]/15 dark:border-[#20D8CF]/18">
+                      <span className="font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+                        Roster:{' '}
+                      </span>
+                      {t.playerNames.join(', ')}
+                    </div>
+                  )}
+                </div>
+
+                {/* Interactive Google Drive Document Verification Bar */}
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#8652F0]/18 dark:border-[#20D8CF]/20">
+                  {docState === 'VERIFIED' ? (
+                    <button
+                      type="button"
+                      onClick={() => onPreviewFile(t.docFileId!)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#00B878]/15 dark:bg-[#00B878]/25 text-[#007A50] dark:text-[#4ADE80] border border-[#00B878]/35 text-[11px] font-bold hover:brightness-95 cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>Terverifikasi · {docFormatLabel}</span>
+                    </button>
+                  ) : docState === 'PENDING_FILE' ? (
+                    <button
+                      type="button"
+                      onClick={() => onPreviewFile(t.docFileId!)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/40 text-[11px] font-bold hover:brightness-95 cursor-pointer"
+                    >
+                      <Clock3 className="w-3.5 h-3.5 shrink-0" />
+                      <span>Menunggu Cek · {docFormatLabel}</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleTriggerUpload(t.id)}
+                      disabled={isUploadingDoc}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-[#0D1424] text-slate-700 dark:text-slate-300 border border-dashed border-amber-500/60 dark:border-amber-400/50 text-[11px] font-bold hover:border-[#8652F0] hover:text-[#6B35D9] dark:hover:text-[#C4B5FD] cursor-pointer"
+                    >
+                      <FileWarning className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                      <span>{isUploadingDoc ? 'Mengunggah...' : 'Belum Upload'}</span>
+                    </button>
+                  )}
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {isGoogleDriveFileId(t.docFileId) && (
+                      <span className="px-1.5 py-0.5 rounded bg-[#00B878]/12 dark:bg-[#00B878]/20 text-[10px] font-extrabold text-[#007A50] dark:text-[#50F020]">
+                        Drive
+                      </span>
+                    )}
+                    {t.docFileId && (
+                      <button
+                        type="button"
+                        onClick={() => onPreviewFile(t.docFileId!)}
+                        title="Pratinjau PDF / JPEG / PNG"
+                        className="p-1.5 rounded-lg bg-white dark:bg-[#0D1424] border border-[#8652F0]/22 dark:border-[#20D8CF]/25 text-[#6B35D9] dark:text-[#C4B5FD] hover:bg-[#8652F0]/12 cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={isUploadingDoc}
+                      onClick={() => handleTriggerUpload(t.id)}
+                      title={t.docFileId ? 'Unggah ulang berkas PDF/JPEG/PNG' : 'Unggah berkas PDF/JPEG/PNG'}
+                      className="p-1.5 rounded-lg bg-white dark:bg-[#0D1424] border border-[#20D8CF]/35 dark:border-[#20D8CF]/30 text-[#0E7490] dark:text-[#20D8CF] hover:bg-[#20D8CF]/15 disabled:opacity-50 cursor-pointer"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* EP Pagination & Rows Per Page Bar */}
+      <div className="ep-pagination-bar rounded-2xl border border-[#8652F0]/25 dark:border-[#20D8CF]/28 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+        <div className="flex items-center gap-2 text-[#334155] dark:text-[#CBD5E1] font-semibold">
+          <span>
+            Menampilkan{' '}
+            <strong className="font-mono-tabular text-[#12161F] dark:text-white">
+              {filteredTeams.length === 0 ? 0 : (safePage - 1) * rowsPerPage + 1}
+              –
+              {Math.min(safePage * rowsPerPage, filteredTeams.length)}
+            </strong>{' '}
+            dari{' '}
+            <strong className="font-mono-tabular text-[#12161F] dark:text-white">
+              {filteredTeams.length}
+            </strong>{' '}
+            tim
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setPage(1)}
+              aria-label="Halaman pertama"
+              className="w-7 h-7 rounded-lg border border-[#8652F0]/25 dark:border-[#20D8CF]/28 bg-white dark:bg-[#0D1424] flex items-center justify-center text-[#334155] dark:text-[#E2E8F0] hover:border-[#8652F0] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              <ChevronsLeft className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              aria-label="Halaman sebelumnya"
+              className="w-7 h-7 rounded-lg border border-[#8652F0]/25 dark:border-[#20D8CF]/28 bg-white dark:bg-[#0D1424] flex items-center justify-center text-[#334155] dark:text-[#E2E8F0] hover:border-[#8652F0] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+            <span className="px-2.5 font-mono-tabular font-bold text-[#12161F] dark:text-white">
+              {safePage} / {totalPages}
+            </span>
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              aria-label="Halaman berikutnya"
+              className="w-7 h-7 rounded-lg border border-[#8652F0]/25 dark:border-[#20D8CF]/28 bg-white dark:bg-[#0D1424] flex items-center justify-center text-[#334155] dark:text-[#E2E8F0] hover:border-[#8652F0] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage(totalPages)}
+              aria-label="Halaman terakhir"
+              className="w-7 h-7 rounded-lg border border-[#8652F0]/25 dark:border-[#20D8CF]/28 bg-white dark:bg-[#0D1424] flex items-center justify-center text-[#334155] dark:text-[#E2E8F0] hover:border-[#8652F0] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              <ChevronsRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#475569] dark:text-[#CBD5E1]">
+            <span>Baris/Halaman</span>
+            <select
+              value={rowsPerPage}
+              onChange={(e) => setRowsPerPage(Number(e.target.value))}
+              className="px-2 py-1 rounded-lg bg-white dark:bg-[#0D1424] border border-[#8652F0]/28 dark:border-[#20D8CF]/30 text-[#12161F] dark:text-white font-mono-tabular font-bold outline-none cursor-pointer"
+            >
+              {PAGE_SIZE_OPTIONS.map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </div>
+    </div>
+  );
+}
