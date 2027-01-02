@@ -398,7 +398,7 @@ export function TeamRosterDirectory({
           {(
             [
               { id: 'teams', label: `Daftar Tim (${teams.length})`, icon: Shield },
-              { id: 'players', label: `Daftar Nama Pemain (${players.length})`, icon: Users },
+              { id: 'players', label: `Nama Player (${players.length})`, icon: Users },
               { id: 'split', label: 'Pisah Berdampingan', icon: Columns2 },
             ] as const
           ).map((mode) => {
