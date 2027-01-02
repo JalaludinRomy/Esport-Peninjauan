@@ -113,7 +113,7 @@ export function MvpHighlightCard({
           ))}
         </div>
       ) : (
-        <div className="flex-1 flex flex-col justify-start gap-2.5">
+        <div className="flex-1 flex flex-col justify-between gap-2.5">
           {/* Featured #1 MVP Spotlight with Player Photo & Team Crest */}
           <div className="p-3.5 rounded-2xl bg-gradient-to-br from-[#7B44EB]/12 via-[#20D8CF]/10 to-[#00B878]/14 dark:from-[#8652F0]/26 dark:via-[#20D8CF]/16 dark:to-[#00B878]/20 border border-[#7B44EB]/30 dark:border-[#20D8CF]/35 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">

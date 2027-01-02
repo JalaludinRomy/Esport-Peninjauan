@@ -111,8 +111,8 @@ export function MiniStandingsCard({
         </div>
       </div>
 
-      {/* Locked-height neat table container (compact when few teams, scrolls past 6 rows) */}
-      <div className="flex-1 min-h-[212px] max-h-[320px] overflow-x-auto overflow-y-auto rounded-2xl border border-[#8652F0]/22 dark:border-[#20D8CF]/26">
+      {/* Locked-height neat table container (6 rows fit smoothly) */}
+      <div className="flex-1 min-h-[296px] max-h-[340px] overflow-x-auto overflow-y-auto rounded-2xl border border-[#8652F0]/22 dark:border-[#20D8CF]/26">
         {game === 'ml' ? (
           <table className="w-full min-w-[390px] table-fixed text-left border-collapse text-xs">
             <thead className="sticky top-0 z-10 ep-table-head border-b border-[#8652F0]/24 dark:border-[#20D8CF]/26">

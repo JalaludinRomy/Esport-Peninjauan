@@ -75,7 +75,7 @@ export function RightActivitySidebar({
           )}
         </div>
 
-        <div className="flex-1 min-h-[210px] max-h-[280px] overflow-y-auto pr-1">
+        <div className="flex-1 min-h-[240px] max-h-[340px] overflow-y-auto pr-1">
           {feedItems.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center px-4 py-6 rounded-2xl bg-[#F3F5FC] dark:bg-[#16223A] border border-dashed border-[#8652F0]/28 dark:border-[#20D8CF]/28">
               <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#7B44EB]/18 to-[#20D8CF]/20 text-[#6B35D9] dark:text-[#20D8CF] flex items-center justify-center mb-3">
@@ -89,7 +89,7 @@ export function RightActivitySidebar({
               </p>
             </div>
           ) : (
-            <div className="relative pl-4 space-y-3 before:content-[''] before:absolute before:left-[15px] before:top-3 before:bottom-3 before:w-[2px] before:bg-gradient-to-b before:from-[#7B44EB]/35 before:via-[#20D8CF]/35 before:to-[#00B878]/35">
+            <div className="relative pl-4 space-y-4 before:content-[''] before:absolute before:left-[15px] before:top-3 before:bottom-3 before:w-[2px] before:bg-gradient-to-b before:from-[#7B44EB]/35 before:via-[#20D8CF]/35 before:to-[#00B878]/35">
               {feedItems.slice(0, 10).map((item) => {
                 const kind = classifyMainEvent(item.title);
                 return (
