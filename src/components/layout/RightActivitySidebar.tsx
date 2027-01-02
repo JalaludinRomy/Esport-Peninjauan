@@ -1,4 +1,4 @@
-import { Activity, Trophy, Users } from 'lucide-react';
+import { Activity, Award, Megaphone, Trophy } from 'lucide-react';
 import type { ActivityFeedItem, Post, Season } from '../../types/database.ts';
 import { parseTimestampMillis } from '../../lib/date.ts';
 
@@ -27,85 +27,114 @@ function formatRelativeTime(ts: string | null | undefined): string {
   });
 }
 
-const TIMELINE_NODE_COLORS = [
-  'bg-[#8652F0] text-white',
-  'bg-[#00B878] text-white',
-  'bg-[#20D8CF] text-white',
-  'bg-[#50F020] text-[#12161F]',
-];
+function classifyMainEvent(
+  title: string,
+): 'score' | 'mvp' | 'announcement' | 'routine' {
+  const t = title.toLowerCase();
+  if (t.includes('mvp')) return 'mvp';
+  if (
+    t.includes('wwcd') ||
+    t.includes('booyah') ||
+    t.includes('skor') ||
+    t.includes('hasil') ||
+    t.includes('match') ||
+    t.includes('juara')
+  ) {
+    return 'score';
+  }
+  if (t.includes('pengumuman') || t.includes('jadwal') || t.includes('aturan')) {
+    return 'announcement';
+  }
+  return 'routine';
+}
 
 export function RightActivitySidebar({
   feedItems,
   onViewAllAnnouncements,
 }: RightActivitySidebarProps) {
-
   return (
     <aside className="flex flex-col gap-5">
-      {/* Aktivitas Terbaru (Timeline matching Master Design) */}
-      <div className="bg-white dark:bg-[#121826] rounded-3xl p-5 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] flex flex-col gap-4">
+      {/* Aktivitas Terbaru (Minimalist Timeline — ikon hanya untuk event utama) */}
+      <div className="ep-bento-card rounded-3xl p-5 flex flex-col gap-4">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
+          <h2 className="text-base font-display font-bold text-[#0F172A] dark:text-[#F8FAFC]">
             Aktivitas Terbaru
           </h2>
           {onViewAllAnnouncements ? (
             <button
               type="button"
               onClick={onViewAllAnnouncements}
-              className="text-xs font-bold text-[#8652F0] dark:text-[#20D8CF] hover:underline cursor-pointer shrink-0"
+              className="text-xs font-bold text-[#6B35D9] dark:text-[#20D8CF] hover:underline cursor-pointer shrink-0"
             >
               Lihat Semua →
             </button>
           ) : (
-            <span className="text-xs font-bold text-[#8652F0] dark:text-[#20D8CF] tabular-nums">
+            <span className="text-xs font-bold text-[#6B35D9] dark:text-[#20D8CF] tabular-nums">
               {feedItems.length} Entri
             </span>
           )}
         </div>
 
-        <div className="h-[296px] min-h-[296px] max-h-[296px] overflow-y-auto pr-1">
+        <div className="h-[312px] min-h-[312px] max-h-[312px] overflow-y-auto pr-1">
           {feedItems.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center px-4 py-6 rounded-2xl bg-[#F4F5FA]/80 dark:bg-[#1B2336]/55 border border-dashed border-[#CBD5E1] dark:border-[#2C354A]">
-              <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#8652F0]/15 to-[#20D8CF]/20 text-[#8652F0] dark:text-[#20D8CF] flex items-center justify-center mb-3">
+            <div className="h-full flex flex-col items-center justify-center text-center px-4 py-6 rounded-2xl bg-[#F3F5FC] dark:bg-[#16223A] border border-dashed border-[#8652F0]/28 dark:border-[#20D8CF]/28">
+              <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#7B44EB]/18 to-[#20D8CF]/20 text-[#6B35D9] dark:text-[#20D8CF] flex items-center justify-center mb-3">
                 <Activity className="w-5 h-5" />
               </div>
-              <p className="text-xs font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
+              <p className="text-xs font-display font-bold text-[#0F172A] dark:text-[#F1F5F9]">
                 Belum Ada Aktivitas Pertandingan
               </p>
-              <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] mt-1 leading-relaxed max-w-[230px]">
-                Riwayat input skor, verifikasi tim, dan pembaruan bracket akan muncul otomatis di timeline ini.
+              <p className="text-[11px] text-[#475569] dark:text-[#94A3B8] mt-1 leading-relaxed max-w-[230px]">
+                Riwayat WWCD/skor masuk, MVP baru, dan pengumuman resmi akan muncul otomatis di sini.
               </p>
             </div>
           ) : (
-            <div className="relative pl-4 space-y-4 before:content-[''] before:absolute before:left-[15px] before:top-3 before:bottom-3 before:w-[2px] before:bg-gradient-to-b before:from-[#8652F0]/35 before:via-[#20D8CF]/40 before:to-[#00B878]/35">
-              {feedItems.slice(0, 8).map((item, idx) => {
-                const nodeTone =
-                  TIMELINE_NODE_COLORS[idx % TIMELINE_NODE_COLORS.length];
-                const isTeamEvent = item.title.toLowerCase().includes('tim');
+            <div className="relative pl-4 space-y-4 before:content-[''] before:absolute before:left-[15px] before:top-3 before:bottom-3 before:w-[2px] before:bg-gradient-to-b before:from-[#7B44EB]/35 before:via-[#20D8CF]/35 before:to-[#00B878]/35">
+              {feedItems.slice(0, 10).map((item) => {
+                const kind = classifyMainEvent(item.title);
                 return (
                   <div
                     key={item.id}
                     className="relative flex items-start justify-between gap-3 pl-5"
                   >
-                    <span
-                      className={`absolute -left-2 top-0.5 w-7 h-7 rounded-full flex items-center justify-center shadow-xs ring-4 ring-white dark:ring-[#121826] shrink-0 ${nodeTone}`}
-                    >
-                      {isTeamEvent ? (
-                        <Users className="w-3.5 h-3.5" />
-                      ) : (
+                    {kind === 'score' ? (
+                      <span
+                        title="Skor / WWCD Masuk"
+                        className="absolute -left-2 top-0.5 w-7 h-7 rounded-full flex items-center justify-center shadow-xs ring-4 ring-white dark:ring-[#10192B] shrink-0 bg-[#00B878] text-white"
+                      >
                         <Trophy className="w-3.5 h-3.5" />
-                      )}
-                    </span>
+                      </span>
+                    ) : kind === 'mvp' ? (
+                      <span
+                        title="MVP Baru"
+                        className="absolute -left-2 top-0.5 w-7 h-7 rounded-full flex items-center justify-center shadow-xs ring-4 ring-white dark:ring-[#10192B] shrink-0 bg-[#7B44EB] text-white"
+                      >
+                        <Award className="w-3.5 h-3.5" />
+                      </span>
+                    ) : kind === 'announcement' ? (
+                      <span
+                        title="Pengumuman"
+                        className="absolute -left-2 top-0.5 w-7 h-7 rounded-full flex items-center justify-center shadow-xs ring-4 ring-white dark:ring-[#10192B] shrink-0 bg-[#0EB8B0] text-white"
+                      >
+                        <Megaphone className="w-3.5 h-3.5" />
+                      </span>
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        className="absolute left-[10px] top-2 w-2.5 h-2.5 rounded-full bg-[#CBD5E1] dark:bg-[#475569] ring-4 ring-white dark:ring-[#10192B]"
+                      />
+                    )}
 
                     <div className="min-w-0 flex-1">
                       <p
                         title={item.title}
-                        className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] leading-snug line-clamp-1"
+                        className="text-xs font-bold text-[#0F172A] dark:text-[#F1F5F9] leading-snug line-clamp-1"
                       >
                         {item.title}
                       </p>
                       <p
                         title={item.subtitle}
-                        className="text-[11px] text-[#64748B] dark:text-[#94A3B8] mt-0.5 truncate"
+                        className="text-[11px] text-[#475569] dark:text-[#94A3B8] mt-0.5 truncate"
                       >
                         {item.subtitle}
                       </p>

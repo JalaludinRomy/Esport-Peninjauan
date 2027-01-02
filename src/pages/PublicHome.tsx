@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
-  ArrowRight,
   Award,
-  BarChart3,
   Calendar,
   Check,
   ChevronDown,
@@ -13,7 +11,6 @@ import {
   Megaphone,
   Pin,
   Plus,
-  Radio,
   Share2,
   ShieldAlert,
   Trophy,
@@ -38,11 +35,14 @@ import {
 } from '../lib/tournamentHooks.ts';
 import type { PublicFocusSection } from '../components/layout/NavbarPill.tsx';
 import { RightActivitySidebar } from '../components/layout/RightActivitySidebar.tsx';
-import { FeaturedGameBannerArtwork } from '../components/shared/FeaturedGameBannerArtwork.tsx';
 import { FilePreviewModal } from '../components/shared/FilePreviewModal.tsx';
 import { GameLogo } from '../components/shared/GameLogo.tsx';
 import { PlayerAvatar } from '../components/shared/PlayerAvatar.tsx';
 import { TeamAvatar } from '../components/shared/TeamAvatar.tsx';
+import { PublicInfoTicker } from '../components/public/PublicInfoTicker.tsx';
+import { PublicHeroCard, type NextMatchSummary } from '../components/public/PublicHeroCard.tsx';
+import { MiniStandingsCard } from '../components/public/MiniStandingsCard.tsx';
+import { MvpHighlightCard } from '../components/public/MvpHighlightCard.tsx';
 import { LeaderboardTable } from '../components/tournament/LeaderboardTable.tsx';
 import { MlBracketView } from '../components/tournament/MlBracketView.tsx';
 import { MlMvpTable } from '../components/tournament/MlMvpTable.tsx';
@@ -151,6 +151,8 @@ export function PublicHome({
     [gameSeasons],
   );
   const [selectedSeasonId, setSelectedSeasonId] = useState<string | null>(null);
+  const [selectedMatchNumber, setSelectedMatchNumber] = useState<number | null>(null);
+  const [selectedMlStage, setSelectedMlStage] = useState<string | null>(null);
   const [previewFileId, setPreviewFileId] = useState<string | null>(null);
   const [posterModalOpen, setPosterModalOpen] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
@@ -459,6 +461,94 @@ export function PublicHome({
   const matchCount = activeGame === 'ml' ? mlMatches.length : brResults.length;
   const activeSeasonsCount = seasons.filter((s) => s.status === 'ACTIVE').length;
 
+  useEffect(() => {
+    setSelectedMatchNumber(null);
+    setSelectedMlStage(null);
+  }, [activeGame, seasonId]);
+
+  const availableMatchNumbers = useMemo(() => {
+    if (activeGame === 'ml') return [] as number[];
+    const set = new Set<number>();
+    for (const r of brResults) {
+      if (Number.isFinite(r.matchNumber) && r.matchNumber > 0) {
+        set.add(r.matchNumber);
+      }
+    }
+    return Array.from(set).sort((a, b) => a - b);
+  }, [activeGame, brResults]);
+
+  const availableMlStages = useMemo(() => {
+    if (activeGame !== 'ml') return [] as string[];
+    const order = ['GROUP', 'QUARTERFINAL', 'SEMIFINAL', 'THIRD_PLACE', 'FINAL'];
+    const present = new Set(mlMatches.map((m) => m.stage));
+    return order.filter((s) => present.has(s as (typeof mlMatches)[number]['stage']));
+  }, [activeGame, mlMatches]);
+
+  const isolatedBrMatchRows = useMemo(() => {
+    if (activeGame === 'ml' || selectedMatchNumber === null) return [];
+    return brResults
+      .filter((r) => r.matchNumber === selectedMatchNumber)
+      .sort((a, b) => a.placement - b.placement);
+  }, [activeGame, brResults, selectedMatchNumber]);
+
+  const teamById = useMemo(() => {
+    const map = new Map<string, (typeof teams)[number]>();
+    for (const t of teams) map.set(t.id, t);
+    return map;
+  }, [teams]);
+
+  const latestArchivedSeason = useMemo(() => {
+    const archived = gameSeasons.filter(
+      (s) => s.status === 'ARCHIVED' && s.id !== currentSeason?.id,
+    );
+    return archived[0] ?? null;
+  }, [gameSeasons, currentSeason?.id]);
+
+  const nextMatchSummary: NextMatchSummary = useMemo(() => {
+    if (activeGame === 'ml') {
+      const live = mlMatches.find((m) => m.status === 'LIVE');
+      if (live) {
+        return {
+          label: `${live.teamAName} vs ${live.teamBName}`,
+          detail: live.stage,
+          scheduleLabel: live.scheduleTime || 'Sedang berlangsung',
+          isLive: true,
+        };
+      }
+      const upcoming = mlMatches.find((m) => m.status === 'WAITING');
+      if (upcoming) {
+        return {
+          label: `${upcoming.teamAName} vs ${upcoming.teamBName}`,
+          detail: upcoming.stage,
+          scheduleLabel: upcoming.scheduleTime || 'Menunggu kickoff panitia',
+        };
+      }
+      return {
+        label: 'Belum ada bracket terjadwal',
+        detail: 'Land of Dawn',
+        scheduleLabel: 'Menunggu rilis panitia',
+      };
+    }
+
+    const nextNum =
+      availableMatchNumbers.length > 0
+        ? availableMatchNumbers[availableMatchNumbers.length - 1] + 1
+        : 1;
+    const defaultMap = gameMeta.maps[(nextNum - 1) % gameMeta.maps.length] ?? gameMeta.maps[0];
+    const schedulePost = visiblePosts.find(
+      (p) =>
+        p.category === 'JADWAL' &&
+        (p.game === activeGame || p.game === 'all'),
+    );
+    return {
+      label: `Match #${nextNum} · ${gameMeta.shortName}`,
+      detail: defaultMap,
+      scheduleLabel: schedulePost
+        ? schedulePost.title.slice(0, 32)
+        : 'Menunggu jadwal kickoff',
+    };
+  }, [activeGame, mlMatches, availableMatchNumbers, gameMeta, visiblePosts]);
+
   const seasonsWithSk = useMemo(
     () => seasons.filter((s) => Boolean(s.skFileId)),
     [seasons],
@@ -466,39 +556,9 @@ export function PublicHome({
 
   return (
     <main className="w-full max-w-[1380px] mx-auto px-4 sm:px-6 pb-8 pt-5 space-y-5">
-      {/* PUBLIC-ONLY LIVE RUNNING TICKER (NEVER SHOWN IN ADMIN/PANITIA SESSION) */}
+      {/* PUBLIC-ONLY LIVE INFO TICKER (1-2 item per frame, edge gradient fade, anti-terpotong) */}
       {!isAuthorized && marqueeItems.length > 0 && (
-        <div
-          aria-label="Informasi Live Turnamen"
-          className="relative overflow-hidden rounded-2xl bg-white dark:bg-[#121826] border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_4px_16px_rgba(18,22,31,0.04)] flex items-center"
-        >
-          <div className="z-10 px-3.5 py-2.5 bg-[#16142C] text-[#20D8CF] text-[11px] font-display font-extrabold tracking-wide uppercase inline-flex items-center gap-2 shrink-0">
-            <Radio className="w-3.5 h-3.5 text-[#50F020]" />
-            <span>Info Terkini</span>
-          </div>
-          <div className="flex-1 overflow-hidden py-2">
-            <div className="animate-ep-marquee flex w-max items-center gap-6 px-4">
-              {[...marqueeItems, ...marqueeItems].map((item, idx) => (
-                <div
-                  key={`${item.id}-${idx}`}
-                  className="inline-flex items-center gap-2 shrink-0"
-                >
-                  <span
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold tracking-wide ${item.tagStyle}`}
-                  >
-                    {item.tag}
-                  </span>
-                  <span className="text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9]">
-                    {item.text}
-                  </span>
-                  <span className="text-[#CBD5E1] dark:text-[#2C354A] pl-2" aria-hidden="true">
-                    •
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+        <PublicInfoTicker items={marqueeItems} />
       )}
 
       {/* Top Header Greeting + Season Dropdown Pill (Matching Master Design) */}
@@ -991,460 +1051,199 @@ export function PublicHome({
       {/* DEFAULT BERANDA: MASTER DESIGN BENTO OVERVIEW + STANDINGS/BRACKET */}
       {publicFocus === 'beranda' && (
         <>
-          {/* 4 Pastel-Tinted EP KPI Cards matching Master Design */}
+          {/* 4 High-Contrast Pastel-Tinted EP KPI Cards */}
           <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="relative overflow-hidden ep-kpi-purple rounded-2xl p-4 sm:p-5 border border-[#8652F0]/18 dark:border-[#8652F0]/30 shadow-[0_6px_24px_rgba(18,22,31,0.04)] flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-2xl bg-[#8652F0] text-white flex items-center justify-center shrink-0 shadow-[0_6px_14px_rgba(134,82,240,0.3)]">
+            <div className="relative overflow-hidden ep-kpi-purple rounded-2xl p-4 sm:p-5 border border-[#7B44EB]/30 dark:border-[#8652F0]/40 shadow-[0_6px_22px_rgba(15,23,42,0.06)] flex items-center gap-3.5">
+              <div className="w-11 h-11 rounded-2xl bg-[#7B44EB] text-white flex items-center justify-center shrink-0 shadow-[0_6px_14px_rgba(123,68,235,0.34)]">
                 <Trophy className="w-5 h-5" />
               </div>
               <div className="min-w-0 relative z-10">
-                <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                <p className="text-[11px] font-semibold text-[#475569] dark:text-[#CBD5E1]">
                   Turnamen Aktif
                 </p>
-                <p className="text-xl font-display font-extrabold font-mono-tabular text-[#12161F] dark:text-[#F1F5F9] mt-0.5">
+                <p className="text-xl font-display font-extrabold font-mono-tabular text-[#0F172A] dark:text-white mt-0.5">
                   {activeSeasonsCount || (currentSeason ? 1 : 0)}
                 </p>
-                <p className="text-[10px] font-bold text-[#00B878] mt-0.5 truncate">
-                  {currentSeason ? `Season ${currentSeason.seasonNumber} Aktif` : 'Siap Dimulai'}
+                <p className="text-[10px] font-bold text-[#007A50] dark:text-[#4ADE80] mt-0.5 truncate">
+                  {currentSeason ? `Season ${currentSeason.seasonNumber} (${currentSeason.status === 'ACTIVE' ? 'Aktif' : 'Arsip'})` : 'Siap Dimulai'}
                 </p>
               </div>
-              <Trophy className="w-14 h-14 text-[#8652F0]/10 dark:text-[#8652F0]/15 absolute -right-2 -bottom-2 pointer-events-none" />
+              <Trophy className="w-14 h-14 text-[#7B44EB]/12 dark:text-[#8652F0]/18 absolute -right-2 -bottom-2 pointer-events-none" />
             </div>
 
-            <div className="relative overflow-hidden ep-kpi-green rounded-2xl p-4 sm:p-5 border border-[#00B878]/18 dark:border-[#00B878]/30 shadow-[0_6px_24px_rgba(18,22,31,0.04)] flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-2xl bg-[#00B878] text-white flex items-center justify-center shrink-0 shadow-[0_6px_14px_rgba(0,184,120,0.28)]">
+            <div className="relative overflow-hidden ep-kpi-green rounded-2xl p-4 sm:p-5 border border-[#00A86D]/30 dark:border-[#00B878]/40 shadow-[0_6px_22px_rgba(15,23,42,0.06)] flex items-center gap-3.5">
+              <div className="w-11 h-11 rounded-2xl bg-[#00A86D] text-white flex items-center justify-center shrink-0 shadow-[0_6px_14px_rgba(0,168,109,0.32)]">
                 <Users className="w-5 h-5" />
               </div>
               <div className="min-w-0 relative z-10">
-                <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                <p className="text-[11px] font-semibold text-[#475569] dark:text-[#CBD5E1]">
                   Tim Terdaftar
                 </p>
-                <p className="text-xl font-display font-extrabold font-mono-tabular text-[#12161F] dark:text-[#F1F5F9] mt-0.5">
+                <p className="text-xl font-display font-extrabold font-mono-tabular text-[#0F172A] dark:text-white mt-0.5">
                   {teams.length}
                 </p>
-                <p className="text-[10px] font-bold text-[#00B878] mt-0.5 truncate">
+                <p className="text-[10px] font-bold text-[#007A50] dark:text-[#4ADE80] mt-0.5 truncate">
                   dari {maxSlots} slot {gameMeta.shortName}
                 </p>
               </div>
-              <Users className="w-14 h-14 text-[#00B878]/10 dark:text-[#00B878]/15 absolute -right-2 -bottom-2 pointer-events-none" />
+              <Users className="w-14 h-14 text-[#00A86D]/12 dark:text-[#00B878]/18 absolute -right-2 -bottom-2 pointer-events-none" />
             </div>
 
-            <div className="relative overflow-hidden ep-kpi-cyan rounded-2xl p-4 sm:p-5 border border-[#20D8CF]/22 dark:border-[#20D8CF]/30 shadow-[0_6px_24px_rgba(18,22,31,0.04)] flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-2xl bg-[#20D8CF] text-white flex items-center justify-center shrink-0 shadow-[0_6px_14px_rgba(32,216,207,0.28)]">
+            <div className="relative overflow-hidden ep-kpi-cyan rounded-2xl p-4 sm:p-5 border border-[#0EB8B0]/35 dark:border-[#20D8CF]/40 shadow-[0_6px_22px_rgba(15,23,42,0.06)] flex items-center gap-3.5">
+              <div className="w-11 h-11 rounded-2xl bg-[#0EB8B0] text-white flex items-center justify-center shrink-0 shadow-[0_6px_14px_rgba(14,184,176,0.32)]">
                 <Calendar className="w-5 h-5" />
               </div>
               <div className="min-w-0 relative z-10">
-                <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                <p className="text-[11px] font-semibold text-[#475569] dark:text-[#CBD5E1]">
                   Pertandingan
                 </p>
-                <p className="text-xl font-display font-extrabold font-mono-tabular text-[#12161F] dark:text-[#F1F5F9] mt-0.5">
+                <p className="text-xl font-display font-extrabold font-mono-tabular text-[#0F172A] dark:text-white mt-0.5">
                   {matchCount}
                 </p>
-                <p className="text-[10px] font-bold text-[#00B878] mt-0.5 truncate">
-                  {activeGame === 'ml' ? 'Match Bracket Tercatat' : `Entri ${gameMeta.unitLabel}`}
+                <p className="text-[10px] font-bold text-[#0B7A75] dark:text-[#20D8CF] mt-0.5 truncate">
+                  {activeGame === 'ml' ? 'Match Bracket Tercatat' : `${availableMatchNumbers.length} ${gameMeta.unitLabel} Tercatat`}
                 </p>
               </div>
-              <Calendar className="w-14 h-14 text-[#20D8CF]/12 dark:text-[#20D8CF]/15 absolute -right-2 -bottom-2 pointer-events-none" />
+              <Calendar className="w-14 h-14 text-[#0EB8B0]/14 dark:text-[#20D8CF]/18 absolute -right-2 -bottom-2 pointer-events-none" />
             </div>
 
-            <div className="relative overflow-hidden ep-kpi-lime rounded-2xl p-4 sm:p-5 border border-[#50F020]/25 dark:border-[#50F020]/25 shadow-[0_6px_24px_rgba(18,22,31,0.04)] flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#00B878] to-[#50F020] text-white flex items-center justify-center shrink-0 shadow-[0_6px_14px_rgba(80,240,32,0.25)]">
+            <div className="relative overflow-hidden ep-kpi-lime rounded-2xl p-4 sm:p-5 border border-[#00A86D]/30 dark:border-[#50F020]/35 shadow-[0_6px_22px_rgba(15,23,42,0.06)] flex items-center gap-3.5">
+              <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#00A86D] to-[#3CD632] text-white flex items-center justify-center shrink-0 shadow-[0_6px_14px_rgba(0,184,120,0.3)]">
                 <Wallet className="w-5 h-5" />
               </div>
               <div className="min-w-0 relative z-10">
-                <p className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
+                <p className="text-[11px] font-semibold text-[#475569] dark:text-[#CBD5E1]">
                   Total Hadiah
                 </p>
-                <p className="text-lg sm:text-xl font-display font-extrabold font-mono-tabular text-[#12161F] dark:text-[#F1F5F9] truncate mt-0.5">
+                <p className="text-lg sm:text-xl font-display font-extrabold font-mono-tabular text-[#0F172A] dark:text-white truncate mt-0.5">
                   {currentSeason?.prizePool ?? 'Menunggu Season'}
                 </p>
-                <p className="text-[10px] font-semibold text-[#64748B] dark:text-[#94A3B8] truncate mt-0.5">
+                <p className="text-[10px] font-semibold text-[#475569] dark:text-[#CBD5E1] truncate mt-0.5">
                   {gameMeta.shortName} Resmi
                 </p>
               </div>
-              <Award className="w-14 h-14 text-[#50F020]/14 dark:text-[#50F020]/15 absolute -right-2 -bottom-2 pointer-events-none" />
+              <Award className="w-14 h-14 text-[#00A86D]/12 dark:text-[#50F020]/16 absolute -right-2 -bottom-2 pointer-events-none" />
             </div>
           </section>
 
           {/* Main 12-Column Master Design Bento Grid */}
           <section className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
             <div className="xl:col-span-8 space-y-5">
-              {/* Featured Active Tournament Card matching Master Design */}
-              <div className="bg-white dark:bg-[#121826] rounded-3xl p-4 sm:p-5 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
-                {/* Artwork Thumbnail Card (Customizable per game in Admin Settings) */}
-                <FeaturedGameBannerArtwork
-                  game={activeGame}
-                  season={currentSeason}
-                  settings={siteSettings}
-                  minHeightClass="min-h-[196px]"
-                />
+              <PublicHeroCard
+                game={activeGame}
+                season={currentSeason}
+                siteSettings={siteSettings}
+                teamsCount={teams.length}
+                maxSlots={maxSlots}
+                slotFillPct={slotFillPct}
+                leaderName={leaderName}
+                leaderPointsLabel={leaderPointsLabel}
+                nextMatch={nextMatchSummary}
+                archivedSeason={latestArchivedSeason}
+                onScrollToStandings={scrollToStandings}
+                onOpenArchiveSeason={(id) => setSelectedSeasonId(id)}
+              />
 
-                {/* Metadata & Progress + EP Gradient CTA */}
-                <div className="md:col-span-7 space-y-3.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#00B878]/12 dark:bg-[#00B878]/20 text-[#008A5B] dark:text-[#34D399] text-[11px] font-bold">
-                      <span className="w-2 h-2 rounded-full bg-[#50F020]" />
-                      {currentSeason?.status === 'ARCHIVED' ? 'Arsip Turnamen' : 'Aktif'}
-                    </span>
-                    <span className="px-2.5 py-1 rounded-full bg-[#8652F0]/10 dark:bg-[#8652F0]/22 text-[#8652F0] dark:text-[#C4B5FD] text-[11px] font-mono-tabular font-bold">
-                      {teams.length} / {maxSlots} Tim
-                    </span>
-                  </div>
-
-                  <div>
-                    <h2 className="text-lg sm:text-xl font-display font-extrabold text-[#12161F] dark:text-[#F1F5F9] truncate">
-                      {currentSeason ? currentSeason.name : `${gameMeta.name} — Season Terbaru`}
-                    </h2>
-                    <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-0.5">
-                      Pemimpin saat ini:{' '}
-                      <strong className="text-[#12161F] dark:text-[#F1F5F9]">
-                        {leaderName}
-                      </strong>{' '}
-                      <span className="font-mono-tabular text-[#00B878] font-semibold">
-                        ({leaderPointsLabel})
-                      </span>
-                    </p>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <div className="h-2.5 w-full rounded-full bg-[#F4F5FA] dark:bg-[#1B2336] overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-[#50F020] via-[#00B878] to-[#8652F0] transition-all duration-500"
-                        style={{ width: `${Math.max(8, slotFillPct)}%` }}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-                      <span>Kuota pendaftaran terisi {slotFillPct}%</span>
-                      <span className="font-mono-tabular">
-                        {currentSeason ? `${currentSeason.startDate} – ${currentSeason.endDate}` : 'Jadwal Terbaru'}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2 text-[11px]">
-                    <div className="p-2 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336]">
-                      <p className="text-[#64748B] dark:text-[#94A3B8] text-[10px]">Periode</p>
-                      <p className="font-bold text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular truncate mt-0.5">
-                        {currentSeason ? currentSeason.startDate : 'TBD'}
-                      </p>
-                    </div>
-                    <div className="p-2 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336]">
-                      <p className="text-[#64748B] dark:text-[#94A3B8] text-[10px]">Peserta</p>
-                      <p className="font-bold text-[#12161F] dark:text-[#F1F5F9] font-mono-tabular truncate mt-0.5">
-                        {maxSlots} Team Max
-                      </p>
-                    </div>
-                    <div className="p-2 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336]">
-                      <p className="text-[#64748B] dark:text-[#94A3B8] text-[10px]">Hadiah</p>
-                      <p className="font-bold text-[#00B878] font-mono-tabular truncate mt-0.5">
-                        {currentSeason?.prizePool ?? 'Resmi'}
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={scrollToStandings}
-                    className="w-full py-2.5 px-5 rounded-xl ep-btn-gradient text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-all cursor-pointer shadow-sm"
-                  >
-                    <span>
-                      {activeGame === 'ml'
-                        ? 'Lihat Detail Bracket & Hasil'
-                        : 'Lihat Detail Klasemen Turnamen'}
-                    </span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Bottom Bento Row inside 8 Cols: Klasemen Sementara + Mini Bracket / MVP */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                <div className="lg:col-span-7 bg-white dark:bg-[#121826] rounded-3xl p-5 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <BarChart3 className="w-4 h-4 text-[#8652F0] shrink-0" />
-                      <h3 className="text-sm font-display font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
-                        Klasemen Sementara — {gameMeta.shortName}
-                      </h3>
-                    </div>
+              {/* Quick Match Filter Bar (strictly separates matches when selected) */}
+              <div className="ep-bento-card rounded-2xl px-4 py-2.5 flex items-center gap-2 overflow-x-auto">
+                <span className="text-[11px] font-bold text-[#475569] dark:text-[#CBD5E1] whitespace-nowrap shrink-0 mr-1">
+                  Filter Match:
+                </span>
+                {activeGame === 'ml' ? (
+                  <>
                     <button
                       type="button"
-                      onClick={scrollToStandings}
-                      className="text-xs font-bold text-[#8652F0] dark:text-[#20D8CF] hover:underline shrink-0 cursor-pointer"
+                      onClick={() => setSelectedMlStage(null)}
+                      className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
+                        selectedMlStage === null
+                          ? 'bg-gradient-to-r from-[#7B44EB] to-[#00A86D] text-white border-transparent shadow-xs'
+                          : 'bg-[#F3F5FC] dark:bg-[#16223A] text-[#334155] dark:text-[#CBD5E1] border-[#8652F0]/22 dark:border-[#20D8CF]/25'
+                      }`}
                     >
-                      Lengkap →
+                      Semua
                     </button>
-                  </div>
-
-                  <div className="overflow-x-auto rounded-2xl border border-[#E6EAF2] dark:border-[#1F273B]">
-                    {activeGame === 'ml' ? (
-                      <table className="w-full min-w-[380px] table-fixed text-left border-collapse text-xs">
-                        <thead className="bg-[#F4F5FA] dark:bg-[#1B2336] border-b border-[#E6EAF2] dark:border-[#1F273B]">
-                          <tr className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
-                            <th className="w-24 py-2.5 pl-3 pr-2">Babak</th>
-                            <th className="py-2.5 px-2">Pertandingan</th>
-                            <th className="w-20 py-2.5 pl-2 pr-3 text-right">Skor</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#1E293B]">
-                          {mlMatches.length === 0 ? (
-                            ['QF 1', 'QF 2', 'Semi Final', 'Grand Final'].map((lbl, idx) => (
-                              <tr key={lbl} className="opacity-70">
-                                <td className="py-2.5 pl-3 pr-2 font-mono-tabular font-bold text-[#94A3B8]">
-                                  {lbl}
-                                </td>
-                                <td className="py-2.5 px-2 text-[#64748B] dark:text-[#94A3B8] truncate">
-                                  {idx === 0 ? 'Menunggu match Bracket' : 'TBD vs TBD'}
-                                </td>
-                                <td className="py-2.5 pl-2 pr-3 text-right font-mono-tabular font-bold text-[#94A3B8]">
-                                  0 - 0
-                                </td>
-                              </tr>
-                            ))
-                          ) : (
-                            mlMatches.slice(0, 5).map((m) => (
-                              <tr key={m.id}>
-                                <td className="py-2.5 pl-3 pr-2 font-mono-tabular font-bold text-[#8652F0] dark:text-[#C4B5FD] truncate">
-                                  {m.stage}
-                                </td>
-                                <td className="py-2.5 px-2 font-semibold text-[#12161F] dark:text-[#F1F5F9] truncate">
-                                  {m.teamAName} vs {m.teamBName}
-                                </td>
-                                <td className="py-2.5 pl-2 pr-3 text-right font-mono-tabular font-bold text-[#12161F] dark:text-[#F1F5F9]">
-                                  {m.scoreA} - {m.scoreB}
-                                </td>
-                              </tr>
-                            ))
-                          )}
-                        </tbody>
-                      </table>
-                    ) : (
-                      <table className="w-full min-w-[400px] table-fixed text-left border-collapse text-xs">
-                        <thead className="bg-[#F4F5FA] dark:bg-[#1B2336] border-b border-[#E6EAF2] dark:border-[#1F273B]">
-                          <tr className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
-                            <th className="w-10 py-2.5 pl-3 pr-1">#</th>
-                            <th className="py-2.5 px-2">Tim</th>
-                            <th className="w-14 py-2.5 px-1 text-right">Match</th>
-                            <th className="w-14 py-2.5 px-1 text-right">Kills</th>
-                            <th className="w-20 py-2.5 pl-1 pr-3 text-right">Total</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#1E293B]">
-                          {standings.length === 0 ? (
-                            [1, 2, 3, 4, 5].map((rankNo) => (
-                              <tr key={rankNo} className="opacity-70">
-                                <td className="py-2.5 pl-3 pr-1 font-mono-tabular font-bold">
-                                  <span
-                                    className={`inline-flex items-center justify-center w-5 h-5 rounded-md text-[10px] ${
-                                      rankNo === 1
-                                        ? 'bg-[#00B878] text-white'
-                                        : 'bg-[#F4F5FA] dark:bg-[#1B2336] text-[#94A3B8]'
-                                    }`}
-                                  >
-                                    {rankNo}
-                                  </span>
-                                </td>
-                                <td className="py-2.5 px-2 text-[#64748B] dark:text-[#94A3B8] truncate">
-                                  {rankNo === 1 ? 'Menunggu input skor' : `Slot Tim #${rankNo}`}
-                                </td>
-                                <td className="py-2.5 px-1 text-right font-mono-tabular text-[#94A3B8]">0</td>
-                                <td className="py-2.5 px-1 text-right font-mono-tabular text-[#94A3B8]">0</td>
-                                <td className="py-2.5 pl-1 pr-3 text-right font-mono-tabular font-bold text-[#94A3B8]">0</td>
-                              </tr>
-                            ))
-                          ) : (
-                            standings.slice(0, 5).map((row) => (
-                              <tr key={row.teamId}>
-                                <td className="py-2.5 pl-3 pr-1 font-mono-tabular font-bold">
-                                  <span
-                                    className={`inline-flex items-center justify-center w-5 h-5 rounded-md text-[10px] ${
-                                      row.rank === 1
-                                        ? 'bg-[#00B878] text-white'
-                                        : row.rank <= 3
-                                          ? 'bg-[#8652F0]/15 text-[#8652F0] dark:text-[#C4B5FD]'
-                                          : 'bg-[#F4F5FA] dark:bg-[#1B2336] text-[#64748B]'
-                                    }`}
-                                  >
-                                    {row.rank}
-                                  </span>
-                                </td>
-                                <td className="py-2.5 px-2">
-                                  <div className="flex items-center gap-2 min-w-0">
-                                    <TeamAvatar
-                                      name={row.teamName}
-                                      shortTag={row.shortTag}
-                                      crestUrl={row.crestUrl}
-                                      size="sm"
-                                    />
-                                    <span className="font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
-                                      {row.teamName}
-                                    </span>
-                                  </div>
-                                </td>
-                                <td className="py-2.5 px-1 text-right font-mono-tabular text-[#64748B]">
-                                  {row.matchesPlayed}
-                                </td>
-                                <td className="py-2.5 px-1 text-right font-mono-tabular text-[#8652F0] dark:text-[#C4B5FD] font-semibold">
-                                  {row.killPoints}
-                                </td>
-                                <td className="py-2.5 pl-1 pr-3 text-right font-mono-tabular font-extrabold text-[#12161F] dark:text-[#F1F5F9]">
-                                  {row.totalPoints}
-                                </td>
-                              </tr>
-                            ))
-                          )}
-                        </tbody>
-                      </table>
-                    )}
-                  </div>
-                </div>
-
-                {/* Sorotan MVP Card (Seragam untuk PUBG Mobile, Mobile Legends, dan Free Fire) */}
-                <div className="lg:col-span-5 bg-white dark:bg-[#121826] rounded-3xl p-5 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] flex flex-col justify-between gap-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Award className="w-4 h-4 text-[#8652F0] shrink-0" />
-                      <h3 className="text-sm font-display font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
-                        Sorotan MVP
-                      </h3>
-                    </div>
-                    {onSelectPublicFocus && (
+                    {availableMlStages.map((stage) => (
                       <button
+                        key={stage}
                         type="button"
-                        onClick={() => onSelectPublicFocus('mvp', activeGame)}
-                        className="text-xs font-bold text-[#8652F0] dark:text-[#20D8CF] hover:underline shrink-0 cursor-pointer"
+                        onClick={() => setSelectedMlStage(stage)}
+                        className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
+                          selectedMlStage === stage
+                            ? 'bg-gradient-to-r from-[#7B44EB] to-[#00A86D] text-white border-transparent shadow-xs'
+                            : 'bg-[#F3F5FC] dark:bg-[#16223A] text-[#334155] dark:text-[#CBD5E1] border-[#8652F0]/22 dark:border-[#20D8CF]/25'
+                        }`}
                       >
-                        Lihat Semua →
+                        {stage}
                       </button>
+                    ))}
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedMatchNumber(null)}
+                      className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
+                        selectedMatchNumber === null
+                          ? 'bg-gradient-to-r from-[#7B44EB] to-[#00A86D] text-white border-transparent shadow-xs'
+                          : 'bg-[#F3F5FC] dark:bg-[#16223A] text-[#334155] dark:text-[#CBD5E1] border-[#8652F0]/22 dark:border-[#20D8CF]/25'
+                      }`}
+                    >
+                      Semua ({availableMatchNumbers.length})
+                    </button>
+                    {availableMatchNumbers.map((num) => (
+                      <button
+                        key={num}
+                        type="button"
+                        onClick={() => setSelectedMatchNumber(num)}
+                        className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer border transition-colors font-mono-tabular ${
+                          selectedMatchNumber === num
+                            ? 'bg-gradient-to-r from-[#7B44EB] to-[#00A86D] text-white border-transparent shadow-xs'
+                            : 'bg-[#F3F5FC] dark:bg-[#16223A] text-[#334155] dark:text-[#CBD5E1] border-[#8652F0]/22 dark:border-[#20D8CF]/25'
+                        }`}
+                      >
+                        Match #{num}
+                      </button>
+                    ))}
+                    {availableMatchNumbers.length === 0 && (
+                      <span className="text-[11px] text-[#64748B] dark:text-[#94A3B8] whitespace-nowrap">
+                        Belum ada match tercatat
+                      </span>
                     )}
-                  </div>
-
-                  {activeGame === 'ml' ? (
-                    <div className="flex-1 flex flex-col justify-between gap-2">
-                      {mlMvpRows.length === 0 ? (
-                        [1, 2, 3].map((slotNo) => (
-                          <div
-                            key={slotNo}
-                            className="p-2.5 rounded-2xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-dashed border-[#CBD5E1] dark:border-[#2C354A] flex items-center justify-between gap-2 opacity-75"
-                          >
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span className="w-7 h-7 rounded-xl bg-[#E6EAF2] dark:bg-[#121826] text-[10px] font-bold font-mono-tabular text-[#64748B] flex items-center justify-center">
-                                #{slotNo}
-                              </span>
-                              <span className="text-xs font-semibold text-[#64748B] dark:text-[#94A3B8] truncate">
-                                Slot MVP #{slotNo}
-                              </span>
-                            </div>
-                            <span className="text-[11px] font-mono-tabular text-[#94A3B8]">
-                              0 MVP
-                            </span>
-                          </div>
-                        ))
-                      ) : (
-                        mlMvpRows.slice(0, 3).map((pl, idx) => (
-                          <div
-                            key={pl.id}
-                            className="p-2.5 rounded-2xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] flex items-center justify-between gap-2"
-                          >
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span
-                                className={`w-6 h-6 rounded-lg text-[10px] font-extrabold font-mono-tabular flex items-center justify-center shrink-0 ${
-                                  idx === 0
-                                    ? 'bg-[#00B878] text-white'
-                                    : 'bg-[#8652F0]/15 text-[#8652F0] dark:text-[#C4B5FD]'
-                                }`}
-                              >
-                                #{idx + 1}
-                              </span>
-                              <PlayerAvatar
-                                nickname={pl.nickname}
-                                photoUrl={pl.photoUrl}
-                                photoFileId={pl.photoFileId}
-                                size="sm"
-                              />
-                              <div className="min-w-0">
-                                <p className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
-                                  {pl.nickname}
-                                </p>
-                                <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8] truncate">
-                                  {pl.teamName}
-                                </p>
-                              </div>
-                            </div>
-                            <span className="text-xs font-mono-tabular font-bold text-[#00B878] shrink-0">
-                              {pl.mvpCount} MVP
-                            </span>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  ) : (
-                    <div className="flex-1 flex flex-col justify-between gap-2">
-                      {topMvpPlayers.length === 0 ? (
-                        [1, 2, 3].map((slotNo) => (
-                          <div
-                            key={slotNo}
-                            className="p-2.5 rounded-2xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-dashed border-[#CBD5E1] dark:border-[#2C354A] flex items-center justify-between gap-2 opacity-75"
-                          >
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span className="w-7 h-7 rounded-xl bg-[#E6EAF2] dark:bg-[#121826] text-[10px] font-bold font-mono-tabular text-[#64748B] flex items-center justify-center">
-                                #{slotNo}
-                              </span>
-                              <span className="text-xs font-semibold text-[#64748B] dark:text-[#94A3B8] truncate">
-                                Slot MVP #{slotNo}
-                              </span>
-                            </div>
-                            <span className="text-[11px] font-mono-tabular text-[#94A3B8]">
-                              0 Kills
-                            </span>
-                          </div>
-                        ))
-                      ) : (
-                        topMvpPlayers.slice(0, 3).map((pl, idx) => (
-                          <div
-                            key={pl.id}
-                            className="p-2.5 rounded-2xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] flex items-center justify-between gap-2"
-                          >
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span
-                                className={`w-6 h-6 rounded-lg text-[10px] font-extrabold font-mono-tabular flex items-center justify-center shrink-0 ${
-                                  idx === 0
-                                    ? 'bg-[#00B878] text-white'
-                                    : 'bg-[#8652F0]/15 text-[#8652F0] dark:text-[#C4B5FD]'
-                                }`}
-                              >
-                                #{idx + 1}
-                              </span>
-                              <PlayerAvatar
-                                nickname={pl.nickname}
-                                photoUrl={pl.photoUrl}
-                                photoFileId={pl.photoFileId}
-                                size="sm"
-                              />
-                              <div className="min-w-0">
-                                <p className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
-                                  {pl.nickname}
-                                </p>
-                                <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8] truncate">
-                                  {pl.teamName}
-                                </p>
-                              </div>
-                            </div>
-                            <span className="text-xs font-mono-tabular font-bold text-[#00B878] shrink-0">
-                              {pl.totalKills} K
-                            </span>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  )}
-                </div>
+                  </>
+                )}
               </div>
+
+              {/* Bottom Bento Row inside 8 Cols: Klasemen Sementara + Sorotan MVP */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <MiniStandingsCard
+                  game={activeGame}
+                  standings={standings}
+                  teams={teams}
+                  brResults={brResults}
+                  mlMatches={mlMatches}
+                  selectedMatchNumber={selectedMatchNumber}
+                  selectedMlStage={selectedMlStage}
+                  onViewFull={scrollToStandings}
+                />
+
+                <MvpHighlightCard
+                  game={activeGame}
+                  brMvps={topMvpPlayers}
+                  mlMvps={mlMvpRows}
+                  teams={teams}
+                  onViewAll={
+                    onSelectPublicFocus
+                      ? () => onSelectPublicFocus('mvp', activeGame)
+                      : undefined
+                  }
+                />
+              </div>
+              {/* (Old inline MiniStandings & Sorotan MVP replaced above by modular components) */}
 
               {/* Postingan & Informasi Resmi Admin */}
               <div
                 id="public-posts-section"
-                className="scroll-mt-20 bg-white dark:bg-[#121826] rounded-3xl p-5 sm:p-6 border border-[#E6EAF2] dark:border-[#1F273B] shadow-[0_6px_24px_rgba(18,22,31,0.04)] space-y-4"
+                className="scroll-mt-20 ep-bento-card rounded-3xl p-5 sm:p-6 space-y-4"
               >
                 <div className="flex items-center justify-between gap-3">
                   <div>
@@ -1559,13 +1358,114 @@ export function PublicHome({
             </div>
           </section>
 
-          {/* Full-Width Live Standings or Interactive Bracket + ML MVP Table */}
+          {/* Full-Width Live Standings or Strictly Isolated Per-Match View */}
           <section id="public-standings-section" className="scroll-mt-20 space-y-5">
             {activeGame === 'ml' ? (
               <>
-                <MlBracketView matches={mlMatches} teams={teams} />
+                <MlBracketView
+                  matches={
+                    selectedMlStage
+                      ? mlMatches.filter((m) => m.stage === selectedMlStage)
+                      : mlMatches
+                  }
+                  teams={teams}
+                />
                 <MlMvpTable matches={mlMatches} players={players} teams={teams} />
               </>
+            ) : selectedMatchNumber !== null ? (
+              <div className="ep-bento-card rounded-3xl p-5 sm:p-6 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-display font-bold text-[#0F172A] dark:text-white">
+                      Hasil Resmi Match #{selectedMatchNumber}
+                      {isolatedBrMatchRows[0]?.mapName
+                        ? ` · ${isolatedBrMatchRows[0].mapName}`
+                        : ''}{' '}
+                      — {isolatedBrMatchRows.length} Tim
+                    </h2>
+                    <p className="text-xs text-[#475569] dark:text-[#94A3B8]">
+                      Menampilkan hasil murni satu pertandingan tanpa mencampur match lain.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMatchNumber(null)}
+                    className="px-4 py-2 rounded-xl bg-[#F3F5FC] dark:bg-[#16223A] border border-[#8652F0]/28 dark:border-[#20D8CF]/30 text-xs font-bold text-[#6B35D9] dark:text-[#20D8CF] hover:bg-[#8652F0]/10 cursor-pointer shrink-0 w-fit"
+                  >
+                    ← Kembali ke Klasemen Total
+                  </button>
+                </div>
+
+                <div className="h-[380px] overflow-x-auto overflow-y-auto rounded-2xl border border-[#8652F0]/25 dark:border-[#20D8CF]/28">
+                  <table className="w-full min-w-[600px] table-fixed text-left border-collapse text-xs">
+                    <thead className="sticky top-0 z-10 ep-table-head border-b border-[#8652F0]/25 dark:border-[#20D8CF]/28">
+                      <tr className="text-[11px] font-bold text-[#334155] dark:text-[#E2E8F0]">
+                        <th className="w-20 py-3 pl-4 pr-2">Peringkat</th>
+                        <th className="py-3 px-3">Tim</th>
+                        <th className="w-24 py-3 px-2 text-right">Posisi</th>
+                        <th className="w-24 py-3 px-2 text-right">Kills</th>
+                        <th className="w-28 py-3 pl-2 pr-4 text-right">Total Poin</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#8652F0]/12 dark:divide-[#20D8CF]/14">
+                      {isolatedBrMatchRows.map((row, idx) => {
+                        const tMeta = teamById.get(row.teamId);
+                        return (
+                          <tr
+                            key={row.id}
+                            className={`transition-colors hover:bg-[#8652F0]/8 dark:hover:bg-[#20D8CF]/10 ${
+                              idx % 2 === 1
+                                ? 'bg-[#8652F0]/[0.035] dark:bg-[#20D8CF]/[0.04]'
+                                : 'bg-white dark:bg-transparent'
+                            }`}
+                          >
+                            <td className="py-3 pl-4 pr-2 font-mono-tabular font-bold">
+                              <span
+                                className={`inline-flex items-center justify-center w-7 h-7 rounded-lg text-[11px] ${
+                                  row.placement === 1
+                                    ? 'bg-[#00B878] text-white'
+                                    : row.placement <= 3
+                                      ? 'bg-[#7B44EB]/15 dark:bg-[#8652F0]/28 text-[#6B35D9] dark:text-[#C4B5FD]'
+                                      : 'bg-[#EEF1F8] dark:bg-[#1B263F] text-[#475569] dark:text-[#CBD5E1]'
+                                }`}
+                              >
+                                #{row.placement}
+                              </span>
+                            </td>
+                            <td className="py-3 px-3">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <TeamAvatar
+                                  name={row.teamName}
+                                  shortTag={tMeta?.shortTag}
+                                  crestUrl={tMeta?.crestUrl}
+                                  size="sm"
+                                />
+                                <span className="font-bold text-[#0F172A] dark:text-white truncate">
+                                  {row.teamName}
+                                </span>
+                                {row.isWinner && (
+                                  <span className="px-2 py-0.5 rounded bg-[#00B878]/15 dark:bg-[#00B878]/25 text-[#007A50] dark:text-[#4ADE80] text-[10px] font-extrabold shrink-0">
+                                    {gameMeta.winLabel}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                            <td className="py-3 px-2 text-right font-mono-tabular text-[#475569] dark:text-[#CBD5E1]">
+                              {row.placementPoints}
+                            </td>
+                            <td className="py-3 px-2 text-right font-mono-tabular font-bold text-[#6B35D9] dark:text-[#C4B5FD]">
+                              {row.teamKills}
+                            </td>
+                            <td className="py-3 pl-2 pr-4 text-right font-mono-tabular font-extrabold text-sm text-[#0F172A] dark:text-white">
+                              {row.totalPoints}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             ) : (
               <LeaderboardTable
                 game={activeGame}

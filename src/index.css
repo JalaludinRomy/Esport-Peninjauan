@@ -5,32 +5,41 @@
   :root {
     --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
-    --ep-purple: #8652F0;
-    --ep-cyan: #20D8CF;
-    --ep-emerald: #00B878;
+    --ep-purple: #7B44EB;
+    --ep-purple-soft: #EFEAFF;
+    --ep-cyan: #0EB8B0;
+    --ep-cyan-bright: #20D8CF;
+    --ep-emerald: #00A86D;
     --ep-green: #00B878;
     --ep-lime: #50F020;
-    --ep-canvas: #F2F4FB;
+    --ep-canvas: #ECEFF9;
     --ep-surface: #FFFFFF;
+    --ep-surface-muted: #F3F5FC;
+    --ep-border: rgba(123, 68, 235, 0.24);
+    --ep-border-strong: rgba(123, 68, 235, 0.38);
   }
 
   body {
     font-family: var(--font-sans);
     background-color: var(--ep-canvas);
     background-image:
-      radial-gradient(ellipse 65% 45% at 0% 0%, rgba(134, 82, 240, 0.07), transparent 60%),
-      radial-gradient(ellipse 55% 40% at 100% 0%, rgba(32, 216, 207, 0.07), transparent 55%),
-      radial-gradient(ellipse 50% 40% at 50% 100%, rgba(0, 184, 120, 0.05), transparent 60%);
-    color: #12161F;
+      radial-gradient(ellipse 65% 45% at 0% 0%, rgba(123, 68, 235, 0.10), transparent 60%),
+      radial-gradient(ellipse 55% 40% at 100% 0%, rgba(32, 216, 207, 0.10), transparent 55%),
+      radial-gradient(ellipse 50% 40% at 50% 100%, rgba(0, 184, 120, 0.08), transparent 60%);
+    color: #0F172A;
     transition: background-color 150ms ease, color 150ms ease;
   }
 
   html.dark body {
-    background-color: #0A0F1E;
+    --ep-surface: #10192B;
+    --ep-surface-muted: #16223A;
+    --ep-border: rgba(32, 216, 207, 0.28);
+    --ep-border-strong: rgba(134, 82, 240, 0.48);
+    background-color: #080E1C;
     background-image:
-      radial-gradient(ellipse 65% 45% at 0% 0%, rgba(134, 82, 240, 0.14), transparent 60%),
-      radial-gradient(ellipse 55% 40% at 100% 0%, rgba(32, 216, 207, 0.10), transparent 55%),
-      radial-gradient(ellipse 50% 40% at 50% 100%, rgba(0, 184, 120, 0.08), transparent 60%);
+      radial-gradient(ellipse 65% 45% at 0% 0%, rgba(134, 82, 240, 0.18), transparent 60%),
+      radial-gradient(ellipse 55% 40% at 100% 0%, rgba(32, 216, 207, 0.13), transparent 55%),
+      radial-gradient(ellipse 50% 40% at 50% 100%, rgba(0, 184, 120, 0.11), transparent 60%);
     color: #F1F5F9;
   }
 
@@ -43,6 +52,17 @@
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum" 1, "zero" 0;
   }
+}
+
+/* EP Card Surface with Clear Light/Dark Contrast */
+.ep-bento-card {
+  background-color: var(--ep-surface);
+  border: 1px solid var(--ep-border);
+  box-shadow: 0 8px 26px rgba(15, 23, 42, 0.07);
+}
+
+html.dark .ep-bento-card {
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 }
 
 /* EP Logo Table Header & Pagination Surfaces */
