@@ -11,6 +11,8 @@ import { GAME_META } from '../../lib/assets.ts';
 import { TeamAvatar } from '../shared/TeamAvatar.tsx';
 import { RankChangeBadge } from '../shared/RankChangeBadge.tsx';
 
+import type { ReactNode } from 'react';
+
 interface MiniStandingsCardProps {
   game: GameSlug;
   standings: TeamStandingRow[];
@@ -20,10 +22,11 @@ interface MiniStandingsCardProps {
   selectedMatchNumber: number | null; // null = Semua (aggregated)
   selectedMlStage: string | null; // null = Semua
   onViewFull: () => void;
+  headerControl?: ReactNode;
   className?: string;
 }
 
-const MINI_PAGE_SIZE = 5;
+const MINI_PAGE_SIZE = 6;
 
 export function MiniStandingsCard({
   game,
@@ -34,6 +37,7 @@ export function MiniStandingsCard({
   selectedMatchNumber,
   selectedMlStage,
   onViewFull,
+  headerControl,
   className = '',
 }: MiniStandingsCardProps) {
   const [page, setPage] = useState(1);
@@ -82,7 +86,7 @@ export function MiniStandingsCard({
 
   return (
     <div className={`ep-bento-card rounded-3xl p-5 flex flex-col justify-between gap-3 min-w-0 h-full ${className}`}>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div className="flex items-center gap-2 min-w-0">
           <BarChart3 className="w-4 h-4 text-[#7B44EB] dark:text-[#20D8CF] shrink-0" />
           <div className="min-w-0">
@@ -91,21 +95,24 @@ export function MiniStandingsCard({
                 ? `Hasil Match #${selectedMatchNumber}${activeMapName ? ` · ${activeMapName}` : ''}`
                 : selectedMlStage && game === 'ml'
                   ? `Bracket ${selectedMlStage} — MLBB`
-                  : `Klasemen Sementara — ${gameMeta.shortName}`}
+                  : `Klasemen Resmi — ${gameMeta.shortName}`}
             </h3>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onViewFull}
-          className="text-xs font-bold text-[#6B35D9] dark:text-[#20D8CF] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          Lengkap →
-        </button>
+        <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+          {headerControl}
+          <button
+            type="button"
+            onClick={onViewFull}
+            className="text-xs font-bold text-[#6B35D9] dark:text-[#20D8CF] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Lengkap →
+          </button>
+        </div>
       </div>
 
-      {/* Locked-height mini table (3-5 rows visible without scrolling) */}
-      <div className="h-[272px] overflow-x-auto overflow-y-auto rounded-2xl border border-[#8652F0]/22 dark:border-[#20D8CF]/26">
+      {/* Locked-height neat table container (6 rows fit smoothly) */}
+      <div className="flex-1 min-h-[296px] max-h-[340px] overflow-x-auto overflow-y-auto rounded-2xl border border-[#8652F0]/22 dark:border-[#20D8CF]/26">
         {game === 'ml' ? (
           <table className="w-full min-w-[390px] table-fixed text-left border-collapse text-xs">
             <thead className="sticky top-0 z-10 ep-table-head border-b border-[#8652F0]/24 dark:border-[#20D8CF]/26">
@@ -162,14 +169,14 @@ export function MiniStandingsCard({
             </tbody>
           </table>
         ) : selectedMatchNumber !== null ? (
-          <table className="w-full min-w-[420px] table-fixed text-left border-collapse text-xs">
+          <table className="w-full min-w-[460px] table-fixed text-left border-collapse text-xs">
             <thead className="sticky top-0 z-10 ep-table-head border-b border-[#8652F0]/24 dark:border-[#20D8CF]/26">
-              <tr className="text-[11px] font-bold text-[#334155] dark:text-[#E2E8F0]">
-                <th className="w-12 py-2.5 pl-3 pr-1">Rank</th>
-                <th className="py-2.5 px-2">Tim</th>
-                <th className="w-16 py-2.5 px-1 text-right">Posisi</th>
-                <th className="w-14 py-2.5 px-1 text-right">Kills</th>
-                <th className="w-16 py-2.5 pl-1 pr-3 text-right">Total</th>
+              <tr className="text-[11px] font-bold text-[#334155] dark:text-[#E2E8F0] whitespace-nowrap">
+                <th className="w-14 py-3 pl-3.5 pr-1 text-center">Rank</th>
+                <th className="py-3 px-2.5">Tim</th>
+                <th className="w-20 py-3 px-2 text-center">Posisi</th>
+                <th className="w-20 py-3 px-2 text-center">Eliminasi</th>
+                <th className="w-20 py-3 pl-2 pr-3.5 text-center">Total</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#8652F0]/12 dark:divide-[#20D8CF]/14">
@@ -245,16 +252,16 @@ export function MiniStandingsCard({
             </tbody>
           </table>
         ) : (
-          <table className="w-full min-w-[540px] table-fixed text-left border-collapse text-xs">
+          <table className="w-full min-w-[580px] table-fixed text-left border-collapse text-xs">
             <thead className="sticky top-0 z-10 ep-table-head border-b border-[#8652F0]/22 dark:border-[#20D8CF]/26">
-              <tr className="text-[11px] font-semibold text-[#334155] dark:text-[#E2E8F0]">
-                <th className="w-11 py-2.5 pl-3 pr-1 text-center">#</th>
-                <th className="py-2.5 px-2">Tim</th>
-                <th className="w-12 py-2.5 px-1 text-center">Match</th>
-                <th className="w-[74px] py-2.5 px-1 text-center">Placement</th>
-                <th className="w-[68px] py-2.5 px-1 text-center">Eliminasi</th>
-                <th className="w-[72px] py-2.5 px-1 text-center">Total Poin</th>
-                <th className="w-[76px] py-2.5 pl-1 pr-3 text-center">Perubahan</th>
+              <tr className="text-[11px] font-semibold text-[#334155] dark:text-[#E2E8F0] whitespace-nowrap">
+                <th className="w-12 py-3 pl-3 pr-1 text-center">#</th>
+                <th className="py-3 px-2.5">Tim</th>
+                <th className="w-14 py-3 px-1.5 text-center">Match</th>
+                <th className="w-[82px] py-3 px-1.5 text-center">Placement</th>
+                <th className="w-[78px] py-3 px-1.5 text-center">Eliminasi</th>
+                <th className="w-[82px] py-3 px-1.5 text-center">Total Poin</th>
+                <th className="w-[86px] py-3 pl-1.5 pr-3 text-center">Perubahan</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EEF2F6] dark:divide-[#20D8CF]/14">

@@ -77,11 +77,12 @@ export function PlayerAvatar({
   };
 
   if (resolvedUrl && fallbackStep < 2) {
+    const isBlobUrl = resolvedUrl.startsWith('blob:');
     return (
       <img
         src={resolvedUrl}
         alt={`Foto player ${nickname}`}
-        referrerPolicy="no-referrer"
+        referrerPolicy={isBlobUrl ? undefined : 'no-referrer'}
         onError={handleImageError}
         className={`${SIZE_MAP[size]} object-cover bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] shrink-0`}
       />

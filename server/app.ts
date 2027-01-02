@@ -2125,6 +2125,140 @@ export function createApiApp(): express.Express {
     }
   });
 
+  app.post('/api/players', requireAuth, async (req: AuthedRequest, res: Response) => {
+    try {
+      const teamId = cleanId(req.body?.teamId);
+      const nickname = String(req.body?.nickname ?? '').trim().slice(0, 60);
+      const inGameId = String(req.body?.inGameId ?? '').trim().slice(0, 40);
+      const roleInTeam = String(req.body?.roleInTeam ?? 'Player').trim().slice(0, 40) || 'Player';
+      const photoFileId = cleanId(req.body?.photoFileId) || null;
+      const photoUrl = photoFileId ? null : safeMediaUrl(req.body?.photoUrl);
+
+      if (!teamId) {
+        res.status(400).json({ error: 'Pilih tim terlebih dahulu.' });
+        return;
+      }
+      if (nickname.length < 2) {
+        res.status(400).json({ error: 'Nama/nickname player minimal 2 karakter.' });
+        return;
+      }
+
+      const team = await dbStore.getTeam(teamId);
+      if (!team) {
+        res.status(404).json({ error: 'Tim tidak ditemukan.' });
+        return;
+      }
+      if (!canManageGame(req.authUser!.role, team.game)) {
+        res.status(403).json({ error: 'Tidak memiliki izin menambah pemain pada divisi ini.' });
+        return;
+      }
+
+      const playerId = `pl_${team.id}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+      const saved = await dbStore.createPlayer({
+        id: playerId,
+        seasonId: team.seasonId,
+        teamId: team.id,
+        teamName: team.name,
+        game: team.game,
+        nickname,
+        inGameId: inGameId || `ID-${Math.floor(1000 + Math.random() * 8999)}`,
+        roleInTeam,
+        photoUrl,
+        photoFileId,
+        totalKills: 0,
+        matchesPlayed: 0,
+        createdBy: req.authUser!.sub,
+      });
+
+      res.status(201).json(saved);
+    } catch (err) {
+      console.error('[POST /api/players]', err);
+      res.status(500).json({ error: 'Gagal menambahkan player ke tim.' });
+    }
+  });
+
+  app.patch('/api/players/:id', requireAuth, async (req: AuthedRequest, res: Response) => {
+    const id = cleanId(req.params.id);
+    if (!id) {
+      res.status(400).json({ error: 'ID pemain tidak valid.' });
+      return;
+    }
+    try {
+      const player = await dbStore.getPlayer(id);
+      if (!player) {
+        res.status(404).json({ error: 'Pemain tidak ditemukan.' });
+        return;
+      }
+      if (!canManageGame(req.authUser!.role, player.game)) {
+        res.status(403).json({ error: 'Tidak memiliki izin mengubah data pemain ini.' });
+        return;
+      }
+
+      const patch: {
+        teamId?: string;
+        teamName?: string;
+        nickname?: string;
+        inGameId?: string;
+        roleInTeam?: string;
+      } = {};
+
+      if (req.body?.teamId !== undefined) {
+        const nextTeamId = cleanId(req.body.teamId);
+        if (!nextTeamId) {
+          res.status(400).json({ error: 'ID tim tujuan tidak valid.' });
+          return;
+        }
+        const targetTeam = await dbStore.getTeam(nextTeamId);
+        if (!targetTeam) {
+          res.status(404).json({ error: 'Tim tujuan tidak ditemukan.' });
+          return;
+        }
+        if (targetTeam.game !== player.game || targetTeam.seasonId !== player.seasonId) {
+          res.status(400).json({
+            error: 'Tim tujuan harus berada pada divisi game dan season yang sama.',
+          });
+          return;
+        }
+        patch.teamId = targetTeam.id;
+        patch.teamName = targetTeam.name;
+      }
+
+      if (req.body?.nickname !== undefined) {
+        const nextNick = String(req.body.nickname).trim().slice(0, 60);
+        if (nextNick.length < 2) {
+          res.status(400).json({ error: 'Nickname minimal 2 karakter.' });
+          return;
+        }
+        patch.nickname = nextNick;
+      }
+
+      if (req.body?.inGameId !== undefined) {
+        const nextIgId = String(req.body.inGameId).trim().slice(0, 40);
+        if (nextIgId) patch.inGameId = nextIgId;
+      }
+
+      if (req.body?.roleInTeam !== undefined) {
+        const nextRole = String(req.body.roleInTeam).trim().slice(0, 40);
+        if (nextRole) patch.roleInTeam = nextRole;
+      }
+
+      if (Object.keys(patch).length === 0) {
+        res.status(400).json({ error: 'Tidak ada perubahan data pemain yang dikirim.' });
+        return;
+      }
+
+      const updated = await dbStore.updatePlayer(id, patch);
+      if (!updated) {
+        res.status(404).json({ error: 'Pemain tidak ditemukan.' });
+        return;
+      }
+      res.json(updated);
+    } catch (err) {
+      console.error('[PATCH /api/players/:id]', err);
+      res.status(500).json({ error: 'Gagal memperbarui data pemain.' });
+    }
+  });
+
   app.patch(
     '/api/players/:id/photo',
     requireAuth,

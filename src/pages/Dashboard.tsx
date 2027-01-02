@@ -526,6 +526,10 @@ export function Dashboard({
   const [updatingPlayerPhotoId, setUpdatingPlayerPhotoId] = useState<string | null>(
     null,
   );
+  const [updatingPlayerTeamId, setUpdatingPlayerTeamId] = useState<string | null>(
+    null,
+  );
+  const [addingPlayer, setAddingPlayer] = useState(false);
   const [uploadingTeamDocId, setUploadingTeamDocId] = useState<string | null>(null);
   const [uploadingTeamLogoId, setUploadingTeamLogoId] = useState<string | null>(null);
   const [bulkApproving, setBulkApproving] = useState(false);
@@ -900,6 +904,116 @@ export function Dashboard({
       toast.error(msg);
     } finally {
       setUpdatingPlayerPhotoId(null);
+    }
+  };
+
+  const handleAddPlayer = async (input: {
+    teamId: string;
+    nickname: string;
+    inGameId: string;
+    roleInTeam: string;
+    photoFile?: File;
+  }): Promise<boolean> => {
+    const team = teams.find((t) => t.id === input.teamId);
+    const resolvedSeasonId = targetSeason?.id || team?.seasonId || `${selectedGame}_season_1`;
+    setAddingPlayer(true);
+    try {
+      let photoFileId: string | null = null;
+      if (input.photoFile) {
+        const uploaded = await uploadTournamentDocument({
+          file: input.photoFile,
+          category: 'player_photo',
+          game: team?.game ?? selectedGame,
+          seasonId: resolvedSeasonId,
+          imageOnly: true,
+          allowPng: true,
+        });
+        photoFileId = uploaded.fileId;
+      }
+
+      const resp = await apiPost<{ player: Player; team: Team | null }>('/api/players', {
+        teamId: input.teamId,
+        nickname: input.nickname,
+        inGameId: input.inGameId,
+        roleInTeam: input.roleInTeam,
+        photoFileId,
+      });
+
+      const pKey = ['players', resolvedSeasonId, selectedGame];
+      const tKey = ['teams', resolvedSeasonId, selectedGame];
+      if (resp.player) {
+        queryClient.setQueryData<Player[]>(pKey, (prev = []) => [
+          ...prev.filter((p) => p.id !== resp.player.id),
+          resp.player,
+        ]);
+      }
+      if (resp.team) {
+        queryClient.setQueryData<Team[]>(tKey, (prev = []) =>
+          prev.map((t) => (t.id === resp.team!.id ? resp.team! : t)),
+        );
+      }
+      toast.success(
+        `Player ${input.nickname} berhasil ditambahkan ke tim ${resp.team?.name ?? team?.name ?? ''}.`,
+      );
+      return true;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal menambahkan player.';
+      toast.error(msg);
+      return false;
+    } finally {
+      setAddingPlayer(false);
+    }
+  };
+
+  const handleChangePlayerTeam = async (player: Player, nextTeamId: string) => {
+    if (!nextTeamId || nextTeamId === player.teamId) return;
+    const resolvedSeasonId = targetSeason?.id || player.seasonId || `${player.game}_season_1`;
+    const nextTeam = teams.find((t) => t.id === nextTeamId);
+    setUpdatingPlayerTeamId(player.id);
+    const pKey = ['players', resolvedSeasonId, player.game];
+    const tKey = ['teams', resolvedSeasonId, player.game];
+    const prevPlayers = queryClient.getQueryData<Player[]>(pKey);
+
+    queryClient.setQueryData<Player[]>(pKey, (prev = []) =>
+      prev.map((pl) =>
+        pl.id === player.id
+          ? { ...pl, teamId: nextTeamId, teamName: nextTeam?.name ?? pl.teamName }
+          : pl,
+      ),
+    );
+
+    try {
+      const resp = await apiPatch<{
+        player: Player;
+        oldTeam?: Team | null;
+        newTeam?: Team | null;
+      }>(`/api/players/${encodeURIComponent(player.id)}`, {
+        teamId: nextTeamId,
+      });
+
+      if (resp.player) {
+        queryClient.setQueryData<Player[]>(pKey, (prev = []) =>
+          prev.map((pl) => (pl.id === resp.player.id ? resp.player : pl)),
+        );
+      }
+      if (resp.oldTeam || resp.newTeam) {
+        queryClient.setQueryData<Team[]>(tKey, (prev = []) =>
+          prev.map((t) => {
+            if (resp.oldTeam && t.id === resp.oldTeam.id) return resp.oldTeam;
+            if (resp.newTeam && t.id === resp.newTeam.id) return resp.newTeam;
+            return t;
+          }),
+        );
+      }
+      toast.success(
+        `${player.nickname} dipindahkan ke tim ${resp.newTeam?.name ?? nextTeam?.name ?? ''}.`,
+      );
+    } catch (err) {
+      if (prevPlayers) queryClient.setQueryData(pKey, prevPlayers);
+      const msg = err instanceof Error ? err.message : 'Gagal memindahkan tim player.';
+      toast.error(msg);
+    } finally {
+      setUpdatingPlayerTeamId(null);
     }
   };
 
@@ -2921,12 +3035,16 @@ export function Dashboard({
               teams={teams}
               players={players}
               updatingPlayerPhotoId={updatingPlayerPhotoId}
+              updatingPlayerTeamId={updatingPlayerTeamId}
+              addingPlayer={addingPlayer}
               uploadingTeamDocId={uploadingTeamDocId}
               uploadingTeamLogoId={uploadingTeamLogoId}
               bulkApproving={bulkApproving}
               onOpenRegisterModal={() => setRegModalOpen(true)}
               onDeleteTeam={handleDeleteTeam}
               onUpdatePlayerPhoto={handleUpdatePlayerPhoto}
+              onAddPlayer={handleAddPlayer}
+              onChangePlayerTeam={handleChangePlayerTeam}
               onUpdateTeamLogo={handleUpdateTeamLogo}
               onPreviewFile={setPreviewFileId}
               onToggleTeamStatus={handleToggleTeamStatus}

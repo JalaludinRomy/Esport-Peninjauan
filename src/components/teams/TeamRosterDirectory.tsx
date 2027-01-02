@@ -19,7 +19,9 @@ import {
   Shield,
   Trash2,
   Upload,
+  UserPlus,
   Users,
+  X,
 } from 'lucide-react';
 import type { GameSlug, Player, Team } from '../../types/database.ts';
 import { GAME_META } from '../../lib/assets.ts';
@@ -37,12 +39,22 @@ interface TeamRosterDirectoryProps {
   teams: Team[];
   players: Player[];
   updatingPlayerPhotoId: string | null;
+  updatingPlayerTeamId?: string | null;
+  addingPlayer?: boolean;
   uploadingTeamDocId: string | null;
   uploadingTeamLogoId?: string | null;
   bulkApproving: boolean;
   onOpenRegisterModal: () => void;
   onDeleteTeam: (teamId: string) => void | Promise<void>;
   onUpdatePlayerPhoto: (player: Player, file: File | undefined) => void | Promise<void>;
+  onAddPlayer?: (input: {
+    teamId: string;
+    nickname: string;
+    inGameId: string;
+    roleInTeam: string;
+    photoFile?: File;
+  }) => void | boolean | Promise<void | boolean>;
+  onChangePlayerTeam?: (player: Player, nextTeamId: string) => void | Promise<void>;
   onUpdateTeamLogo?: (team: Team, file: File | undefined) => void | Promise<void>;
   onPreviewFile: (fileId: string) => void;
   onToggleTeamStatus: (team: Team, nextStatus: 'VERIFIED' | 'PENDING') => void | Promise<void>;
@@ -79,12 +91,16 @@ export function TeamRosterDirectory({
   teams,
   players,
   updatingPlayerPhotoId,
+  updatingPlayerTeamId = null,
+  addingPlayer = false,
   uploadingTeamDocId,
   uploadingTeamLogoId = null,
   bulkApproving,
   onOpenRegisterModal,
   onDeleteTeam,
   onUpdatePlayerPhoto,
+  onAddPlayer,
+  onChangePlayerTeam,
   onUpdateTeamLogo,
   onPreviewFile,
   onToggleTeamStatus,
@@ -99,10 +115,56 @@ export function TeamRosterDirectory({
   const [rowsPerPage, setRowsPerPage] = useState<number>(10);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [openMenuTeamId, setOpenMenuTeamId] = useState<string | null>(null);
+  const [showAddPlayerForm, setShowAddPlayerForm] = useState(false);
+  const [newPlayerTeamId, setNewPlayerTeamId] = useState('');
+  const [newPlayerNickname, setNewPlayerNickname] = useState('');
+  const [newPlayerInGameId, setNewPlayerInGameId] = useState('');
+  const [newPlayerRole, setNewPlayerRole] = useState<string>(GAME_META[game].roles[0] ?? 'Player');
+  const [newPlayerPhotoFile, setNewPlayerPhotoFile] = useState<File | undefined>(undefined);
+  const [newPlayerPhotoPreview, setNewPlayerPhotoPreview] = useState<string | null>(null);
 
   const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const logoInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setNewPlayerRole(GAME_META[game].roles[0] ?? 'Player');
+    setNewPlayerTeamId((prev) => {
+      if (teams.some((t) => t.id === prev)) return prev;
+      return teams[0]?.id ?? '';
+    });
+  }, [game, teams]);
+
+  useEffect(() => {
+    if (!newPlayerPhotoFile) {
+      setNewPlayerPhotoPreview(null);
+      return;
+    }
+    const objUrl = URL.createObjectURL(newPlayerPhotoFile);
+    setNewPlayerPhotoPreview(objUrl);
+    return () => URL.revokeObjectURL(objUrl);
+  }, [newPlayerPhotoFile]);
+
+  const handleSubmitNewPlayer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onAddPlayer) return;
+    const resolvedTeamId =
+      newPlayerTeamId || (playerTeamFilter !== 'ALL' ? playerTeamFilter : teams[0]?.id ?? '');
+    if (!resolvedTeamId || newPlayerNickname.trim().length < 2) return;
+    const result = await onAddPlayer({
+      teamId: resolvedTeamId,
+      nickname: newPlayerNickname.trim(),
+      inGameId: newPlayerInGameId.trim(),
+      roleInTeam: newPlayerRole || GAME_META[game].roles[0] || 'Player',
+      photoFile: newPlayerPhotoFile,
+    });
+    if (result !== false) {
+      setNewPlayerNickname('');
+      setNewPlayerInGameId('');
+      setNewPlayerPhotoFile(undefined);
+      setShowAddPlayerForm(false);
+    }
+  };
 
   const targetRosterSize = getTargetRosterSize(game);
 
@@ -427,7 +489,11 @@ export function TeamRosterDirectory({
             <select
               aria-label="Filter pemain berdasarkan tim"
               value={playerTeamFilter}
-              onChange={(e) => setPlayerTeamFilter(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value;
+                setPlayerTeamFilter(next);
+                if (next !== 'ALL') setNewPlayerTeamId(next);
+              }}
               className="px-3 py-1.5 rounded-xl bg-white dark:bg-[#0D1424] border border-[#8652F0]/25 dark:border-[#20D8CF]/30 text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] outline-none cursor-pointer"
             >
               <option value="ALL">Semua Tim ({players.length} Pemain)</option>
@@ -437,6 +503,23 @@ export function TeamRosterDirectory({
                 </option>
               ))}
             </select>
+            {onAddPlayer && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (teams.length === 0) {
+                    onOpenRegisterModal();
+                    return;
+                  }
+                  if (playerTeamFilter !== 'ALL') setNewPlayerTeamId(playerTeamFilter);
+                  setShowAddPlayerForm((prev) => !prev);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl ep-btn-gradient text-white text-xs font-bold cursor-pointer shadow-xs"
+              >
+                <UserPlus className="w-3.5 h-3.5 text-[#50F020]" />
+                <span>{showAddPlayerForm ? 'Tutup Form' : 'Tambah Player'}</span>
+              </button>
+            )}
             <button
               type="button"
               disabled={filteredPlayers.length === 0}
@@ -449,6 +532,140 @@ export function TeamRosterDirectory({
           </div>
         )}
       </div>
+
+      {/* Inline Add Player Form with Team Picker & Create New Team Shortcut */}
+      {showAddPlayerForm && (viewMode === 'players' || viewMode === 'split') && onAddPlayer && (
+        <form
+          onSubmit={(e) => void handleSubmitNewPlayer(e)}
+          className="rounded-2xl p-4 bg-gradient-to-r from-[#8652F0]/8 via-[#20D8CF]/6 to-[#00B878]/8 dark:from-[#8652F0]/18 dark:via-[#20D8CF]/12 dark:to-[#00B878]/14 border border-[#8652F0]/30 dark:border-[#20D8CF]/32 space-y-3"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-display font-bold text-[#12161F] dark:text-[#F1F5F9] flex items-center gap-1.5">
+              <UserPlus className="w-4 h-4 text-[#7B44EB] dark:text-[#20D8CF]" />
+              Tambah Player ke Tim
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowAddPlayerForm(false)}
+              aria-label="Tutup form tambah player"
+              className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 text-[#64748B] cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+            <div className="lg:col-span-1 flex justify-center sm:justify-start">
+              <label
+                title="Pilih Foto Profil Player (.png / .jpg)"
+                className="relative inline-block cursor-pointer group"
+              >
+                <PlayerAvatar
+                  nickname={newPlayerNickname || 'PL'}
+                  photoUrl={newPlayerPhotoPreview}
+                  size="md"
+                />
+                <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[#7B44EB] text-white flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
+                  <Camera className="w-2.5 h-2.5" />
+                </span>
+                <input
+                  type="file"
+                  accept=".png,.jpg,.jpeg,image/png,image/jpeg"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = '';
+                    if (f) setNewPlayerPhotoFile(f);
+                  }}
+                />
+              </label>
+            </div>
+
+            <div className="lg:col-span-3 space-y-1">
+              <label className="text-[11px] font-bold text-[#334155] dark:text-[#CBD5E1]">
+                Pilih Tim
+              </label>
+              <div className="flex items-center gap-1.5">
+                <select
+                  required
+                  value={newPlayerTeamId}
+                  onChange={(e) => setNewPlayerTeamId(e.target.value)}
+                  className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white dark:bg-[#0D1424] border border-[#8652F0]/25 dark:border-[#20D8CF]/30 text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] outline-none cursor-pointer"
+                >
+                  {teams.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name} ({t.shortTag})
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={onOpenRegisterModal}
+                  title="Buat / Tambah Tim Baru"
+                  className="p-2 rounded-xl bg-white dark:bg-[#0D1424] border border-[#8652F0]/30 dark:border-[#20D8CF]/35 text-[#7B44EB] dark:text-[#20D8CF] hover:bg-[#8652F0]/10 cursor-pointer shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="lg:col-span-3 space-y-1">
+              <label className="text-[11px] font-bold text-[#334155] dark:text-[#CBD5E1]">
+                Nama Player (IGN)
+              </label>
+              <input
+                type="text"
+                required
+                minLength={2}
+                value={newPlayerNickname}
+                onChange={(e) => setNewPlayerNickname(e.target.value)}
+                placeholder="Contoh: RyzenEP"
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#0D1424] border border-[#8652F0]/25 dark:border-[#20D8CF]/30 text-xs text-[#12161F] dark:text-[#F1F5F9] outline-none"
+              />
+            </div>
+
+            <div className="lg:col-span-2 space-y-1">
+              <label className="text-[11px] font-bold text-[#334155] dark:text-[#CBD5E1]">
+                ID Game
+              </label>
+              <input
+                type="text"
+                value={newPlayerInGameId}
+                onChange={(e) => setNewPlayerInGameId(e.target.value)}
+                placeholder="Opsional"
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#0D1424] border border-[#8652F0]/25 dark:border-[#20D8CF]/30 text-xs font-mono-tabular text-[#12161F] dark:text-[#F1F5F9] outline-none"
+              />
+            </div>
+
+            <div className="lg:col-span-2 space-y-1">
+              <label className="text-[11px] font-bold text-[#334155] dark:text-[#CBD5E1]">
+                Role
+              </label>
+              <select
+                value={newPlayerRole}
+                onChange={(e) => setNewPlayerRole(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#0D1424] border border-[#8652F0]/25 dark:border-[#20D8CF]/30 text-xs font-semibold text-[#12161F] dark:text-[#F1F5F9] outline-none cursor-pointer"
+              >
+                {GAME_META[game].roles.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="lg:col-span-1">
+              <button
+                type="submit"
+                disabled={addingPlayer || !newPlayerTeamId || newPlayerNickname.trim().length < 2}
+                className="w-full py-2 px-3 rounded-xl bg-[#00B878] hover:bg-[#009E67] disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+              >
+                {addingPlayer ? '...' : 'Simpan'}
+              </button>
+            </div>
+          </div>
+        </form>
+      )}
 
       {/* Search & Status Filter Toolbar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-3 rounded-2xl bg-gradient-to-r from-[#8652F0]/6 via-[#20D8CF]/6 to-[#00B878]/6 dark:from-[#8652F0]/14 dark:via-[#20D8CF]/10 dark:to-[#00B878]/12 border border-[#8652F0]/22 dark:border-[#20D8CF]/25">
@@ -497,31 +714,32 @@ export function TeamRosterDirectory({
         )}
       </div>
 
-      {/* DEDICATED SEPARATED PLAYER NAMES TABLE (when viewMode === 'players' or 'split') */}
+      {/* DEDICATED SEPARATED PLAYER NAMES TABLE (when viewMode === 'players') */}
       {viewMode === 'players' && (
         <div className="h-[460px] min-h-[460px] max-h-[460px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#8652F0]/25 dark:border-[#20D8CF]/28">
-          <table className="w-full min-w-[680px] table-fixed text-left border-collapse text-xs">
+          <table className="w-full min-w-[660px] table-fixed text-left border-collapse text-xs">
             <thead className="sticky top-0 z-10 ep-table-head border-b border-[#8652F0]/25 dark:border-[#20D8CF]/28">
-              <tr className="text-[11px] font-bold text-[#334155] dark:text-[#E2E8F0]">
+              <tr className="text-[11px] font-bold text-[#334155] dark:text-[#E2E8F0] whitespace-nowrap">
                 <th className="w-12 py-3 pl-4 pr-1 text-center">#</th>
                 <th className="py-3 px-2">Nama Pemain (IGN)</th>
                 <th className="w-32 py-3 px-2">ID Game</th>
                 <th className="w-28 py-3 px-2">Role</th>
-                <th className="w-44 py-3 px-2">Tim</th>
-                <th className="w-16 py-3 px-2 text-center">Match</th>
-                <th className="w-24 py-3 pl-2 pr-4 text-center">Foto</th>
+                <th className="w-56 py-3 px-2">Tim</th>
+                <th className="w-16 py-3 pl-2 pr-4 text-center">Match</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EEF2F6] dark:divide-[#20D8CF]/14">
               {filteredPlayers.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-xs text-[#64748B] dark:text-[#94A3B8]">
+                  <td colSpan={6} className="py-12 text-center text-xs text-[#64748B] dark:text-[#94A3B8]">
                     Belum ada nama pemain yang cocok dengan pencarian/filter.
                   </td>
                 </tr>
               ) : (
                 filteredPlayers.map((pl, idx) => {
                   const tMeta = teamById.get(pl.teamId);
+                  const isUploadingPhoto = updatingPlayerPhotoId === pl.id;
+                  const isUpdatingTeam = updatingPlayerTeamId === pl.id;
                   return (
                     <tr
                       key={pl.id}
@@ -535,13 +753,31 @@ export function TeamRosterDirectory({
                         {idx + 1}
                       </td>
                       <td className="py-2.5 px-2">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <PlayerAvatar
-                            nickname={pl.nickname}
-                            photoUrl={pl.photoUrl}
-                            photoFileId={pl.photoFileId}
-                            size="sm"
-                          />
+                        <div className="flex items-center gap-3 min-w-0">
+                          <label
+                            title="Ganti / Tambah Foto Player (.jpg / .jpeg / .png)"
+                            className={`relative shrink-0 cursor-pointer group ${isUploadingPhoto ? 'opacity-60 pointer-events-none' : ''}`}
+                          >
+                            <PlayerAvatar
+                              nickname={pl.nickname}
+                              photoUrl={pl.photoUrl}
+                              photoFileId={pl.photoFileId}
+                              size="sm"
+                            />
+                            <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#7B44EB] text-white flex items-center justify-center shadow-xs group-hover:scale-110 transition-transform">
+                              <Camera className="w-2.5 h-2.5" />
+                            </span>
+                            <input
+                              type="file"
+                              accept=".png,.jpg,.jpeg,image/png,image/jpeg"
+                              className="hidden"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                e.target.value = '';
+                                void onUpdatePlayerPhoto(pl, f);
+                              }}
+                            />
+                          </label>
                           <span className="font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
                             {pl.nickname}
                           </span>
@@ -561,32 +797,29 @@ export function TeamRosterDirectory({
                             crestUrl={tMeta?.crestUrl}
                             size="sm"
                           />
-                          <span className="font-semibold text-[#12161F] dark:text-[#E2E8F0] truncate">
-                            {tMeta?.name ?? pl.teamName}
-                          </span>
+                          {onChangePlayerTeam && teams.length > 0 ? (
+                            <select
+                              aria-label={`Pilih tim untuk ${pl.nickname}`}
+                              disabled={isUpdatingTeam}
+                              value={pl.teamId}
+                              onChange={(e) => void onChangePlayerTeam(pl, e.target.value)}
+                              className="flex-1 min-w-0 px-2 py-1 rounded-lg bg-[#F3F5FC] dark:bg-[#16223A] border border-[#8652F0]/22 dark:border-[#20D8CF]/25 text-xs font-semibold text-[#12161F] dark:text-[#E2E8F0] outline-none cursor-pointer disabled:opacity-50"
+                            >
+                              {teams.map((t) => (
+                                <option key={t.id} value={t.id}>
+                                  {t.name} ({t.shortTag})
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <span className="font-semibold text-[#12161F] dark:text-[#E2E8F0] truncate">
+                              {tMeta?.name ?? pl.teamName}
+                            </span>
+                          )}
                         </div>
                       </td>
-                      <td className="py-2.5 px-2 text-center font-mono-tabular font-semibold text-[#475569] dark:text-[#CBD5E1]">
+                      <td className="py-2.5 pl-2 pr-4 text-center font-mono-tabular font-semibold text-[#475569] dark:text-[#CBD5E1]">
                         {pl.matchesPlayed}
-                      </td>
-                      <td className="py-2.5 pl-2 pr-4 text-center">
-                        <label
-                          title="Ganti Foto Player (.jpg / .jpeg / .png)"
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#8652F0]/10 dark:bg-[#8652F0]/22 hover:bg-[#8652F0]/20 text-[10px] font-bold text-[#6B35D9] dark:text-[#C4B5FD] cursor-pointer"
-                        >
-                          <Camera className="w-3 h-3" />
-                          <span>{updatingPlayerPhotoId === pl.id ? '...' : 'Foto'}</span>
-                          <input
-                            type="file"
-                            accept=".png,.jpg,.jpeg,image/png,image/jpeg"
-                            className="hidden"
-                            onChange={(e) => {
-                              const f = e.target.files?.[0];
-                              e.target.value = '';
-                              void onUpdatePlayerPhoto(pl, f);
-                            }}
-                          />
-                        </label>
                       </td>
                     </tr>
                   );
@@ -670,19 +903,39 @@ export function TeamRosterDirectory({
                 ) : (
                   filteredPlayers.map((pl, idx) => {
                     const tMeta = teamById.get(pl.teamId);
+                    const isUploadingPhoto = updatingPlayerPhotoId === pl.id;
+                    const isUpdatingTeam = updatingPlayerTeamId === pl.id;
                     return (
                       <tr key={pl.id} className="hover:bg-[#8652F0]/6">
                         <td className="py-2.5 pl-3 pr-1 text-center font-mono-tabular font-bold text-[#64748B]">
                           {idx + 1}
                         </td>
                         <td className="py-2.5 px-2">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <PlayerAvatar
-                              nickname={pl.nickname}
-                              photoUrl={pl.photoUrl}
-                              photoFileId={pl.photoFileId}
-                              size="sm"
-                            />
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <label
+                              title="Ganti / Tambah Foto Player (.jpg / .jpeg / .png)"
+                              className={`relative shrink-0 cursor-pointer group ${isUploadingPhoto ? 'opacity-60 pointer-events-none' : ''}`}
+                            >
+                              <PlayerAvatar
+                                nickname={pl.nickname}
+                                photoUrl={pl.photoUrl}
+                                photoFileId={pl.photoFileId}
+                                size="sm"
+                              />
+                              <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#7B44EB] text-white flex items-center justify-center shadow-xs group-hover:scale-110 transition-transform">
+                                <Camera className="w-2.5 h-2.5" />
+                              </span>
+                              <input
+                                type="file"
+                                accept=".png,.jpg,.jpeg,image/png,image/jpeg"
+                                className="hidden"
+                                onChange={(e) => {
+                                  const f = e.target.files?.[0];
+                                  e.target.value = '';
+                                  void onUpdatePlayerPhoto(pl, f);
+                                }}
+                              />
+                            </label>
                             <div className="min-w-0">
                               <p className="font-bold text-[#12161F] dark:text-white truncate">
                                 {pl.nickname}
@@ -696,8 +949,26 @@ export function TeamRosterDirectory({
                         <td className="py-2.5 px-2 text-[#475569] dark:text-[#CBD5E1] truncate">
                           {pl.roleInTeam}
                         </td>
-                        <td className="py-2.5 pl-1 pr-3 font-semibold text-[#12161F] dark:text-[#E2E8F0] truncate">
-                          {tMeta?.shortTag || pl.teamName}
+                        <td className="py-2.5 pl-1 pr-3">
+                          {onChangePlayerTeam && teams.length > 0 ? (
+                            <select
+                              aria-label={`Pilih tim untuk ${pl.nickname}`}
+                              disabled={isUpdatingTeam}
+                              value={pl.teamId}
+                              onChange={(e) => void onChangePlayerTeam(pl, e.target.value)}
+                              className="w-full px-1.5 py-1 rounded-lg bg-[#F3F5FC] dark:bg-[#16223A] border border-[#8652F0]/22 dark:border-[#20D8CF]/25 text-[11px] font-semibold text-[#12161F] dark:text-[#E2E8F0] outline-none cursor-pointer disabled:opacity-50"
+                            >
+                              {teams.map((t) => (
+                                <option key={t.id} value={t.id}>
+                                  {t.shortTag}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <span className="font-semibold text-[#12161F] dark:text-[#E2E8F0] truncate">
+                              {tMeta?.shortTag || pl.teamName}
+                            </span>
+                          )}
                         </td>
                       </tr>
                     );
@@ -968,22 +1239,41 @@ export function TeamRosterDirectory({
                   </div>
                 </div>
 
-                {/* Player Roster List with Quick Photo Update */}
+                {/* Player Roster List with Camera Overlay on Profile Photo */}
                 <div className="space-y-1.5 max-h-[195px] overflow-y-auto pr-0.5">
                   {teamPlayers.length > 0 ? (
-                    teamPlayers.map((pl) => (
-                      <div
-                        key={pl.id}
-                        className="flex items-center justify-between gap-2 bg-white dark:bg-[#0D1424] px-2.5 py-1.5 rounded-xl border border-[#8652F0]/15 dark:border-[#20D8CF]/18"
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <PlayerAvatar
-                            nickname={pl.nickname}
-                            photoUrl={pl.photoUrl}
-                            photoFileId={pl.photoFileId}
-                            size="sm"
-                          />
-                          <div className="min-w-0">
+                    teamPlayers.map((pl) => {
+                      const isUploadingPhoto = updatingPlayerPhotoId === pl.id;
+                      return (
+                        <div
+                          key={pl.id}
+                          className="flex items-center gap-2.5 bg-white dark:bg-[#0D1424] px-2.5 py-1.5 rounded-xl border border-[#8652F0]/15 dark:border-[#20D8CF]/18"
+                        >
+                          <label
+                            title="Ganti / Tambah Foto Player (.jpg / .jpeg / .png)"
+                            className={`relative shrink-0 cursor-pointer group ${isUploadingPhoto ? 'opacity-60 pointer-events-none' : ''}`}
+                          >
+                            <PlayerAvatar
+                              nickname={pl.nickname}
+                              photoUrl={pl.photoUrl}
+                              photoFileId={pl.photoFileId}
+                              size="sm"
+                            />
+                            <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#7B44EB] text-white flex items-center justify-center shadow-xs group-hover:scale-110 transition-transform">
+                              <Camera className="w-2.5 h-2.5" />
+                            </span>
+                            <input
+                              type="file"
+                              accept=".png,.jpg,.jpeg,image/png,image/jpeg"
+                              className="hidden"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                e.target.value = '';
+                                void onUpdatePlayerPhoto(pl, f);
+                              }}
+                            />
+                          </label>
+                          <div className="min-w-0 flex-1">
                             <p
                               title={pl.nickname}
                               className="text-xs font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
@@ -995,26 +1285,8 @@ export function TeamRosterDirectory({
                             </p>
                           </div>
                         </div>
-
-                        <label
-                          title="Ganti Foto Player (.jpg / .jpeg / .png)"
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#8652F0]/10 dark:bg-[#8652F0]/22 hover:bg-[#8652F0]/20 dark:hover:bg-[#8652F0]/35 text-[10px] font-bold text-[#6B35D9] dark:text-[#C4B5FD] shrink-0 cursor-pointer"
-                        >
-                          <Camera className="w-3 h-3" />
-                          <span>{updatingPlayerPhotoId === pl.id ? '...' : 'Foto'}</span>
-                          <input
-                            type="file"
-                            accept=".png,.jpg,.jpeg,image/png,image/jpeg"
-                            className="hidden"
-                            onChange={(e) => {
-                              const f = e.target.files?.[0];
-                              e.target.value = '';
-                              void onUpdatePlayerPhoto(pl, f);
-                            }}
-                          />
-                        </label>
-                      </div>
-                    ))
+                      );
+                    })
                   ) : (
                     <div className="text-xs text-[#475569] dark:text-[#94A3B8] bg-white dark:bg-[#0D1424] rounded-xl p-2.5 border border-[#8652F0]/15 dark:border-[#20D8CF]/18">
                       <span className="font-semibold text-[#12161F] dark:text-[#F1F5F9]">

@@ -1155,6 +1155,185 @@ export const dbStore = {
     }
   },
 
+  async createPlayer(player: Player): Promise<{ player: Player; team: Team | null }> {
+    const now = new Date().toISOString();
+    const created: Player = { ...player, createdAt: now, updatedAt: now };
+
+    if (supabase) {
+      const { data: teamRow, error: tReadErr } = await supabase
+        .from('teams')
+        .select('*')
+        .eq('id', player.teamId)
+        .maybeSingle();
+      assertOk(tReadErr, 'teams.readForNewPlayer');
+
+      const { error: pErr } = await supabase.from('players').insert({
+        id: created.id,
+        season_id: created.seasonId,
+        team_id: created.teamId,
+        team_name: created.teamName,
+        game: created.game,
+        nickname: created.nickname,
+        in_game_id: created.inGameId,
+        role_in_team: created.roleInTeam,
+        photo_url: created.photoUrl ?? null,
+        photo_file_id: created.photoFileId ?? null,
+        total_kills: created.totalKills,
+        matches_played: created.matchesPlayed,
+        created_by: created.createdBy,
+        created_at: now,
+        updated_at: now,
+      });
+      assertOk(pErr, 'players.insertSingle');
+
+      let updatedTeam: Team | null = null;
+      if (teamRow) {
+        const mapped = mapTeam(teamRow as Record<string, unknown>);
+        const nextNames = mapped.playerNames.includes(created.nickname)
+          ? mapped.playerNames
+          : [...mapped.playerNames, created.nickname];
+        const { data: tUpd, error: tUpdErr } = await supabase
+          .from('teams')
+          .update({ player_names: nextNames, updated_at: now })
+          .eq('id', mapped.id)
+          .select('*')
+          .maybeSingle();
+        assertOk(tUpdErr, 'teams.syncNamesOnAdd');
+        updatedTeam = tUpd ? mapTeam(tUpd as Record<string, unknown>) : { ...mapped, playerNames: nextNames };
+      }
+      return { player: created, team: updatedTeam };
+    }
+
+    mem.players.set(created.id, created);
+    const parentTeam = mem.teams.get(created.teamId) ?? null;
+    let updatedTeam: Team | null = null;
+    if (parentTeam) {
+      const nextNames = parentTeam.playerNames.includes(created.nickname)
+        ? parentTeam.playerNames
+        : [...parentTeam.playerNames, created.nickname];
+      updatedTeam = { ...parentTeam, playerNames: nextNames, updatedAt: now };
+      mem.teams.set(parentTeam.id, updatedTeam);
+    }
+    return { player: created, team: updatedTeam };
+  },
+
+  async updatePlayer(
+    playerId: string,
+    patch: {
+      teamId?: string;
+      teamName?: string;
+      nickname?: string;
+      inGameId?: string;
+      roleInTeam?: string;
+    },
+  ): Promise<{ player: Player; oldTeam?: Team | null; newTeam?: Team | null } | null> {
+    const now = new Date().toISOString();
+    if (supabase) {
+      const existing = await this.getPlayer(playerId);
+      if (!existing) return null;
+
+      const dbPatch: Record<string, unknown> = { updated_at: now };
+      if (patch.teamId !== undefined) dbPatch.team_id = patch.teamId;
+      if (patch.teamName !== undefined) dbPatch.team_name = patch.teamName;
+      if (patch.nickname !== undefined) dbPatch.nickname = patch.nickname;
+      if (patch.inGameId !== undefined) dbPatch.in_game_id = patch.inGameId;
+      if (patch.roleInTeam !== undefined) dbPatch.role_in_team = patch.roleInTeam;
+
+      const { data, error } = await supabase
+        .from('players')
+        .update(dbPatch)
+        .eq('id', playerId)
+        .select('*')
+        .maybeSingle();
+      assertOk(error, 'players.update');
+      if (!data) return null;
+      const updatedPlayer = mapPlayer(data as Record<string, unknown>);
+
+      let oldTeam: Team | null | undefined;
+      let newTeam: Team | null | undefined;
+
+      const teamChanged = patch.teamId !== undefined && patch.teamId !== existing.teamId;
+      const nameChanged = patch.nickname !== undefined && patch.nickname !== existing.nickname;
+
+      if (teamChanged) {
+        const [oldTeamRow, newTeamRow] = await Promise.all([
+          this.getTeam(existing.teamId),
+          this.getTeam(patch.teamId!),
+        ]);
+        if (oldTeamRow) {
+          const nextOldNames = oldTeamRow.playerNames.filter((n) => n !== existing.nickname);
+          const { data: oUpd } = await supabase
+            .from('teams')
+            .update({ player_names: nextOldNames, updated_at: now })
+            .eq('id', oldTeamRow.id)
+            .select('*')
+            .maybeSingle();
+          oldTeam = oUpd ? mapTeam(oUpd as Record<string, unknown>) : { ...oldTeamRow, playerNames: nextOldNames };
+        }
+        if (newTeamRow) {
+          const nextNewNames = newTeamRow.playerNames.includes(updatedPlayer.nickname)
+            ? newTeamRow.playerNames
+            : [...newTeamRow.playerNames, updatedPlayer.nickname];
+          const { data: nUpd } = await supabase
+            .from('teams')
+            .update({ player_names: nextNewNames, updated_at: now })
+            .eq('id', newTeamRow.id)
+            .select('*')
+            .maybeSingle();
+          newTeam = nUpd ? mapTeam(nUpd as Record<string, unknown>) : { ...newTeamRow, playerNames: nextNewNames };
+        }
+      } else if (nameChanged) {
+        const currTeam = await this.getTeam(existing.teamId);
+        if (currTeam) {
+          const nextNames = currTeam.playerNames.map((n) =>
+            n === existing.nickname ? updatedPlayer.nickname : n,
+          );
+          const { data: cUpd } = await supabase
+            .from('teams')
+            .update({ player_names: nextNames, updated_at: now })
+            .eq('id', currTeam.id)
+            .select('*')
+            .maybeSingle();
+          newTeam = cUpd ? mapTeam(cUpd as Record<string, unknown>) : { ...currTeam, playerNames: nextNames };
+        }
+      }
+
+      return { player: updatedPlayer, oldTeam, newTeam };
+    }
+
+    const existing = mem.players.get(playerId);
+    if (!existing) return null;
+    const updatedPlayer: Player = {
+      ...existing,
+      ...(patch.teamId !== undefined ? { teamId: patch.teamId } : {}),
+      ...(patch.teamName !== undefined ? { teamName: patch.teamName } : {}),
+      ...(patch.nickname !== undefined ? { nickname: patch.nickname } : {}),
+      ...(patch.inGameId !== undefined ? { inGameId: patch.inGameId } : {}),
+      ...(patch.roleInTeam !== undefined ? { roleInTeam: patch.roleInTeam } : {}),
+      updatedAt: now,
+    };
+    mem.players.set(playerId, updatedPlayer);
+
+    let oldTeam: Team | null | undefined;
+    let newTeam: Team | null | undefined;
+    if (patch.teamId !== undefined && patch.teamId !== existing.teamId) {
+      const ot = mem.teams.get(existing.teamId);
+      if (ot) {
+        oldTeam = { ...ot, playerNames: ot.playerNames.filter((n) => n !== existing.nickname), updatedAt: now };
+        mem.teams.set(ot.id, oldTeam);
+      }
+      const nt = mem.teams.get(patch.teamId);
+      if (nt) {
+        const nextNames = nt.playerNames.includes(updatedPlayer.nickname)
+          ? nt.playerNames
+          : [...nt.playerNames, updatedPlayer.nickname];
+        newTeam = { ...nt, playerNames: nextNames, updatedAt: now };
+        mem.teams.set(nt.id, newTeam);
+      }
+    }
+    return { player: updatedPlayer, oldTeam, newTeam };
+  },
+
   // ---- MATCH RESULTS & LOGS ----
   async listMatchResults(
     seasonId: string,
