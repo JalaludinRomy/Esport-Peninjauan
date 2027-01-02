@@ -55,6 +55,7 @@ interface PublicHomeProps {
   activeGame: GameSlug;
   publicFocus?: PublicFocusSection;
   isAuthorized: boolean;
+  isAdmin?: boolean;
   onSelectGame: (game: GameSlug) => void;
   onSelectPublicFocus?: (focus: PublicFocusSection, targetGame?: GameSlug) => void;
   onOpenInputAction: () => void;
@@ -136,6 +137,7 @@ export function PublicHome({
   activeGame,
   publicFocus = 'beranda',
   isAuthorized,
+  isAdmin = false,
   onSelectGame,
   onSelectPublicFocus,
   onOpenInputAction,
@@ -553,7 +555,7 @@ export function PublicHome({
   );
 
   return (
-    <main className="w-full max-w-[1380px] mx-auto px-4 sm:px-6 pb-8 pt-5 space-y-5">
+    <main className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-8 pb-8 pt-5 space-y-5">
       {/* PUBLIC-ONLY LIVE INFO TICKER (1-2 item per frame, edge gradient fade, anti-terpotong) */}
       {!isAuthorized && marqueeItems.length > 0 && (
         <PublicInfoTicker items={marqueeItems} />
@@ -1135,7 +1137,7 @@ export function PublicHome({
             </div>
           </section>
 
-          {/* Bento Row 2: Hero Card (8 cols) + Aktivitas Terbaru (4 cols) — equal height on PC */}
+          {/* Bento Row 2: Hero Card (8 cols) + Aktivitas Terbaru (4 cols) — strictly equal height on PC */}
           <section className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
             <div className="xl:col-span-8 flex flex-col">
               <PublicHeroCard
@@ -1149,24 +1151,27 @@ export function PublicHome({
                 leaderPointsLabel={leaderPointsLabel}
                 nextMatch={nextMatchSummary}
                 archivedSeason={latestArchivedSeason}
+                canEditBanner={isAdmin}
                 onScrollToStandings={scrollToStandings}
                 onOpenArchiveSeason={(id) => setSelectedSeasonId(id)}
               />
             </div>
 
-            <div className="xl:col-span-4 flex flex-col">
-              <RightActivitySidebar
-                season={currentSeason}
-                feedItems={filteredFeed.length > 0 ? filteredFeed : feedItems}
-                posts={visiblePosts}
-                totalTeams={teams.length}
-                leaderName={leaderName}
-                leaderPointsLabel={leaderPointsLabel}
-                onPreviewSk={(fileId) => setPreviewFileId(fileId)}
-                onViewAllAnnouncements={
-                  onSelectPublicFocus ? () => onSelectPublicFocus('pengumuman') : undefined
-                }
-              />
+            <div className="xl:col-span-4 relative min-h-[260px]">
+              <div className="xl:absolute xl:inset-0 flex flex-col min-h-0">
+                <RightActivitySidebar
+                  season={currentSeason}
+                  feedItems={filteredFeed.length > 0 ? filteredFeed : feedItems}
+                  posts={visiblePosts}
+                  totalTeams={teams.length}
+                  leaderName={leaderName}
+                  leaderPointsLabel={leaderPointsLabel}
+                  onPreviewSk={(fileId) => setPreviewFileId(fileId)}
+                  onViewAllAnnouncements={
+                    onSelectPublicFocus ? () => onSelectPublicFocus('pengumuman') : undefined
+                  }
+                />
+              </div>
             </div>
           </section>
 

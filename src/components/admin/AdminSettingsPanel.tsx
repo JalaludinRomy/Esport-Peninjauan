@@ -1240,7 +1240,7 @@ export function AdminSettingsPanel({ seasonId }: { seasonId: string }) {
                         <img
                           src={item.preview}
                           alt={`Preview Banner ${GAME_META[item.game].name}`}
-                          referrerPolicy="no-referrer"
+                          referrerPolicy={item.preview.startsWith('blob:') ? undefined : 'no-referrer'}
                           className="absolute inset-0 w-full h-full object-cover"
                         />
                         <div

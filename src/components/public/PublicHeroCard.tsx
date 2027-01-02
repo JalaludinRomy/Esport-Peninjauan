@@ -21,6 +21,7 @@ interface PublicHeroCardProps {
   leaderPointsLabel: string;
   nextMatch: NextMatchSummary;
   archivedSeason?: Season | null;
+  canEditBanner?: boolean;
   onScrollToStandings: () => void;
   onOpenArchiveSeason?: (seasonId: string) => void;
 }
@@ -36,6 +37,7 @@ export function PublicHeroCard({
   leaderPointsLabel,
   nextMatch,
   archivedSeason,
+  canEditBanner = false,
   onScrollToStandings,
   onOpenArchiveSeason,
 }: PublicHeroCardProps) {
@@ -46,14 +48,15 @@ export function PublicHeroCard({
     : 'Jadwal menunggu rilis';
 
   return (
-    <div className="ep-bento-card rounded-3xl p-4 sm:p-5 space-y-4">
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-stretch">
-        {/* Artwork Thumbnail Card (Customizable per game in Admin Settings) */}
+    <div className="ep-bento-card rounded-3xl p-4 sm:p-5 h-full flex flex-col justify-between gap-4">
+      <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-5 items-stretch">
+        {/* Artwork Thumbnail Card (Customizable per game in Admin Settings or directly by Super Admin) */}
         <FeaturedGameBannerArtwork
           game={game}
           season={season}
           settings={siteSettings}
-          minHeightClass="min-h-[208px] md:h-full"
+          minHeightClass="min-h-[224px] md:h-full"
+          canEdit={canEditBanner}
         />
 
         {/* Unified Metadata, Single Labeled Quota Bar, and Primary CTA */}
@@ -133,7 +136,7 @@ export function PublicHeroCard({
       </div>
 
       {/* Compact Next Match & Archive Season Strip */}
-      <div className="pt-3 border-t border-[#8652F0]/18 dark:border-[#20D8CF]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+      <div className="mt-auto pt-3 border-t border-[#8652F0]/18 dark:border-[#20D8CF]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
         <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
           <span
             className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wide shrink-0 ${

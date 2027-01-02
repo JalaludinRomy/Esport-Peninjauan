@@ -1573,6 +1573,7 @@ export function Dashboard({
                       season={bentoSeason}
                       settings={siteSettings}
                       minHeightClass="min-h-[212px]"
+                      canEdit={authSession.user?.role === 'super_admin'}
                     />
 
                     {/* Right Season Metadata, Quota Progress Across Games & CTA */}
