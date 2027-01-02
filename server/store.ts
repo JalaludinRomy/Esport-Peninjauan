@@ -1009,6 +1009,7 @@ export const dbStore = {
     teamId: string,
     patch: {
       status?: 'VERIFIED' | 'PENDING';
+      crestUrl?: string;
       docFileId?: string | null;
       docFileName?: string | null;
       docMimeType?: 'application/pdf' | 'image/jpeg' | 'image/png' | null;
@@ -1018,6 +1019,7 @@ export const dbStore = {
     if (supabase) {
       const updates: Record<string, unknown> = { updated_at: now };
       if (patch.status !== undefined) updates.status = patch.status;
+      if (patch.crestUrl !== undefined) updates.crest_url = patch.crestUrl;
       if (patch.docFileId !== undefined) updates.doc_file_id = patch.docFileId;
       if (patch.docFileName !== undefined) updates.doc_file_name = patch.docFileName;
       if (patch.docMimeType !== undefined) updates.doc_mime_type = patch.docMimeType;
@@ -1037,6 +1039,7 @@ export const dbStore = {
     const next: Team = {
       ...existing,
       ...(patch.status !== undefined ? { status: patch.status } : {}),
+      ...(patch.crestUrl !== undefined ? { crestUrl: patch.crestUrl } : {}),
       ...(patch.docFileId !== undefined ? { docFileId: patch.docFileId } : {}),
       ...(patch.docFileName !== undefined ? { docFileName: patch.docFileName } : {}),
       ...(patch.docMimeType !== undefined ? { docMimeType: patch.docMimeType } : {}),
@@ -1697,9 +1700,12 @@ export const dbStore = {
   async saveDocument(docRecord: StoredDocumentRecord): Promise<void> {
     const now = new Date().toISOString();
     if (supabase) {
+      // Existing Supabase CHECK constraint allows brand_logo (publicly readable) without requiring SQL migration
+      const dbCategory =
+        docRecord.category === 'team_logo' ? 'brand_logo' : docRecord.category;
       const { error } = await supabase.from('stored_documents').insert({
         id: docRecord.id,
-        category: docRecord.category,
+        category: dbCategory,
         game: docRecord.game,
         season_id: docRecord.seasonId,
         file_name: docRecord.fileName,

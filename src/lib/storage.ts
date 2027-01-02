@@ -15,6 +15,20 @@ import {
 const MAX_SERVER_FALLBACK_BYTES = 1 * 1024 * 1024; // 1 MB
 
 const previewCache = new Map<string, string>();
+const inFlightImageRequests = new Map<string, Promise<string>>();
+
+export function invalidateCachedImageUrl(fileId: string): void {
+  const existing = previewCache.get(fileId);
+  if (existing && existing.startsWith('blob:')) {
+    try {
+      URL.revokeObjectURL(existing);
+    } catch {
+      // Ignore revoke errors
+    }
+  }
+  previewCache.delete(fileId);
+  inFlightImageRequests.delete(fileId);
+}
 
 export function validateDocumentFile(
   file: File,
@@ -208,28 +222,40 @@ export async function fetchCachedImageUrl(fileId: string): Promise<string> {
   const existing = previewCache.get(fileId);
   if (existing) return existing;
 
-  if (isGoogleDriveFileId(fileId)) {
-    if (hasActiveGoogleDriveToken()) {
-      try {
-        const { objectUrl, isExternalEmbed, thumbnailUrl } =
-          await fetchDocumentPreviewBlob(fileId);
-        const resolved = isExternalEmbed
-          ? thumbnailUrl ?? getGoogleDriveThumbnailUrl(fileId)
-          : objectUrl;
-        previewCache.set(fileId, resolved);
-        return resolved;
-      } catch {
-        // Fall through to thumbnail URL
-      }
-    }
-    const thumb = getGoogleDriveThumbnailUrl(fileId);
-    previewCache.set(fileId, thumb);
-    return thumb;
-  }
+  const inflight = inFlightImageRequests.get(fileId);
+  if (inflight) return inflight;
 
-  const { objectUrl } = await fetchDocumentPreviewBlob(fileId);
-  previewCache.set(fileId, objectUrl);
-  return objectUrl;
+  const task = (async () => {
+    try {
+      if (isGoogleDriveFileId(fileId)) {
+        if (hasActiveGoogleDriveToken()) {
+          try {
+            const { objectUrl, isExternalEmbed, thumbnailUrl } =
+              await fetchDocumentPreviewBlob(fileId);
+            const resolved = isExternalEmbed
+              ? thumbnailUrl ?? getGoogleDriveThumbnailUrl(fileId)
+              : objectUrl;
+            previewCache.set(fileId, resolved);
+            return resolved;
+          } catch {
+            // Fall through to thumbnail URL
+          }
+        }
+        const thumb = getGoogleDriveThumbnailUrl(fileId);
+        previewCache.set(fileId, thumb);
+        return thumb;
+      }
+
+      const { objectUrl } = await fetchDocumentPreviewBlob(fileId);
+      previewCache.set(fileId, objectUrl);
+      return objectUrl;
+    } finally {
+      inFlightImageRequests.delete(fileId);
+    }
+  })();
+
+  inFlightImageRequests.set(fileId, task);
+  return task;
 }
 
 export function getDocumentExternalLink(fileId: string | null | undefined): string | null {

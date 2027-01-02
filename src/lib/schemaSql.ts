@@ -178,7 +178,7 @@ CREATE TABLE IF NOT EXISTS public.activity_feed (
 
 CREATE TABLE IF NOT EXISTS public.stored_documents (
   id TEXT PRIMARY KEY,
-  category TEXT NOT NULL CHECK (category IN ('sk', 'team_doc', 'post_image', 'player_photo', 'brand_logo', 'user_avatar')),
+  category TEXT NOT NULL CHECK (category IN ('sk', 'team_doc', 'team_logo', 'post_image', 'player_photo', 'brand_logo', 'user_avatar')),
   game TEXT NOT NULL CHECK (game IN ('all', 'pubgm', 'ml', 'ff')),
   season_id TEXT NOT NULL,
   file_name TEXT NOT NULL,
@@ -193,7 +193,7 @@ DO $$
 BEGIN
   ALTER TABLE public.stored_documents DROP CONSTRAINT IF EXISTS stored_documents_category_check;
   ALTER TABLE public.stored_documents ADD CONSTRAINT stored_documents_category_check
-    CHECK (category IN ('sk', 'team_doc', 'post_image', 'player_photo', 'brand_logo', 'user_avatar'));
+    CHECK (category IN ('sk', 'team_doc', 'team_logo', 'post_image', 'player_photo', 'brand_logo', 'user_avatar'));
   ALTER TABLE public.stored_documents DROP CONSTRAINT IF EXISTS stored_documents_mime_type_check;
   ALTER TABLE public.stored_documents ADD CONSTRAINT stored_documents_mime_type_check
     CHECK (mime_type IN ('image/jpeg', 'image/png', 'image/webp', 'application/pdf'));

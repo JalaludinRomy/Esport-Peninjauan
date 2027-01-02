@@ -527,6 +527,7 @@ export function Dashboard({
     null,
   );
   const [uploadingTeamDocId, setUploadingTeamDocId] = useState<string | null>(null);
+  const [uploadingTeamLogoId, setUploadingTeamLogoId] = useState<string | null>(null);
   const [bulkApproving, setBulkApproving] = useState(false);
 
   useEffect(() => {
@@ -899,6 +900,47 @@ export function Dashboard({
       toast.error(msg);
     } finally {
       setUpdatingPlayerPhotoId(null);
+    }
+  };
+
+  const handleUpdateTeamLogo = async (team: Team, file: File | undefined) => {
+    if (!file) return;
+    const resolvedSeasonId = targetSeason?.id || team.seasonId || `${team.game}_season_1`;
+    setUploadingTeamLogoId(team.id);
+    try {
+      const uploaded = await uploadTournamentDocument({
+        file,
+        category: 'team_logo',
+        folderType: 'team_logo',
+        game: team.game,
+        seasonId: resolvedSeasonId,
+        imageOnly: true,
+        allowPng: true,
+      });
+      const res = await apiPatch<{ team: Team }>(
+        `/api/teams/${encodeURIComponent(team.id)}`,
+        { crestUrl: uploaded.fileId },
+      );
+      const tKey = ['teams', targetSeason?.id ?? null, selectedGame];
+      queryClient.setQueryData<Team[]>(tKey, (prev = []) =>
+        prev.map((t) =>
+          t.id === team.id
+            ? {
+                ...t,
+                ...(res?.team ?? {}),
+                crestUrl: uploaded.fileId,
+              }
+            : t,
+        ),
+      );
+      const destLabel =
+        uploaded.source === 'google_drive' ? 'Google Drive' : 'Penyimpanan Web';
+      toast.success(`Logo tim ${team.name} berhasil disimpan ke ${destLabel}.`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal memperbarui logo tim.';
+      toast.error(msg);
+    } finally {
+      setUploadingTeamLogoId(null);
     }
   };
 
@@ -2880,10 +2922,12 @@ export function Dashboard({
               players={players}
               updatingPlayerPhotoId={updatingPlayerPhotoId}
               uploadingTeamDocId={uploadingTeamDocId}
+              uploadingTeamLogoId={uploadingTeamLogoId}
               bulkApproving={bulkApproving}
               onOpenRegisterModal={() => setRegModalOpen(true)}
               onDeleteTeam={handleDeleteTeam}
               onUpdatePlayerPhoto={handleUpdatePlayerPhoto}
+              onUpdateTeamLogo={handleUpdateTeamLogo}
               onPreviewFile={setPreviewFileId}
               onToggleTeamStatus={handleToggleTeamStatus}
               onReuploadTeamDoc={handleReuploadTeamDoc}

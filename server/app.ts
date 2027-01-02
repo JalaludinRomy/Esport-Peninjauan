@@ -2029,6 +2029,7 @@ export function createApiApp(): express.Express {
 
       const patch: {
         status?: 'VERIFIED' | 'PENDING';
+        crestUrl?: string;
         docFileId?: string | null;
         docFileName?: string | null;
         docMimeType?: 'application/pdf' | 'image/jpeg' | 'image/png' | null;
@@ -2040,6 +2041,15 @@ export function createApiApp(): express.Express {
           return;
         }
         patch.status = req.body.status;
+      }
+
+      if (req.body?.crestUrl !== undefined) {
+        const nextCrestUrl = safeMediaUrl(req.body.crestUrl, true);
+        if (!nextCrestUrl) {
+          res.status(400).json({ error: 'URL atau ID logo tim tidak valid.' });
+          return;
+        }
+        patch.crestUrl = nextCrestUrl;
       }
 
       if (req.body?.docFileId !== undefined) {

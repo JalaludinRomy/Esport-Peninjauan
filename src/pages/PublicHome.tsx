@@ -43,6 +43,8 @@ import { PublicInfoTicker } from '../components/public/PublicInfoTicker.tsx';
 import { PublicHeroCard, type NextMatchSummary } from '../components/public/PublicHeroCard.tsx';
 import { MiniStandingsCard } from '../components/public/MiniStandingsCard.tsx';
 import { MvpHighlightCard } from '../components/public/MvpHighlightCard.tsx';
+import { PointsDistributionChartCard } from '../components/public/PointsDistributionChartCard.tsx';
+import { PublicTeamPlayerDirectory } from '../components/public/PublicTeamPlayerDirectory.tsx';
 import { LeaderboardTable } from '../components/tournament/LeaderboardTable.tsx';
 import { MlBracketView } from '../components/tournament/MlBracketView.tsx';
 import { MlMvpTable } from '../components/tournament/MlMvpTable.tsx';
@@ -589,15 +591,17 @@ export function PublicHome({
               ? `Klasemen Resmi — ${gameMeta.name}`
               : publicFocus === 'bracket'
                 ? 'Bracket Turnamen Mobile Legends'
-                : publicFocus === 'mvp'
-                  ? `Statistik & MVP — ${gameMeta.name}`
-                  : publicFocus === 'pengumuman'
-                    ? 'Pengumuman & Informasi Resmi'
-                    : publicFocus === 'jadwal'
-                      ? `Jadwal & Info Turnamen — ${gameMeta.name}`
-                      : publicFocus === 'dokumen'
-                        ? 'Dokumen & SK Kepanitiaan Resmi'
-                        : `Selamat Datang di ${siteSettings?.siteName ?? 'Esport Peninjauan'} `}
+                : publicFocus === 'tim'
+                  ? `Daftar Tim & Nama Pemain — ${gameMeta.name}`
+                  : publicFocus === 'mvp'
+                    ? `Statistik & MVP — ${gameMeta.name}`
+                    : publicFocus === 'pengumuman'
+                      ? 'Pengumuman & Informasi Resmi'
+                      : publicFocus === 'jadwal'
+                        ? `Jadwal & Info Turnamen — ${gameMeta.name}`
+                        : publicFocus === 'dokumen'
+                          ? 'Dokumen & SK Kepanitiaan Resmi'
+                          : `Selamat Datang di ${siteSettings?.siteName ?? 'Esport Peninjauan'} `}
           </h1>
           <p className="text-xs sm:text-sm text-[#64748B] dark:text-[#94A3B8]">
             {currentSeason
@@ -764,6 +768,15 @@ export function PublicHome({
           <MlBracketView matches={mlMatches} teams={teams} />
           <MlMvpTable matches={mlMatches} players={players} teams={teams} />
         </section>
+      )}
+
+      {publicFocus === 'tim' && (
+        <PublicTeamPlayerDirectory
+          game={activeGame}
+          seasonName={currentSeason?.name ?? `${gameMeta.name} — Season Terbaru`}
+          teams={teams}
+          players={players}
+        />
       )}
 
       {publicFocus === 'mvp' && activeGame === 'ml' && (
@@ -1126,9 +1139,9 @@ export function PublicHome({
             </div>
           </section>
 
-          {/* Main 12-Column Master Design Bento Grid */}
-          <section className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-            <div className="xl:col-span-8 space-y-5">
+          {/* Bento Row 2: Hero Card (8 cols) + Aktivitas Terbaru (4 cols) — equal height on PC */}
+          <section className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+            <div className="xl:col-span-8 flex flex-col">
               <PublicHeroCard
                 game={activeGame}
                 season={currentSeason}
@@ -1143,206 +1156,9 @@ export function PublicHome({
                 onScrollToStandings={scrollToStandings}
                 onOpenArchiveSeason={(id) => setSelectedSeasonId(id)}
               />
-
-              {/* Quick Match Filter Bar (strictly separates matches when selected) */}
-              <div className="ep-bento-card rounded-2xl px-4 py-2.5 flex items-center gap-2 overflow-x-auto">
-                <span className="text-[11px] font-bold text-[#475569] dark:text-[#CBD5E1] whitespace-nowrap shrink-0 mr-1">
-                  Filter Match:
-                </span>
-                {activeGame === 'ml' ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedMlStage(null)}
-                      className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
-                        selectedMlStage === null
-                          ? 'bg-gradient-to-r from-[#7B44EB] to-[#00A86D] text-white border-transparent shadow-xs'
-                          : 'bg-[#F3F5FC] dark:bg-[#16223A] text-[#334155] dark:text-[#CBD5E1] border-[#8652F0]/22 dark:border-[#20D8CF]/25'
-                      }`}
-                    >
-                      Semua
-                    </button>
-                    {availableMlStages.map((stage) => (
-                      <button
-                        key={stage}
-                        type="button"
-                        onClick={() => setSelectedMlStage(stage)}
-                        className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
-                          selectedMlStage === stage
-                            ? 'bg-gradient-to-r from-[#7B44EB] to-[#00A86D] text-white border-transparent shadow-xs'
-                            : 'bg-[#F3F5FC] dark:bg-[#16223A] text-[#334155] dark:text-[#CBD5E1] border-[#8652F0]/22 dark:border-[#20D8CF]/25'
-                        }`}
-                      >
-                        {stage}
-                      </button>
-                    ))}
-                  </>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedMatchNumber(null)}
-                      className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
-                        selectedMatchNumber === null
-                          ? 'bg-gradient-to-r from-[#7B44EB] to-[#00A86D] text-white border-transparent shadow-xs'
-                          : 'bg-[#F3F5FC] dark:bg-[#16223A] text-[#334155] dark:text-[#CBD5E1] border-[#8652F0]/22 dark:border-[#20D8CF]/25'
-                      }`}
-                    >
-                      Semua ({availableMatchNumbers.length})
-                    </button>
-                    {availableMatchNumbers.map((num) => (
-                      <button
-                        key={num}
-                        type="button"
-                        onClick={() => setSelectedMatchNumber(num)}
-                        className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer border transition-colors font-mono-tabular ${
-                          selectedMatchNumber === num
-                            ? 'bg-gradient-to-r from-[#7B44EB] to-[#00A86D] text-white border-transparent shadow-xs'
-                            : 'bg-[#F3F5FC] dark:bg-[#16223A] text-[#334155] dark:text-[#CBD5E1] border-[#8652F0]/22 dark:border-[#20D8CF]/25'
-                        }`}
-                      >
-                        Match #{num}
-                      </button>
-                    ))}
-                    {availableMatchNumbers.length === 0 && (
-                      <span className="text-[11px] text-[#64748B] dark:text-[#94A3B8] whitespace-nowrap">
-                        Belum ada match tercatat
-                      </span>
-                    )}
-                  </>
-                )}
-              </div>
-
-              {/* Bottom Bento Row inside 8 Cols: Klasemen Sementara + Sorotan MVP */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                <MiniStandingsCard
-                  game={activeGame}
-                  standings={standings}
-                  teams={teams}
-                  brResults={brResults}
-                  mlMatches={mlMatches}
-                  selectedMatchNumber={selectedMatchNumber}
-                  selectedMlStage={selectedMlStage}
-                  onViewFull={scrollToStandings}
-                />
-
-                <MvpHighlightCard
-                  game={activeGame}
-                  brMvps={topMvpPlayers}
-                  mlMvps={mlMvpRows}
-                  teams={teams}
-                  onViewAll={
-                    onSelectPublicFocus
-                      ? () => onSelectPublicFocus('mvp', activeGame)
-                      : undefined
-                  }
-                />
-              </div>
-              {/* (Old inline MiniStandings & Sorotan MVP replaced above by modular components) */}
-
-              {/* Postingan & Informasi Resmi Admin */}
-              <div
-                id="public-posts-section"
-                className="scroll-mt-20 ep-bento-card rounded-3xl p-5 sm:p-6 space-y-4"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9]">
-                      Postingan &amp; Pengumuman Resmi
-                    </h2>
-                    <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                      Pengumuman jadwal pertandingan, aturan room, dan informasi terbaru dari Admin
-                    </p>
-                  </div>
-                  <div className="w-9 h-9 rounded-xl bg-[#8652F0]/12 dark:bg-[#8652F0]/22 text-[#8652F0] dark:text-[#C4B5FD] flex items-center justify-center shrink-0">
-                    <Megaphone className="w-4 h-4" />
-                  </div>
-                </div>
-
-                {visiblePosts.length === 0 ? (
-                  <div className="min-h-[140px] flex flex-col items-center justify-center text-center text-xs text-[#64748B] dark:text-[#94A3B8] bg-[#F4F5FA] dark:bg-[#1B2336]/60 rounded-2xl border border-dashed border-[#CBD5E1] dark:border-[#2C354A] p-5 gap-1.5">
-                    <Megaphone className="w-5 h-5 text-[#8652F0]/60" />
-                    <p className="font-semibold text-[#12161F] dark:text-[#F1F5F9]">
-                      Belum Ada Pengumuman Resmi
-                    </p>
-                    <p className="text-[11px] max-w-xs">
-                      Informasi jadwal, regulasi match, dan rekap hasil untuk Season ini akan ditampilkan di sini.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-h-[540px] overflow-y-auto pr-1">
-                    {visiblePosts.map((post) => {
-                      const catStyle = POST_CATEGORY_STYLE[post.category];
-                      return (
-                        <article
-                          key={post.id}
-                          className="rounded-2xl border border-[#E6EAF2] dark:border-[#1F273B] bg-[#F4F5FA]/70 dark:bg-[#1B2336]/75 p-4 flex flex-col justify-between gap-3"
-                        >
-                          <div className="space-y-2.5 min-w-0">
-                            <PostCoverImage
-                              title={post.title}
-                              coverImageUrl={post.coverImageUrl}
-                              coverFileId={post.coverFileId}
-                            />
-
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span
-                                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${catStyle.badge}`}
-                              >
-                                {catStyle.label}
-                              </span>
-                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#8652F0] dark:text-[#C4B5FD]">
-                                {post.game !== 'all' && (
-                                  <GameLogo game={post.game} size="xs" className="rounded" />
-                                )}
-                                {post.game === 'all'
-                                  ? 'Semua Divisi'
-                                  : GAME_META[post.game].shortName}
-                              </span>
-                              {post.pinned && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#00B878]/15 dark:bg-[#00B878]/20 text-[#008758] dark:text-[#6EE7B7] text-[10px] font-bold">
-                                  <Pin className="w-2.5 h-2.5" />
-                                  Penting
-                                </span>
-                              )}
-                            </div>
-
-                            <h3
-                              title={post.title}
-                              className="text-sm font-display font-bold text-[#12161F] dark:text-[#F1F5F9] leading-snug line-clamp-2"
-                            >
-                              {post.title}
-                            </h3>
-
-                            <p className="text-xs text-[#64748B] dark:text-[#94A3B8] leading-relaxed whitespace-pre-line max-h-28 overflow-y-auto pr-1">
-                              {post.content}
-                            </p>
-                          </div>
-
-                          <div className="pt-2.5 border-t border-[#E6EAF2] dark:border-[#243242] flex items-center justify-between text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-                            <span className="font-semibold text-[#12161F] dark:text-[#F1F5F9] truncate">
-                              {post.authorName}
-                            </span>
-                            <span className="font-mono-tabular shrink-0">
-                              {post.createdAt
-                                ? new Date(post.createdAt).toLocaleDateString('id-ID', {
-                                    day: '2-digit',
-                                    month: 'short',
-                                    year: 'numeric',
-                                  })
-                                : 'Terbaru'}
-                            </span>
-                          </div>
-                        </article>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
             </div>
 
-            {/* Right Activity + Notification Sidebar */}
-            <div className="xl:col-span-4">
+            <div className="xl:col-span-4 flex flex-col">
               <RightActivitySidebar
                 season={currentSeason}
                 feedItems={filteredFeed.length > 0 ? filteredFeed : feedItems}
@@ -1355,6 +1171,227 @@ export function PublicHome({
                   onSelectPublicFocus ? () => onSelectPublicFocus('pengumuman') : undefined
                 }
               />
+            </div>
+          </section>
+
+          {/* Bento Row 3: Quick Match Filter Bar (strictly separates matches when selected) */}
+          <div className="ep-bento-card rounded-2xl px-4 py-2.5 flex items-center gap-2 overflow-x-auto">
+            <span className="text-[11px] font-bold text-[#475569] dark:text-[#CBD5E1] whitespace-nowrap shrink-0 mr-1">
+              Filter Match:
+            </span>
+            {activeGame === 'ml' ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setSelectedMlStage(null)}
+                  className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
+                    selectedMlStage === null
+                      ? 'bg-gradient-to-r from-[#7B44EB] to-[#00A86D] text-white border-transparent shadow-xs'
+                      : 'bg-[#F3F5FC] dark:bg-[#16223A] text-[#334155] dark:text-[#CBD5E1] border-[#8652F0]/22 dark:border-[#20D8CF]/25'
+                  }`}
+                >
+                  Semua
+                </button>
+                {availableMlStages.map((stage) => (
+                  <button
+                    key={stage}
+                    type="button"
+                    onClick={() => setSelectedMlStage(stage)}
+                    className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
+                      selectedMlStage === stage
+                        ? 'bg-gradient-to-r from-[#7B44EB] to-[#00A86D] text-white border-transparent shadow-xs'
+                        : 'bg-[#F3F5FC] dark:bg-[#16223A] text-[#334155] dark:text-[#CBD5E1] border-[#8652F0]/22 dark:border-[#20D8CF]/25'
+                    }`}
+                  >
+                    {stage}
+                  </button>
+                ))}
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setSelectedMatchNumber(null)}
+                  className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
+                    selectedMatchNumber === null
+                      ? 'bg-gradient-to-r from-[#7B44EB] to-[#00A86D] text-white border-transparent shadow-xs'
+                      : 'bg-[#F3F5FC] dark:bg-[#16223A] text-[#334155] dark:text-[#CBD5E1] border-[#8652F0]/22 dark:border-[#20D8CF]/25'
+                  }`}
+                >
+                  Semua ({availableMatchNumbers.length})
+                </button>
+                {availableMatchNumbers.map((num) => (
+                  <button
+                    key={num}
+                    type="button"
+                    onClick={() => setSelectedMatchNumber(num)}
+                    className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer border transition-colors font-mono-tabular ${
+                      selectedMatchNumber === num
+                        ? 'bg-gradient-to-r from-[#7B44EB] to-[#00A86D] text-white border-transparent shadow-xs'
+                        : 'bg-[#F3F5FC] dark:bg-[#16223A] text-[#334155] dark:text-[#CBD5E1] border-[#8652F0]/22 dark:border-[#20D8CF]/25'
+                    }`}
+                  >
+                    Match #{num}
+                  </button>
+                ))}
+                {availableMatchNumbers.length === 0 && (
+                  <span className="text-[11px] text-[#64748B] dark:text-[#94A3B8] whitespace-nowrap">
+                    Belum ada match tercatat
+                  </span>
+                )}
+              </>
+            )}
+          </div>
+
+          {/* Bento Row 4: Klasemen Sementara (7 cols) + Grafik Poin Tim (5 cols) — equal height on PC */}
+          <section className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+            <MiniStandingsCard
+              game={activeGame}
+              standings={standings}
+              teams={teams}
+              brResults={brResults}
+              mlMatches={mlMatches}
+              selectedMatchNumber={selectedMatchNumber}
+              selectedMlStage={selectedMlStage}
+              onViewFull={scrollToStandings}
+              className="xl:col-span-7"
+            />
+
+            <PointsDistributionChartCard
+              game={activeGame}
+              standings={standings}
+              teams={teams}
+              brResults={brResults}
+              mlMatches={mlMatches}
+              selectedMatchNumber={selectedMatchNumber}
+              className="xl:col-span-5"
+            />
+          </section>
+
+          {/* Bento Row 5: Sorotan MVP (5 cols) + Postingan & Pengumuman Resmi (7 cols) — equal height on PC */}
+          <section className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+            <MvpHighlightCard
+              game={activeGame}
+              brMvps={topMvpPlayers}
+              mlMvps={mlMvpRows}
+              teams={teams}
+              onViewAll={
+                onSelectPublicFocus
+                  ? () => onSelectPublicFocus('mvp', activeGame)
+                  : undefined
+              }
+              className="xl:col-span-5"
+            />
+
+            <div
+              id="public-posts-section"
+              className="xl:col-span-7 scroll-mt-20 ep-bento-card rounded-3xl p-5 sm:p-6 flex flex-col gap-4 h-full min-w-0"
+            >
+              <div className="flex items-center justify-between gap-3 shrink-0">
+                <div className="min-w-0">
+                  <h2 className="text-base font-display font-bold text-[#12161F] dark:text-[#F1F5F9] truncate">
+                    Postingan &amp; Pengumuman Resmi
+                  </h2>
+                  <p className="text-xs text-[#64748B] dark:text-[#94A3B8] truncate">
+                    Pengumuman jadwal pertandingan, aturan room, dan info terbaru dari Admin
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {onSelectPublicFocus && (
+                    <button
+                      type="button"
+                      onClick={() => onSelectPublicFocus('tim', activeGame)}
+                      className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#F3F5FC] dark:bg-[#16223A] border border-[#8652F0]/22 dark:border-[#20D8CF]/25 text-[11px] font-bold text-[#6B35D9] dark:text-[#20D8CF] hover:bg-[#8652F0]/10 cursor-pointer"
+                    >
+                      <Users className="w-3.5 h-3.5" />
+                      <span>Tim &amp; Nama</span>
+                    </button>
+                  )}
+                  <div className="w-9 h-9 rounded-xl bg-[#8652F0]/12 dark:bg-[#8652F0]/22 text-[#8652F0] dark:text-[#C4B5FD] flex items-center justify-center shrink-0">
+                    <Megaphone className="w-4 h-4" />
+                  </div>
+                </div>
+              </div>
+
+              {visiblePosts.length === 0 ? (
+                <div className="flex-1 min-h-[210px] flex flex-col items-center justify-center text-center text-xs text-[#64748B] dark:text-[#94A3B8] bg-[#F4F5FA] dark:bg-[#1B2336]/60 rounded-2xl border border-dashed border-[#CBD5E1] dark:border-[#2C354A] p-5 gap-1.5">
+                  <Megaphone className="w-5 h-5 text-[#8652F0]/60" />
+                  <p className="font-semibold text-[#12161F] dark:text-[#F1F5F9]">
+                    Belum Ada Pengumuman Resmi
+                  </p>
+                  <p className="text-[11px] max-w-xs">
+                    Informasi jadwal, regulasi match, dan rekap hasil untuk Season ini akan ditampilkan di sini.
+                  </p>
+                </div>
+              ) : (
+                <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4 max-h-[300px] overflow-y-auto pr-1">
+                  {visiblePosts.map((post) => {
+                    const catStyle = POST_CATEGORY_STYLE[post.category];
+                    return (
+                      <article
+                        key={post.id}
+                        className="rounded-2xl border border-[#E6EAF2] dark:border-[#1F273B] bg-[#F4F5FA]/70 dark:bg-[#1B2336]/75 p-4 flex flex-col justify-between gap-3"
+                      >
+                        <div className="space-y-2.5 min-w-0">
+                          <PostCoverImage
+                            title={post.title}
+                            coverImageUrl={post.coverImageUrl}
+                            coverFileId={post.coverFileId}
+                          />
+
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${catStyle.badge}`}
+                            >
+                              {catStyle.label}
+                            </span>
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#8652F0] dark:text-[#C4B5FD]">
+                              {post.game !== 'all' && (
+                                <GameLogo game={post.game} size="xs" className="rounded" />
+                              )}
+                              {post.game === 'all'
+                                ? 'Semua Divisi'
+                                : GAME_META[post.game].shortName}
+                            </span>
+                            {post.pinned && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#00B878]/15 dark:bg-[#00B878]/20 text-[#008758] dark:text-[#6EE7B7] text-[10px] font-bold">
+                                <Pin className="w-2.5 h-2.5" />
+                                Penting
+                              </span>
+                            )}
+                          </div>
+
+                          <h3
+                            title={post.title}
+                            className="text-sm font-display font-bold text-[#12161F] dark:text-[#F1F5F9] leading-snug line-clamp-2"
+                          >
+                            {post.title}
+                          </h3>
+
+                          <p className="text-xs text-[#64748B] dark:text-[#94A3B8] leading-relaxed whitespace-pre-line max-h-24 overflow-y-auto pr-1">
+                            {post.content}
+                          </p>
+                        </div>
+
+                        <div className="pt-2.5 border-t border-[#E6EAF2] dark:border-[#243242] flex items-center justify-between text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+                          <span className="font-semibold text-[#12161F] dark:text-[#F1F5F9] truncate">
+                            {post.authorName}
+                          </span>
+                          <span className="font-mono-tabular shrink-0">
+                            {post.createdAt
+                              ? new Date(post.createdAt).toLocaleDateString('id-ID', {
+                                  day: '2-digit',
+                                  month: 'short',
+                                  year: 'numeric',
+                                })
+                              : 'Terbaru'}
+                          </span>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </section>
 

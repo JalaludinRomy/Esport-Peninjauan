@@ -35,6 +35,7 @@ import type {
 export type SidebarActiveKey =
   | 'dashboard'
   | 'public_beranda'
+  | 'public_tim'
   | 'game_pubgm'
   | 'game_ml'
   | 'game_ff'
@@ -130,6 +131,7 @@ export function SidebarNav({
     if (currentView === 'public') {
       if (publicFocus === 'klasemen') return 'klasemen';
       if (publicFocus === 'bracket') return 'bracket';
+      if (publicFocus === 'tim') return 'public_tim';
       if (publicFocus === 'mvp') return 'mvp';
       if (publicFocus === 'pengumuman') return 'pengumuman';
       if (publicFocus === 'jadwal') return 'jadwal';
@@ -587,6 +589,17 @@ export function SidebarNav({
               <span className="flex items-center gap-2.5 min-w-0">
                 <GitBranch className={iconClass(activeKey === 'bracket')} />
                 <span className="truncate">Bracket</span>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handlePublicNav('tim')}
+              className={itemClass(activeKey === 'public_tim')}
+            >
+              <span className="flex items-center gap-2.5 min-w-0">
+                <Users className={iconClass(activeKey === 'public_tim')} />
+                <span className="truncate">Tim &amp; Pemain</span>
               </span>
             </button>
 

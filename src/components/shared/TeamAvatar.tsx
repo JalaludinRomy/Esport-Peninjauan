@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Shield } from 'lucide-react';
 import {
+  extractGoogleDriveId,
   getGoogleDriveLegacyThumbnailUrl,
   isGoogleDriveFileId,
 } from '../../lib/googleDrive.ts';
 import { getInitials, sanitizeRealMediaUrl } from '../../lib/initials.ts';
-import { fetchCachedImageUrl } from '../../lib/storage.ts';
+import { fetchCachedImageUrl, invalidateCachedImageUrl } from '../../lib/storage.ts';
 
 interface TeamAvatarProps {
   name: string;
@@ -66,27 +67,44 @@ export function TeamAvatar({
   }, [realUrl, storedId]);
 
   const label = (shortTag?.trim() || getInitials(name)).slice(0, 4).toUpperCase();
-  const canTryLegacyDrive =
-    fallbackStep === 0 && !realUrl && isGoogleDriveFileId(storedId);
 
   const handleImageError = () => {
-    if (canTryLegacyDrive && storedId) {
-      const legacy = getGoogleDriveLegacyThumbnailUrl(storedId);
-      if (legacy && legacy !== resolvedUrl) {
-        setFallbackStep(1);
-        setResolvedUrl(legacy);
-        return;
+    if (storedId && isGoogleDriveFileId(storedId)) {
+      if (fallbackStep === 0) {
+        const legacy = getGoogleDriveLegacyThumbnailUrl(storedId);
+        if (legacy && legacy !== resolvedUrl) {
+          setFallbackStep(1);
+          setResolvedUrl(legacy);
+          return;
+        }
       }
+      if (fallbackStep <= 1) {
+        const driveId = extractGoogleDriveId(storedId);
+        const directView = `https://drive.google.com/uc?export=view&id=${encodeURIComponent(driveId)}`;
+        if (directView !== resolvedUrl) {
+          setFallbackStep(2);
+          setResolvedUrl(directView);
+          return;
+        }
+      }
+    } else if (storedId && storedId.startsWith('doc_') && fallbackStep === 0) {
+      invalidateCachedImageUrl(storedId);
+      setFallbackStep(1);
+      fetchCachedImageUrl(storedId)
+        .then((url) => setResolvedUrl(url))
+        .catch(() => setFallbackStep(3));
+      return;
     }
-    setFallbackStep(2);
+    setFallbackStep(3);
   };
 
-  if (resolvedUrl && fallbackStep < 2) {
+  if (resolvedUrl && fallbackStep < 3) {
+    const isBlobUrl = resolvedUrl.startsWith('blob:');
     return (
       <img
         src={resolvedUrl}
         alt={`Logo tim ${name}`}
-        referrerPolicy="no-referrer"
+        referrerPolicy={isBlobUrl ? undefined : 'no-referrer'}
         onError={handleImageError}
         className={`${SIZE_CLASSES[size]} object-cover bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] shrink-0`}
       />

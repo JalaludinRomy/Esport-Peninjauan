@@ -11,6 +11,7 @@ interface MvpHighlightCardProps {
   mlMvps: MlMvpRow[];
   teams: Team[];
   onViewAll?: () => void;
+  className?: string;
 }
 
 export function MvpHighlightCard({
@@ -19,6 +20,7 @@ export function MvpHighlightCard({
   mlMvps,
   teams,
   onViewAll,
+  className = '',
 }: MvpHighlightCardProps) {
   const teamById = useMemo(() => {
     const map = new Map<string, Team>();
@@ -65,7 +67,7 @@ export function MvpHighlightCard({
   const runnersUp = items.slice(1, 3);
 
   return (
-    <div className="lg:col-span-5 ep-bento-card rounded-3xl p-5 flex flex-col justify-between gap-3 min-w-0">
+    <div className={`ep-bento-card rounded-3xl p-5 flex flex-col justify-between gap-3 min-w-0 h-full ${className}`}>
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <Award className="w-4 h-4 text-[#7B44EB] dark:text-[#20D8CF] shrink-0" />

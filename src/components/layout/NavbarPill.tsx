@@ -30,6 +30,7 @@ export type PublicFocusSection =
   | 'beranda'
   | 'klasemen'
   | 'bracket'
+  | 'tim'
   | 'mvp'
   | 'pengumuman'
   | 'jadwal'

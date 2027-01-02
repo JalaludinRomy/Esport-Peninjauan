@@ -53,10 +53,10 @@ export function RightActivitySidebar({
   onViewAllAnnouncements,
 }: RightActivitySidebarProps) {
   return (
-    <aside className="flex flex-col gap-5">
+    <aside className="flex flex-col gap-5 h-full">
       {/* Aktivitas Terbaru (Minimalist Timeline — ikon hanya untuk event utama) */}
-      <div className="ep-bento-card rounded-3xl p-5 flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-2">
+      <div className="ep-bento-card rounded-3xl p-5 flex flex-col gap-4 h-full">
+        <div className="flex items-center justify-between gap-2 shrink-0">
           <h2 className="text-base font-display font-bold text-[#0F172A] dark:text-[#F8FAFC]">
             Aktivitas Terbaru
           </h2>
@@ -75,7 +75,7 @@ export function RightActivitySidebar({
           )}
         </div>
 
-        <div className="h-[312px] min-h-[312px] max-h-[312px] overflow-y-auto pr-1">
+        <div className="flex-1 min-h-[240px] max-h-[340px] overflow-y-auto pr-1">
           {feedItems.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center px-4 py-6 rounded-2xl bg-[#F3F5FC] dark:bg-[#16223A] border border-dashed border-[#8652F0]/28 dark:border-[#20D8CF]/28">
               <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#7B44EB]/18 to-[#20D8CF]/20 text-[#6B35D9] dark:text-[#20D8CF] flex items-center justify-center mb-3">

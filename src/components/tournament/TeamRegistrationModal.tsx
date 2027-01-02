@@ -80,6 +80,7 @@ export function TeamRegistrationModal({
   useEffect(() => {
     if (open) {
       setRoster(buildDefaultRoster(game));
+      setCrestUrl(TEAM_CREST_PRESETS[0].url);
     }
   }, [open, game]);
 
@@ -246,6 +247,7 @@ export function TeamRegistrationModal({
 
       setName('');
       setShortTag('');
+      setCrestUrl(TEAM_CREST_PRESETS[0].url);
       setDocMeta(null);
       setRoster(buildDefaultRoster(game));
       toast.success('Tim Terdaftar', `${cleanName} (${cleanTag}) ditambahkan ke ${GAME_META[game].name}.`);

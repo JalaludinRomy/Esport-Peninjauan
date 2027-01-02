@@ -20,6 +20,7 @@ interface MiniStandingsCardProps {
   selectedMatchNumber: number | null; // null = Semua (aggregated)
   selectedMlStage: string | null; // null = Semua
   onViewFull: () => void;
+  className?: string;
 }
 
 const MINI_PAGE_SIZE = 5;
@@ -33,6 +34,7 @@ export function MiniStandingsCard({
   selectedMatchNumber,
   selectedMlStage,
   onViewFull,
+  className = '',
 }: MiniStandingsCardProps) {
   const [page, setPage] = useState(1);
   const gameMeta = GAME_META[game];
@@ -79,7 +81,7 @@ export function MiniStandingsCard({
   const pagedMlMatches = filteredMlMatches.slice(start, start + MINI_PAGE_SIZE);
 
   return (
-    <div className="lg:col-span-7 ep-bento-card rounded-3xl p-5 flex flex-col justify-between gap-3 min-w-0">
+    <div className={`ep-bento-card rounded-3xl p-5 flex flex-col justify-between gap-3 min-w-0 h-full ${className}`}>
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <BarChart3 className="w-4 h-4 text-[#7B44EB] dark:text-[#20D8CF] shrink-0" />
