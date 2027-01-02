@@ -553,7 +553,7 @@ export function PublicHome({
   );
 
   return (
-    <main className="w-full max-w-[1380px] mx-auto px-4 sm:px-6 pb-8 pt-5 space-y-5">
+    <main className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 xl:px-8 pb-8 pt-5 space-y-5">
       {/* PUBLIC-ONLY LIVE INFO TICKER (1-2 item per frame, edge gradient fade, anti-terpotong) */}
       {!isAuthorized && marqueeItems.length > 0 && (
         <PublicInfoTicker items={marqueeItems} />

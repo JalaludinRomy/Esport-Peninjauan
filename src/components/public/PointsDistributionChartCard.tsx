@@ -121,6 +121,27 @@ export function PointsDistributionChartCard({
 
   const hasData = bars.length > 0 && bars.some((b) => b.primary > 0 || b.secondary > 0);
 
+  const summaryStats = useMemo(() => {
+    const primarySum = bars.reduce((acc, b) => acc + b.primary, 0);
+    const secondarySum = bars.reduce((acc, b) => acc + b.secondary, 0);
+    if (game === 'ml') {
+      const totalGames = primarySum + secondarySum;
+      const winPct = totalGames > 0 ? Math.round((primarySum / totalGames) * 100) : 0;
+      return [
+        { label: 'Total Menang', value: String(primarySum), accent: 'text-[#6B35D9] dark:text-[#C4B5FD]' },
+        { label: 'Total Kalah', value: String(secondarySum), accent: 'text-[#475569] dark:text-[#CBD5E1]' },
+        { label: 'Rasio Menang', value: `${winPct}%`, accent: 'text-[#007A50] dark:text-[#4ADE80]' },
+      ];
+    }
+    const totalPts = bars.reduce((acc, b) => acc + b.total, 0);
+    const avgPts = bars.length > 0 ? (totalPts / bars.length).toFixed(1) : '0.0';
+    return [
+      { label: 'Placement', value: String(primarySum), accent: 'text-[#6B35D9] dark:text-[#C4B5FD]' },
+      { label: 'Eliminasi', value: String(secondarySum), accent: 'text-[#007A50] dark:text-[#4ADE80]' },
+      { label: 'Rata-rata Poin', value: avgPts, accent: 'text-[#0B7A75] dark:text-[#20D8CF]' },
+    ];
+  }, [bars, game]);
+
   return (
     <div
       className={`ep-bento-card rounded-3xl p-5 flex flex-col justify-between gap-4 min-w-0 h-full ${className}`}
@@ -157,7 +178,7 @@ export function PointsDistributionChartCard({
       </div>
 
       {/* Balanced Chart Body */}
-      <div className="flex-1 flex flex-col justify-between gap-3 py-1">
+      <div className="flex-1 flex flex-col justify-start gap-3.5 py-1">
         {!hasData ? (
           <div className="flex-1 min-h-[210px] rounded-2xl bg-[#F3F5FC] dark:bg-[#16223A] border border-dashed border-[#8652F0]/28 dark:border-[#20D8CF]/28 flex flex-col items-center justify-center text-center px-4 gap-2">
             {game === 'ml' ? (
@@ -234,6 +255,25 @@ export function PointsDistributionChartCard({
           })
         )}
       </div>
+
+      {/* Compact Aggregate Stats Strip (fills space cleanly when fewer than 5 teams) */}
+      {hasData && (
+        <div className="grid grid-cols-3 gap-2 pt-1 mt-auto">
+          {summaryStats.map((stat) => (
+            <div
+              key={stat.label}
+              className="rounded-xl bg-[#F3F5FC] dark:bg-[#16223A] border border-[#8652F0]/16 dark:border-[#20D8CF]/18 px-2.5 py-2 text-center"
+            >
+              <p className="text-[10px] font-semibold text-[#64748B] dark:text-[#94A3B8] truncate">
+                {stat.label}
+              </p>
+              <p className={`text-sm font-display font-extrabold font-mono-tabular mt-0.5 ${stat.accent}`}>
+                {stat.value}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Compact Summary Footer */}
       <div className="ep-pagination-bar rounded-xl border border-[#8652F0]/20 dark:border-[#20D8CF]/22 px-3 py-1.5 flex items-center justify-between text-[11px] text-[#475569] dark:text-[#CBD5E1] font-semibold">

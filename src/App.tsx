@@ -406,8 +406,8 @@ function EsportPeninjauanShell() {
 
           {/* Bottom Master Design Banner Footer (Persis gambar referensi: Ikuti Kami + YouTube, TikTok, Facebook) */}
           {currentView !== 'login' && (
-            <footer className="px-4 sm:px-6 pb-6 pt-2">
-              <div className="w-full max-w-[1380px] mx-auto rounded-2xl ep-header-gradient text-white px-5 py-3.5 shadow-[0_10px_28px_rgba(134,82,240,0.2)] flex flex-col xl:flex-row items-center justify-between gap-4 text-xs">
+            <footer className="px-4 sm:px-6 xl:px-8 pb-6 pt-2">
+              <div className="w-full max-w-[1600px] mx-auto rounded-2xl ep-header-gradient text-white px-5 py-3.5 shadow-[0_10px_28px_rgba(134,82,240,0.2)] flex flex-col xl:flex-row items-center justify-between gap-4 text-xs">
                 <div className="flex items-center gap-3 min-w-0">
                   <WebBrandLogo
                     size="md"
@@ -545,7 +545,7 @@ function EsportPeninjauanShell() {
               <div
                 data-locked-copyright="true"
                 aria-label={LOCKED_WEB_COPYRIGHT.display}
-                className="w-full max-w-[1380px] mx-auto pt-2.5 text-center select-none"
+                className="w-full max-w-[1600px] mx-auto pt-2.5 text-center select-none"
               >
                 <p className="text-[11px] font-semibold tracking-wide text-[#64748B] dark:text-[#94A3B8]">
                   {LOCKED_WEB_COPYRIGHT.display}
