@@ -5,6 +5,7 @@ import { rankMvpPlayers } from '../../lib/scoring.ts';
 import { PlayerAvatar } from '../shared/PlayerAvatar.tsx';
 import { GameLogo } from '../shared/GameLogo.tsx';
 import { TeamAvatar } from '../shared/TeamAvatar.tsx';
+import { RankChangeBadge } from '../shared/RankChangeBadge.tsx';
 
 interface LeaderboardTableProps {
   game: 'pubgm' | 'ff';
@@ -33,7 +34,10 @@ export function LeaderboardTable({
   ).slice(0, 10);
 
   const isPubgm = game === 'pubgm';
-  const rank1Badge = isPubgm
+  const rank1Badge = 'bg-[#00C853] text-white shadow-[0_2px_8px_rgba(0,200,83,0.28)]';
+  const otherRankBadge =
+    'bg-[#EEF2F9] dark:bg-[#1B263F] text-[#334155] dark:text-[#CBD5E1]';
+  const mvpRank1Badge = isPubgm
     ? 'bg-[#181A1F] text-[#F2A900] border border-[#F2A900]/40'
     : 'bg-[#EA580C] text-white';
   const top3Badge = isPubgm
@@ -55,7 +59,7 @@ export function LeaderboardTable({
                 Klasemen Tim
               </h2>
               <p className="text-xs text-[#64748B] dark:text-[#94A3B8] truncate">
-                Aturan Anti-Seri: Total Poin · {winLabel} · Poin Posisi · Poin Kill · Match Terbaik &amp; Terakhir
+                Aturan Anti-Seri: Total Poin · {winLabel} · Placement · Eliminasi · Perubahan vs match sebelumnya
               </p>
             </div>
           </div>
@@ -73,126 +77,111 @@ export function LeaderboardTable({
         </div>
 
         {/* Fixed-height, table-fixed container with sticky header */}
-        <div className="h-[420px] min-h-[420px] max-h-[420px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#8652F0]/25 dark:border-[#20D8CF]/28 relative">
+        <div className="h-[420px] min-h-[420px] max-h-[420px] overflow-y-auto overflow-x-auto rounded-2xl border border-[#8652F0]/22 dark:border-[#20D8CF]/28 relative">
           <table className="w-full min-w-[660px] table-fixed text-left border-collapse">
-            <thead className="sticky top-0 z-10 ep-table-head border-b border-[#8652F0]/25 dark:border-[#20D8CF]/28">
-              <tr className="text-[11px] font-bold text-[#334155] dark:text-[#E2E8F0]">
-                <th className="w-20 py-3 pl-4 pr-2">Peringkat</th>
-                <th className="w-[220px] py-3 px-3">Tim</th>
-                <th className="w-16 py-3 px-2 text-right">Match</th>
-                <th className="w-20 py-3 px-2 text-right">{winLabel}</th>
-                <th className="w-20 py-3 px-2 text-right">Poin Posisi</th>
-                <th className="w-20 py-3 px-2 text-right">Poin Kill</th>
-                <th className="w-24 py-3 pl-2 pr-4 text-right">Total Poin</th>
+            <thead className="sticky top-0 z-10 ep-table-head border-b border-[#8652F0]/22 dark:border-[#20D8CF]/28">
+              <tr className="text-xs font-semibold text-[#334155] dark:text-[#E2E8F0]">
+                <th className="w-14 py-3 pl-4 pr-2 text-center">#</th>
+                <th className="w-[230px] py-3 px-3">Tim</th>
+                <th className="w-16 py-3 px-2 text-center">Match</th>
+                <th className="w-24 py-3 px-2 text-center">Placement</th>
+                <th className="w-24 py-3 px-2 text-center">Eliminasi</th>
+                <th className="w-24 py-3 px-2 text-center">Total Poin</th>
+                <th className="w-24 py-3 pl-2 pr-4 text-center">Perubahan</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#8652F0]/12 dark:divide-[#20D8CF]/14 text-xs">
+            <tbody className="divide-y divide-[#EEF2F6] dark:divide-[#20D8CF]/14 text-[13px]">
               {filteredStandings.length === 0 ? (
                 Array.from({ length: 8 }).map((_, idx) => (
                   <tr
                     key={`empty-standing-${idx}`}
                     className="text-[#94A3B8] dark:text-[#64748B]"
                   >
-                    <td className="py-3 pl-4 pr-2 font-mono-tabular font-bold">
-                      <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg text-[11px] bg-[#F4F5FA] dark:bg-[#1B2336] text-[#94A3B8] dark:text-[#64748B]">
+                    <td className="py-3 pl-4 pr-2 text-center font-mono-tabular font-bold">
+                      <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-xs bg-[#EEF2F9] dark:bg-[#1B263F] text-[#94A3B8] dark:text-[#64748B]">
                         {idx + 1}
                       </span>
                     </td>
                     <td className="py-3 px-3">
-                      <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="flex items-center gap-3 min-w-0">
                         <div className="w-8 h-8 rounded-xl bg-[#F4F5FA] dark:bg-[#1B2336] border border-[#E6EAF2] dark:border-[#1F273B] shrink-0" />
-                        <div className="min-w-0 flex-1">
-                          <p className="font-semibold truncate">
-                            {idx === 0
-                              ? search.trim()
-                                ? 'Tidak ada tim yang cocok'
-                                : 'Menunggu input skor tim'
-                              : '—'}
-                          </p>
-                          <p className="text-[11px] font-mono-tabular truncate">
-                            Slot #{idx + 1}
-                          </p>
-                        </div>
+                        <p className="font-semibold truncate">
+                          {idx === 0
+                            ? search.trim()
+                              ? 'Tidak ada tim yang cocok'
+                              : 'Menunggu input skor tim'
+                            : '—'}
+                        </p>
                       </div>
                     </td>
-                    <td className="py-3 px-2 text-right font-mono-tabular">0</td>
-                    <td className="py-3 px-2 text-right font-mono-tabular">0</td>
-                    <td className="py-3 px-2 text-right font-mono-tabular">0</td>
-                    <td className="py-3 px-2 text-right font-mono-tabular">0</td>
-                    <td className="py-3 pl-2 pr-4 text-right font-mono-tabular font-bold">
+                    <td className="py-3 px-2 text-center font-mono-tabular">0</td>
+                    <td className="py-3 px-2 text-center font-mono-tabular">0</td>
+                    <td className="py-3 px-2 text-center font-mono-tabular">0</td>
+                    <td className="py-3 px-2 text-center font-mono-tabular font-bold">
                       0
+                    </td>
+                    <td className="py-3 pl-2 pr-4 text-center">
+                      <RankChangeBadge delta={0} />
                     </td>
                   </tr>
                 ))
               ) : (
-                filteredStandings.map((row, idx) => {
-                  const isTop3 = row.rank <= 3;
-                  return (
-                    <tr
-                      key={row.teamId}
-                      className={`transition-colors hover:bg-[#8652F0]/10 dark:hover:bg-[#20D8CF]/12 ${
-                        idx % 2 === 1
-                          ? 'bg-[#8652F0]/[0.035] dark:bg-[#20D8CF]/[0.04]'
-                          : 'bg-white dark:bg-transparent'
-                      }`}
-                    >
-                      <td className="py-3 pl-4 pr-2 font-mono-tabular font-bold">
-                        <span
-                          className={`inline-flex items-center justify-center w-6 h-6 rounded-lg text-[11px] ${
-                            row.rank === 1
-                              ? rank1Badge
-                              : isTop3
-                                ? top3Badge
-                                : 'bg-[#F4F5FA] dark:bg-[#1B2336] text-[#64748B] dark:text-[#94A3B8]'
-                          }`}
-                        >
-                          {row.rank}
-                        </span>
-                      </td>
-                      <td className="py-3 px-3">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <TeamAvatar
-                            name={row.teamName}
-                            shortTag={row.shortTag}
-                            crestUrl={row.crestUrl}
-                            size="sm"
-                          />
-                          <div className="min-w-0 flex-1">
-                            <p
-                              title={row.teamName}
-                              className="font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
-                            >
-                              {row.teamName}
-                            </p>
-                            <p
-                              title={row.shortTag}
-                              className="text-[11px] text-[#64748B] dark:text-[#94A3B8] font-mono-tabular truncate"
-                            >
-                              {row.shortTag}
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-3 px-2 text-right font-mono-tabular text-[#64748B] dark:text-[#94A3B8]">
-                        {row.matchesPlayed}
-                      </td>
-                      <td
-                        className={`py-3 px-2 text-right font-mono-tabular font-semibold ${accentText}`}
+                filteredStandings.map((row, idx) => (
+                  <tr
+                    key={row.teamId}
+                    className={`transition-colors hover:bg-[#8652F0]/8 dark:hover:bg-[#20D8CF]/10 ${
+                      idx % 2 === 1
+                        ? 'bg-[#8652F0]/[0.025] dark:bg-[#20D8CF]/[0.035]'
+                        : 'bg-white dark:bg-transparent'
+                    }`}
+                  >
+                    <td className="py-3 pl-4 pr-2 text-center font-mono-tabular font-bold">
+                      <span
+                        className={`inline-flex items-center justify-center w-7 h-7 rounded-lg text-xs font-extrabold ${
+                          row.rank === 1 ? rank1Badge : otherRankBadge
+                        }`}
                       >
-                        {row.winsCount}
-                      </td>
-                      <td className="py-3 px-2 text-right font-mono-tabular text-[#12161F] dark:text-[#E2E8F0]">
-                        {row.placementPoints}
-                      </td>
-                      <td className="py-3 px-2 text-right font-mono-tabular text-[#8652F0] dark:text-[#C4B5FD] font-semibold">
-                        {row.killPoints}
-                      </td>
-                      <td className="py-3 pl-2 pr-4 text-right font-mono-tabular font-extrabold text-sm text-[#12161F] dark:text-[#F1F5F9]">
-                        {row.totalPoints}
-                      </td>
-                    </tr>
-                  );
-                })
+                        {row.rank}
+                      </span>
+                    </td>
+                    <td className="py-3 px-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <TeamAvatar
+                          name={row.teamName}
+                          shortTag={row.shortTag}
+                          crestUrl={row.crestUrl}
+                          size="sm"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p
+                            title={`${row.teamName}${row.winsCount > 0 ? ` • ${row.winsCount} ${winLabel}` : ''}`}
+                            className="font-bold text-[#12161F] dark:text-[#F1F5F9] truncate"
+                          >
+                            {row.teamName}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-3 px-2 text-center font-mono-tabular font-semibold text-[#1E293B] dark:text-[#E2E8F0]">
+                      {row.matchesPlayed}
+                    </td>
+                    <td className="py-3 px-2 text-center font-mono-tabular font-semibold text-[#1E293B] dark:text-[#E2E8F0]">
+                      {row.placementPoints}
+                    </td>
+                    <td className="py-3 px-2 text-center font-mono-tabular font-semibold text-[#1E293B] dark:text-[#E2E8F0]">
+                      {row.killPoints}
+                    </td>
+                    <td className="py-3 px-2 text-center font-mono-tabular font-extrabold text-sm text-[#0F172A] dark:text-white">
+                      {row.totalPoints}
+                    </td>
+                    <td className="py-3 pl-2 pr-4 text-center">
+                      <RankChangeBadge
+                        delta={row.rankDelta}
+                        previousRank={row.previousRank}
+                      />
+                    </td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
@@ -252,7 +241,7 @@ export function LeaderboardTable({
                   <span
                     className={`w-6 h-6 rounded-lg font-mono-tabular text-[11px] font-bold flex items-center justify-center shrink-0 ${
                       player.mvpRank === 1
-                        ? rank1Badge
+                        ? mvpRank1Badge
                         : 'bg-[#F4F5FA] dark:bg-[#1B2336] text-[#64748B] dark:text-[#94A3B8]'
                     }`}
                   >

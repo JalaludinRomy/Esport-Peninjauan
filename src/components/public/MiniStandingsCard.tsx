@@ -9,6 +9,7 @@ import type {
 } from '../../types/database.ts';
 import { GAME_META } from '../../lib/assets.ts';
 import { TeamAvatar } from '../shared/TeamAvatar.tsx';
+import { RankChangeBadge } from '../shared/RankChangeBadge.tsx';
 
 interface MiniStandingsCardProps {
   game: GameSlug;
@@ -242,33 +243,35 @@ export function MiniStandingsCard({
             </tbody>
           </table>
         ) : (
-          <table className="w-full min-w-[420px] table-fixed text-left border-collapse text-xs">
-            <thead className="sticky top-0 z-10 ep-table-head border-b border-[#8652F0]/24 dark:border-[#20D8CF]/26">
-              <tr className="text-[11px] font-bold text-[#334155] dark:text-[#E2E8F0]">
-                <th className="w-10 py-2.5 pl-3 pr-1">#</th>
+          <table className="w-full min-w-[540px] table-fixed text-left border-collapse text-xs">
+            <thead className="sticky top-0 z-10 ep-table-head border-b border-[#8652F0]/22 dark:border-[#20D8CF]/26">
+              <tr className="text-[11px] font-semibold text-[#334155] dark:text-[#E2E8F0]">
+                <th className="w-11 py-2.5 pl-3 pr-1 text-center">#</th>
                 <th className="py-2.5 px-2">Tim</th>
-                <th className="w-16 py-2.5 px-1 text-right">{gameMeta.winLabel}</th>
-                <th className="w-14 py-2.5 px-1 text-right">Kills</th>
-                <th className="w-16 py-2.5 pl-1 pr-3 text-right">Total</th>
+                <th className="w-12 py-2.5 px-1 text-center">Match</th>
+                <th className="w-[74px] py-2.5 px-1 text-center">Placement</th>
+                <th className="w-[68px] py-2.5 px-1 text-center">Eliminasi</th>
+                <th className="w-[72px] py-2.5 px-1 text-center">Total Poin</th>
+                <th className="w-[76px] py-2.5 pl-1 pr-3 text-center">Perubahan</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#8652F0]/12 dark:divide-[#20D8CF]/14">
+            <tbody className="divide-y divide-[#EEF2F6] dark:divide-[#20D8CF]/14">
               {pagedStandings.length === 0 ? (
                 [1, 2, 3, 4, 5].map((rankNo) => (
                   <tr
                     key={rankNo}
                     className={
                       rankNo % 2 === 0
-                        ? 'bg-[#8652F0]/[0.035] dark:bg-[#20D8CF]/[0.04]'
+                        ? 'bg-[#8652F0]/[0.025] dark:bg-[#20D8CF]/[0.035]'
                         : 'bg-white dark:bg-transparent'
                     }
                   >
-                    <td className="py-2.5 pl-3 pr-1 font-mono-tabular font-bold">
+                    <td className="py-2.5 pl-3 pr-1 text-center font-mono-tabular font-bold">
                       <span
-                        className={`inline-flex items-center justify-center w-6 h-6 rounded-lg text-[10px] ${
+                        className={`inline-flex items-center justify-center w-6 h-6 rounded-lg text-[11px] font-extrabold ${
                           rankNo === 1
-                            ? 'bg-[#00B878] text-white'
-                            : 'bg-[#EEF1F8] dark:bg-[#1B263F] text-[#64748B]'
+                            ? 'bg-[#00C853] text-white'
+                            : 'bg-[#EEF2F9] dark:bg-[#1B263F] text-[#64748B]'
                         }`}
                       >
                         {rankNo}
@@ -277,10 +280,14 @@ export function MiniStandingsCard({
                     <td className="py-2.5 px-2 text-[#64748B] dark:text-[#94A3B8] truncate">
                       {rankNo === 1 ? 'Menunggu input skor tim' : `Slot Tim #${rankNo}`}
                     </td>
-                    <td className="py-2.5 px-1 text-right font-mono-tabular text-[#94A3B8]">0</td>
-                    <td className="py-2.5 px-1 text-right font-mono-tabular text-[#94A3B8]">0</td>
-                    <td className="py-2.5 pl-1 pr-3 text-right font-mono-tabular font-bold text-[#94A3B8]">
+                    <td className="py-2.5 px-1 text-center font-mono-tabular text-[#94A3B8]">0</td>
+                    <td className="py-2.5 px-1 text-center font-mono-tabular text-[#94A3B8]">0</td>
+                    <td className="py-2.5 px-1 text-center font-mono-tabular text-[#94A3B8]">0</td>
+                    <td className="py-2.5 px-1 text-center font-mono-tabular font-bold text-[#94A3B8]">
                       0
+                    </td>
+                    <td className="py-2.5 pl-1 pr-3 text-center">
+                      <RankChangeBadge delta={0} compact />
                     </td>
                   </tr>
                 ))
@@ -290,18 +297,16 @@ export function MiniStandingsCard({
                     key={row.teamId}
                     className={`transition-colors hover:bg-[#8652F0]/8 dark:hover:bg-[#20D8CF]/10 ${
                       idx % 2 === 1
-                        ? 'bg-[#8652F0]/[0.035] dark:bg-[#20D8CF]/[0.04]'
+                        ? 'bg-[#8652F0]/[0.025] dark:bg-[#20D8CF]/[0.035]'
                         : 'bg-white dark:bg-transparent'
                     }`}
                   >
-                    <td className="py-2.5 pl-3 pr-1 font-mono-tabular font-bold">
+                    <td className="py-2.5 pl-3 pr-1 text-center font-mono-tabular font-bold">
                       <span
-                        className={`inline-flex items-center justify-center w-6 h-6 rounded-lg text-[10px] ${
+                        className={`inline-flex items-center justify-center w-6 h-6 rounded-lg text-[11px] font-extrabold ${
                           row.rank === 1
-                            ? 'bg-[#00B878] text-white shadow-xs'
-                            : row.rank <= 3
-                              ? 'bg-[#7B44EB]/15 dark:bg-[#8652F0]/28 text-[#6B35D9] dark:text-[#C4B5FD]'
-                              : 'bg-[#EEF1F8] dark:bg-[#1B263F] text-[#475569] dark:text-[#CBD5E1]'
+                            ? 'bg-[#00C853] text-white shadow-[0_2px_6px_rgba(0,200,83,0.28)]'
+                            : 'bg-[#EEF2F9] dark:bg-[#1B263F] text-[#334155] dark:text-[#CBD5E1]'
                         }`}
                       >
                         {row.rank}
@@ -315,19 +320,32 @@ export function MiniStandingsCard({
                           crestUrl={row.crestUrl}
                           size="sm"
                         />
-                        <span className="font-bold text-[#0F172A] dark:text-[#F1F5F9] truncate">
+                        <span
+                          title={`${row.teamName}${row.winsCount > 0 ? ` • ${row.winsCount} ${gameMeta.winLabel}` : ''}`}
+                          className="font-bold text-[#0F172A] dark:text-[#F1F5F9] truncate"
+                        >
                           {row.teamName}
                         </span>
                       </div>
                     </td>
-                    <td className="py-2.5 px-1 text-right font-mono-tabular font-bold text-[#007A50] dark:text-[#4ADE80]">
-                      {row.winsCount}
+                    <td className="py-2.5 px-1 text-center font-mono-tabular font-semibold text-[#1E293B] dark:text-[#E2E8F0]">
+                      {row.matchesPlayed}
                     </td>
-                    <td className="py-2.5 px-1 text-right font-mono-tabular font-bold text-[#6B35D9] dark:text-[#C4B5FD]">
+                    <td className="py-2.5 px-1 text-center font-mono-tabular font-semibold text-[#1E293B] dark:text-[#E2E8F0]">
+                      {row.placementPoints}
+                    </td>
+                    <td className="py-2.5 px-1 text-center font-mono-tabular font-semibold text-[#1E293B] dark:text-[#E2E8F0]">
                       {row.killPoints}
                     </td>
-                    <td className="py-2.5 pl-1 pr-3 text-right font-mono-tabular font-extrabold text-[#0F172A] dark:text-white">
+                    <td className="py-2.5 px-1 text-center font-mono-tabular font-extrabold text-[#0F172A] dark:text-white">
                       {row.totalPoints}
+                    </td>
+                    <td className="py-2.5 pl-1 pr-3 text-center">
+                      <RankChangeBadge
+                        delta={row.rankDelta}
+                        previousRank={row.previousRank}
+                        compact
+                      />
                     </td>
                   </tr>
                 ))

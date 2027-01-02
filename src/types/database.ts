@@ -233,6 +233,8 @@ export interface TeamStandingRow {
   lastMatchKills?: number;
   lastMatchPoints?: number;
   isTied?: boolean;
+  previousRank?: number | null;
+  rankDelta?: number | null;
 }
 
 export interface RankedPlayer extends Player {

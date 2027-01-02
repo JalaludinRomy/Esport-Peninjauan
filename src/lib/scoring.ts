@@ -81,7 +81,7 @@ interface InternalStandingAccumulator extends TeamStandingRow {
  * 10. Average Points / Match (DESC)
  * 11. Registration Order (ASC) -> Team Name -> Team ID
  */
-export function aggregateStandings(
+function computeStandingsCore(
   teams: Team[],
   results: MatchResult[],
 ): TeamStandingRow[] {
@@ -195,6 +195,56 @@ export function aggregateStandings(
       ...row,
       rank: idx + 1,
       isTied: false,
+    };
+  });
+}
+
+export function aggregateStandings(
+  teams: Team[],
+  results: MatchResult[],
+): TeamStandingRow[] {
+  const current = computeStandingsCore(teams, results);
+
+  const matchNumbers = Array.from(
+    new Set(
+      results
+        .map((r) => r.matchNumber)
+        .filter((n) => Number.isFinite(n) && n > 0),
+    ),
+  ).sort((a, b) => a - b);
+
+  if (matchNumbers.length < 2) {
+    return current.map((row) => ({
+      ...row,
+      previousRank: row.matchesPlayed > 0 ? row.rank : null,
+      rankDelta: 0,
+    }));
+  }
+
+  const latestMatch = matchNumbers[matchNumbers.length - 1];
+  const prevResults = results.filter((r) => r.matchNumber < latestMatch);
+  const prevActiveTeamIds = new Set(prevResults.map((r) => r.teamId));
+  const prevActiveTeams = teams.filter((t) => prevActiveTeamIds.has(t.id));
+  const prevStandings = computeStandingsCore(prevActiveTeams, prevResults);
+
+  const prevRankMap = new Map<string, number>();
+  for (const prevRow of prevStandings) {
+    prevRankMap.set(prevRow.teamId, prevRow.rank);
+  }
+
+  return current.map((row) => {
+    const previousRank = prevRankMap.get(row.teamId) ?? null;
+    if (previousRank === null || row.matchesPlayed === 0) {
+      return {
+        ...row,
+        previousRank,
+        rankDelta: null,
+      };
+    }
+    return {
+      ...row,
+      previousRank,
+      rankDelta: previousRank - row.rank,
     };
   });
 }
